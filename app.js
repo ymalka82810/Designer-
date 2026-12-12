@@ -1096,7 +1096,9 @@ function sheetLayout(mm, margin) {
   };
   let best = null;
   const consider = (slots, isGrid) => {
-    if (slots.length && (!best || slots.length > best.slots.length)) best = { slots, isGrid };
+    // בתיקו מעדיפים סידור אחיד (כל הכרטיסים באותו כיוון), שנראה מסודר יותר וקל יותר לחתוך
+    if (slots.length && (!best || slots.length > best.slots.length || (slots.length === best.slots.length && isGrid && !best.isGrid)))
+      best = { slots, isGrid };
   };
   for (const rot of [false, true]) {
     const w = rot ? mm[1] : mm[0], h = rot ? mm[0] : mm[1];
