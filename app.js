@@ -149,7 +149,8 @@ const cornerRadius = d => (CORNERS[d.corners || 0]?.r || 0) * scaleOf(sizeOf(d).
 function fieldStyle(d, s, key) {
   const { w, h } = sizeOf(d);
   const lead = leadOf(s);
-  const base = (lead ? lead.text(w, h) : defaultText(w, h))[key];
+  // תבנית מסובבת: הטקסט עובר למרכז, כי המקום שתוכנן לו כבר לא פנוי
+  const base = (lead && !rotOf(s, lead.id) ? lead.text(w, h) : defaultText(w, h))[key];
   const f = s.fields[key];
   return {
     font: f.font || base.font,
@@ -200,6 +201,16 @@ function recolor(svg, seed) {
 }
 
 // ---------- ציור צד של כרטיס ----------
+// סיבוב שכבה ב-90, 180 או 270 מעלות. ב-90 ו-270 מציירים אותה על כרטיס "הפוך" ואז מסובבים, כך שהיא ממלאת את הכרטיס.
+const rotOf = (s, id) => (s.rot && s.rot[id]) || 0;
+function rotated(layer, W, H, s) {
+  const deg = rotOf(s, layer.id);
+  if (deg === 90) return `<g transform="translate(${W} 0) rotate(90)">${layer.shapes(H, W, s.seed)}</g>`;
+  if (deg === 180) return `<g transform="rotate(180 ${W / 2} ${H / 2})">${layer.shapes(W, H, s.seed)}</g>`;
+  if (deg === 270) return `<g transform="translate(0 ${H}) rotate(-90)">${layer.shapes(H, W, s.seed)}</g>`;
+  return layer.shapes(W, H, s.seed);
+}
+
 let clipCounter = 0;
 function cardSvg(d, s, { withText = true, rounded = true } = {}) {
   const { w: W, h: H } = sizeOf(d);
@@ -208,7 +219,7 @@ function cardSvg(d, s, { withText = true, rounded = true } = {}) {
   let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
   if (r) svg += `<defs><clipPath id="${clip}"><rect width="${W}" height="${H}" rx="${n(r)}"/></clipPath></defs><g clip-path="url(#${clip})">`;
   svg += `<rect width="${W}" height="${H}" fill="${bgOf(s)}"/>`;
-  for (const layer of layersOf(s)) svg += recolor(layer.shapes(W, H, s.seed), s.seed);
+  for (const layer of layersOf(s)) svg += recolor(rotated(layer, W, H, s), s.seed);
   if (withText) {
     for (const key of FIELD_KEYS) {
       const st = fieldStyle(d, s, key);
@@ -270,6 +281,8 @@ async function render() {
     const on = s.layers.includes(layer.id);
     btn.classList.toggle('active', on);
     btn.querySelector('.check').textContent = on ? '✓' : '+';
+    const deg = rotOf(s, layer.id);
+    btn.querySelector('.rot-btn').textContent = deg ? `⟳ ${deg}°` : '⟳';
   }
 }
 
@@ -487,11 +500,22 @@ function buildLayers() {
       const b = document.createElement('button');
       b.className = 'tpl';
       b.dataset.id = layer.id;
-      b.innerHTML = `<div class="thumb"></div><span><b class="check">+</b> ${layer.name}</span>`;
+      b.innerHTML = `<div class="thumb"></div><span><b class="check">+</b> ${layer.name}</span>
+        <span class="rot-btn" role="button" title="סיבוב העיצוב">⟳</span>`;
       b.onclick = () => toggleLayer(layer.id);
+      b.querySelector('.rot-btn').onclick = e => { e.stopPropagation(); rotateLayer(layer.id); };
       box.appendChild(b);
     }
   }
+}
+
+// סיבוב ברבע סיבוב בכל לחיצה. עיצוב שלא היה בצד נוסף אליו.
+function rotateLayer(id) {
+  const s = side();
+  if (!s.layers.includes(id)) s.layers.push(id);
+  s.rot = s.rot || {};
+  s.rot[id] = (rotOf(s, id) + 90) % 360;
+  changed();
 }
 
 // לחיצה על עיצוב מוסיפה אותו לצד הנוכחי, ולחיצה נוספת מסירה אותו
@@ -571,6 +595,7 @@ function surprise() {
   const layers = [tpls[Math.floor(Math.random() * tpls.length)].id];
   if (Math.random() < 0.6) layers.push(texs[Math.floor(Math.random() * texs.length)].id);
   s.layers = layers;
+  s.rot = {};
   s.seed = 1 + Math.floor(Math.random() * 1e6);
   const combos = FONT_COMBOS.slice();
   // אם יש גופנים שלכם, הם נכנסים להגרלה של הכותרת
@@ -583,7 +608,7 @@ function surprise() {
   changed();
 }
 
-// משנה רק את סידור הצבעים ואת מיקום הטקסטורות
+// משנה רק את סידור הצבעים (ואת הפיזור הפנימי של הטקסטורות)
 function shuffle() {
   side().seed = 1 + Math.floor(Math.random() * 1e6);
   changed();

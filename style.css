@@ -291,6 +291,24 @@ button { font-family: inherit; }
   line-height: 1;
 }
 .tpl.active { border-color: var(--orange); background: #FFF1E2; }
+.rot-btn {
+  position: absolute;
+  top: 8px; left: 8px;
+  min-width: 34px; height: 34px;
+  padding: 0 8px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--paper);
+  border: 2px solid var(--peach);
+  color: var(--brown);
+  font-size: 16px;
+  font-weight: 700;
+  box-shadow: 0 1px 4px rgba(0,0,0,.12);
+  cursor: pointer;
+}
+.rot-btn:hover { background: var(--orange); border-color: var(--orange); color: #fff; }
+.tpl.active .rot-btn { border-color: var(--orange); }
 .tpl.active .check { background: var(--orange); border-color: var(--orange); color: #fff; }
 
 /* ====== טקסט ====== */

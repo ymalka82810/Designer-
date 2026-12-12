@@ -250,8 +250,8 @@ const TEMPLATES = [
 ];
 
 // ---------- טקסטורות א-סימטריות ----------
-// כל טקסטורה מצוירת כאילו היא מתרכזת בפינה הימנית העליונה, ואז "מתהפכת" לפינה אחרת לפי ה-seed.
-// ה-seed גם קובע את הפיזור, כך שכל הגרלה נותנת מראה אחר.
+// כל טקסטורה מתרכזת בפינה הימנית העליונה. כדי להעביר אותה לפינה אחרת מסובבים אותה (כפתור הסיבוב באתר).
+// ה-seed קובע רק את הפיזור הפנימי ואת הצבעים.
 
 function seededRandom(seed) {
   let a = seed >>> 0;
@@ -267,14 +267,42 @@ function seededRandom(seed) {
 const pick = (rnd, arr) => arr[Math.floor(rnd() * arr.length)];
 const WARM = [P.orange, P.rust, P.peach, P.brown];
 
-// עוטף את הציור כך שהפינה המודגשת תהיה לפי ה-seed: 0 ימין-למעלה, 1 שמאל-למעלה, 2 ימין-למטה, 3 שמאל-למטה
-function cornerFlip(svg, w, h, seed) {
-  const c = (seed || 0) % 4;
-  const sx = c === 1 || c === 3 ? -1 : 1;
-  const sy = c >= 2 ? -1 : 1;
-  if (sx === 1 && sy === 1) return svg;
-  return `<g transform="translate(${sx < 0 ? w : 0} ${sy < 0 ? h : 0}) scale(${sx} ${sy})">${svg}</g>`;
-}
+// קומפוזיציה של קווים ישרים בעובי משתנה, בהשראת הקומפוזיציות החופשיות של מונדריאן.
+// הקווים מתרכזים בחלק העליון ובצד ימין, כדי להשאיר מקום לטקסט.
+TEMPLATES.push({
+  id: 'grid',
+  name: 'קווים ומלבנים',
+  bg: P.cream,
+  shapes(w, h) {
+    const k = scaleOf(w, h);
+    const X = f => w * f, Y = f => h * f;
+    const rect = (x1, y1, x2, y2, c) => `<rect x="${n(X(x1))}" y="${n(Y(y1))}" width="${n(X(x2 - x1))}" height="${n(Y(y2 - y1))}" fill="${c}"/>`;
+    const hl = (y, x1, x2, sw) => line(X(x1), Y(y), X(x2), Y(y), P.dark, sw * k);
+    const vl = (x, y1, y2, sw) => line(X(x), Y(y1), X(x), Y(y2), P.dark, sw * k);
+    let s = '';
+    // משטחי צבע מעטים
+    s += rect(0.62, 0, 0.84, 0.14, P.orange);
+    s += rect(0.30, 0.24, 0.62, 0.38, P.peach);
+    s += rect(0.84, 0.38, 0.92, 0.56, P.rust);
+    s += rect(0.84, 0.78, 1, 1, P.sand);
+    // קווים
+    s += hl(0.38, 0.06, 1, 16);
+    s += hl(0.14, 0.62, 1, 9);
+    s += hl(0.24, 0.30, 0.62, 6);
+    s += hl(0.78, 0.84, 1, 10);
+    s += hl(0.56, 0.84, 0.92, 5);
+    s += vl(0.62, 0, 0.38, 13);
+    s += vl(0.30, 0, 0.38, 6);
+    s += vl(0.84, 0, 0.9, 10);
+    s += vl(0.92, 0.38, 0.56, 5);
+    return s.replace(/stroke-linecap="round"/g, 'stroke-linecap="square"');
+  },
+  text(w, h) {
+    const k = scaleOf(w, h);
+    if (isCompact(w, h)) return textBlock(w * 0.42, h * 0.7, w * 0.62, k * 0.75, FONTS_A, COLORS_A);
+    return textBlock(w * 0.42, h * 0.66, w * 0.68, k * 0.9, FONTS_A, COLORS_A);
+  },
+});
 
 const TEXTURES = [
   {
@@ -290,7 +318,7 @@ const TEXTURES = [
         const r = (2 + rnd() * 8) * k * (1 - 0.65 * d);
         s += circle(x, y, r, pick(rnd, WARM));
       }
-      return cornerFlip(s, w, h, seed);
+      return s;
     },
   },
   {
@@ -308,7 +336,7 @@ const TEXTURES = [
         s += `<path d="M ${n(x0)} -5 C ${n(c1x)} ${n(c1y)} ${n(c2x)} ${n(c2y)} ${n(w + 5)} ${n(y1)}" fill="none" ` +
           `stroke="${pick(rnd, WARM)}" stroke-width="${n((3 + rnd() * 11) * k)}" stroke-linecap="round"/>`;
       }
-      return cornerFlip(s, w, h, seed);
+      return s;
     },
   },
   {
@@ -325,7 +353,7 @@ const TEXTURES = [
         const r = Math.max(8, 110 - (d / m) * 170) * k * (0.6 + rnd() * 0.6);
         s += rnd() < 0.7 ? circle(x, y, r, pick(rnd, WARM)) : ring(x, y, r, pick(rnd, WARM), 4 * k);
       }
-      return cornerFlip(s, w, h, seed);
+      return s;
     },
   },
   {
@@ -344,7 +372,7 @@ const TEXTURES = [
           if (r > 1.5) s += circle(x, y, r, col);
         }
       }
-      return cornerFlip(s, w, h, seed);
+      return s;
     },
   },
   {
@@ -363,7 +391,27 @@ const TEXTURES = [
         s += `<path d="M ${n(x0)} ${n(y0)} A ${n(r)} ${n(r)} 0 ${sweep > Math.PI ? 1 : 0} 1 ${n(x1)} ${n(y1)}" fill="none" ` +
           `stroke="${pick(rnd, WARM)}" stroke-width="${n((5 + rnd() * 14) * k)}" stroke-linecap="round"/>`;
       }
-      return cornerFlip(s, w, h, seed);
+      return s;
+    },
+  },
+  {
+    id: 'fadelines',
+    name: 'קווים דועכים',
+    shapes(w, h, seed) {
+      // כמו "נקודות דועכות", אבל בקווים קצרים: ליד הפינה הם ארוכים ועבים, ורחוק ממנה הם נעלמים
+      const k = scaleOf(w, h);
+      const step = 62 * k, diag = Math.hypot(w, h);
+      const col = [P.orange, P.rust, P.brown][(seed || 0) % 3];
+      let s = '';
+      for (let y = step / 2; y < h; y += step) {
+        for (let x = step / 2; x < w; x += step) {
+          const t = 1 - (Math.hypot(w - x, y) / diag) * 2.4;
+          if (t <= 0.04) continue;
+          const len = t * step * 0.85, sw = Math.max(1.5 * k, t * 9 * k);
+          s += line(x - len / 2, y, x + len / 2, y, col, sw);
+        }
+      }
+      return s;
     },
   },
   {
@@ -378,7 +426,7 @@ const TEXTURES = [
         if (rnd() > 0.15) s += line(w - o, -10, w + 10, o, pick(rnd, WARM), sw);
         o += (24 + rnd() * 30) * k + sw;
       }
-      return cornerFlip(s, w, h, seed);
+      return s;
     },
   },
 ];
