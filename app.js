@@ -880,11 +880,13 @@ function renderSeries() {
     : isWide(state) ? 'החלקה למעלה לכרטיס הבא, ולמטה לקודם' : 'החלקה ימינה לכרטיס הבא, ושמאלה לקודם';
   const hasBack = state.cards.some(c => !sideIsEmpty(c.sides.back));
   const mode = state.printMode || 'single';
+  const popt = printOptions(state).find(o => o.id === mode) || {};
   document.getElementById('outputHint').textContent =
     (many ? `כוללים את כל ${n} הכרטיסים בסדרה. ` : '') +
     (mode === 'single' ? '' : many ? 'הכרטיסים מסודרים יחד על הדף. ' : 'הדף מתמלא בעותקים של הכרטיס. ') +
     (hasBack ? 'יש גב, ולכן כדאי להדפיס דו-צדדי (היפוך לאורך הצד הארוך).' : 'הגב ריק, ולכן מודפס רק הפנים.') +
-    (mode === 'tight' ? ' בהדפסה עד הקצה המדפסת עלולה לחתוך מעט מהשוליים החיצוניים.' : '') +
+    (mode === 'max' && !popt.margin ? ' כדי להכניס כמה שיותר, הכרטיסים מגיעים עד קצה הדף. רוב המדפסות הביתיות לא מדפיסות 3-4 מ"מ בקצה, אז בבית כדאי לבחור את האפשרות עם השוליים, אם יש.' : '') +
+    (mode === 'max' && state.bleed && popt.layout && !popt.layout.bleed ? ' הכרטיסים צמודים זה לזה עם קו חיתוך משותף, כי עם שוליים לחיתוך נפרדים נכנסים פחות.' : '') +
     (state.bleed ? ' עם שוליים לחיתוך: הרקע ממשיך 3 מ"מ מעבר לקו החיתוך מכל צד, וההורדה מוכנה לבית דפוס. הקו הכחול בכרטיס מסמן את האזור הבטוח לטקסט.' : '');
 }
 
@@ -1082,30 +1084,68 @@ async function downloadAll() {
 const A4 = [210, 297];
 const SAFE_MARGIN = 6; // מ"מ: רוב המדפסות לא מדפיסות קרוב יותר לקצה
 
-// כמה כרטיסים נכנסים בדף, אם צריך גם מסובבים ברבע סיבוב
+// כמה כרטיסים נכנסים בדף A4. בודקים כרטיסים ישרים, מסובבים ברבע סיבוב, וגם שילוב:
+// שורות (או עמודות) של כרטיסים ישרים, ובמקום שנשאר כרטיסים מסובבים.
+// מחזיר רשימת מקומות { x, y, w, h, rot } במ"מ, ממורכזת בדף.
 function sheetLayout(mm, margin) {
+  const AW = A4[0] - 2 * margin, AH = A4[1] - 2 * margin, eps = 0.01;
+  const grid = (w, h, W, H, rot, x0 = 0, y0 = 0) => {
+    const cols = Math.floor((W + eps) / w), rows = Math.floor((H + eps) / h), out = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) out.push({ x: x0 + c * w, y: y0 + r * h, w, h, rot });
+    return out;
+  };
   let best = null;
+  const consider = (slots, isGrid) => {
+    if (slots.length && (!best || slots.length > best.slots.length)) best = { slots, isGrid };
+  };
   for (const rot of [false, true]) {
     const w = rot ? mm[1] : mm[0], h = rot ? mm[0] : mm[1];
-    const cols = Math.floor((A4[0] - 2 * margin + 0.01) / w), rows = Math.floor((A4[1] - 2 * margin + 0.01) / h);
-    const count = cols * rows;
-    if (count > 0 && (!best || count > best.count)) best = { count, cols, rows, w, h, rot };
+    consider(grid(w, h, AW, AH, rot), true);
+    // שורות של כרטיסים בכיוון אחד, ומתחתן כרטיסים בכיוון השני
+    for (let rows = 1; rows * h <= AH + eps; rows++) {
+      const top = grid(w, h, AW, rows * h, rot);
+      consider([...top, ...grid(h, w, AW, AH - rows * h, !rot, 0, rows * h)], false);
+    }
+    // עמודות בכיוון אחד, ולצדן כרטיסים בכיוון השני
+    for (let cols = 1; cols * w <= AW + eps; cols++) {
+      const side = grid(w, h, cols * w, AH, rot);
+      consider([...side, ...grid(h, w, AW - cols * w, AH, !rot, cols * w, 0)], false);
+    }
   }
-  return best;
+  if (!best) return null;
+  // ממרכזים את כל הסידור בדף
+  const maxX = Math.max(...best.slots.map(s => s.x + s.w)), maxY = Math.max(...best.slots.map(s => s.y + s.h));
+  const ox = (A4[0] - maxX) / 2, oy = (A4[1] - maxY) / 2;
+  const slots = best.slots.map(s => ({ ...s, x: s.x + ox, y: s.y + oy }));
+  return { count: slots.length, slots, isGrid: best.isGrid };
 }
+// מחפשים את הסידור עם הכי הרבה כרטיסים בדף. בודקים, לפי הסדר (בתיקו מנצח הבטוח יותר):
+// 1. שוליים בטוחים בדף, וכל כרטיס עם השוליים לחיתוך שלו
+// 2. עד קצה הדף, וכל כרטיס עם השוליים לחיתוך שלו
+// 3. עד קצה הדף, כרטיסים צמודים בלי שוליים לחיתוך ביניהם (חיתוך אחד משותף)
 function printOptions(d) {
   const bm = bleedOf(d) / 10;
-  const mm = sizeOf(d).mm.map(v => v + 2 * bm);
-  const opts = [{ id: 'single', label: 'כרטיס בכל דף', hint: 'הדף בגודל הכרטיס' }];
-  const safe = sheetLayout(mm, SAFE_MARGIN), tight = sheetLayout(mm, 0);
-  if (safe && safe.count > 1) opts.push({ id: 'safe', label: `${safe.count} על דף A4`, layout: safe, margin: SAFE_MARGIN });
-  if (tight && tight.count > (safe ? safe.count : 1))
-    opts.push({ id: 'tight', label: `${tight.count} על דף A4, עד הקצה`, layout: tight, margin: 0 });
+  const card = sizeOf(d).mm;
+  const tries = [{ margin: SAFE_MARGIN, bleed: bm }, { margin: 0, bleed: bm }];
+  if (bm) tries.push({ margin: 0, bleed: 0 });
+  let best = null;
+  for (const t of tries) {
+    const L = sheetLayout(card.map(v => v + 2 * t.bleed), t.margin);
+    if (L && (!best || L.count > best.layout.count)) best = { layout: { ...L, bleed: t.bleed }, margin: t.margin };
+  }
+  const opts = [];
+  if (best && best.layout.count > 1)
+    opts.push({ id: 'max', label: `${best.layout.count} על דף A4`, ...best });
+  // אם הכי הרבה מגיע עד קצה הדף, מציעים גם סידור עם שוליים, שמתאים לכל מדפסת ביתית
+  const safe = sheetLayout(card.map(v => v + 2 * bm), SAFE_MARGIN);
+  if (best && !best.margin && safe && safe.count > 1 && safe.count < best.layout.count)
+    opts.push({ id: 'safe', label: `${safe.count} על דף, עם שוליים למדפסת ביתית`, layout: { ...safe, bleed: bm }, margin: SAFE_MARGIN });
+  opts.push({ id: 'single', label: 'כרטיס בכל דף', hint: 'הדף בגודל הכרטיס' });
   return opts;
 }
 function buildPrintLayout() {
   const opts = printOptions(state);
-  if (!opts.some(o => o.id === state.printMode)) state.printMode = opts.length > 1 ? opts[1].id : 'single';
+  if (!opts.some(o => o.id === state.printMode)) state.printMode = opts[0].id; // ברירת המחדל: הכי הרבה בדף
   const box = document.getElementById('printLayout');
   box.innerHTML = opts.map(o => `<button class="chip print-opt${o.id === state.printMode ? ' active' : ''}" data-id="${o.id}">${o.label}</button>`).join('');
   box.insertAdjacentHTML('beforeend', `<button class="chip bleed-opt${state.bleed ? ' active' : ''}">שוליים לחיתוך (3 מ"מ)</button>`);
@@ -1153,12 +1193,11 @@ async function printCard() {
   } else {
     // כמה כרטיסים בדף. הגב מודפס בעמוד הבא, בסדר הפוך של העמודות, כך שבהדפסה דו-צדדית כל גב נופל מאחורי הפנים שלו.
     const L = opt.layout;
-    const offX = (A4[0] - L.cols * L.w) / 2, offY = (A4[1] - L.rows * L.h) / 2;
     // כרטיס זהה בסדרה של כרטיס אחד: ממלאים את כל הדף בעותקים
     const list = state.cards.length === 1 ? Array(L.count).fill(state.cards[0]) : state.cards;
     const total = list.reduce((t, c) => t + (sideIsEmpty(c.sides.back) ? 1 : 2), 0);
-    // כרטיסים זהים: מכינים כל תמונה פעם אחת
-    const cache = new Map();
+    // כרטיסים זהים: מכינים כל תמונה פעם אחת (לכל כיוון)
+    const cache = new Map(), blobs = new Map();
     for (let i = 0; i < list.length; i += L.count) {
       const chunk = list.slice(i, i + L.count);
       const withBack = chunk.some(c => !sideIsEmpty(c.sides.back));
@@ -1168,18 +1207,18 @@ async function printCard() {
         for (let j = 0; j < chunk.length; j++) {
           const s = chunk[j].sides[key];
           if (key === 'back' && sideIsEmpty(s)) continue;
-          const row = Math.floor(j / L.cols), col = j % L.cols;
-          // הפנים מסודרים מימין לשמאל, והגב בתמונת מראה
-          const x = offX + (key === 'front' ? L.cols - 1 - col : col) * L.w, y = offY + row * L.h;
+          // הגב בתמונת מראה של הדף, כך שבהדפסה דו-צדדית (היפוך לאורך הצד הארוך) כל גב נופל מאחורי הפנים שלו
+          const slot = L.slots[j];
+          const x = key === 'front' ? slot.x : A4[0] - slot.x - slot.w;
+          const deg = slot.rot ? (key === 'front' ? 90 : -90) : 0;
           progress(++done, total);
-          if (!cache.has(s)) {
-            const blob = await sideBlob(state, s);
-            cache.set(s, L.rot ? await rotatedPng(blob, key === 'front' ? 90 : -90) : URL.createObjectURL(blob));
-          }
-          const url = cache.get(s);
-          await addImg(sheet, url, { position: 'absolute', left: x + 'mm', top: y + 'mm', width: L.w + 'mm', height: L.h + 'mm' });
+          if (!blobs.has(s)) blobs.set(s, await sideBlob(state, s, 3, L.bleed * 10));
+          if (!cache.has(s)) cache.set(s, {});
+          const byDeg = cache.get(s);
+          if (!byDeg[deg]) byDeg[deg] = deg ? await rotatedPng(blobs.get(s), deg) : URL.createObjectURL(blobs.get(s));
+          await addImg(sheet, byDeg[deg], { position: 'absolute', left: x + 'mm', top: slot.y + 'mm', width: slot.w + 'mm', height: slot.h + 'mm' });
         }
-        if (opt.margin) sheet.insertAdjacentHTML('beforeend', cropMarks(L, offX, offY, bm));
+        sheet.insertAdjacentHTML('beforeend', cropMarks(L, key === 'back'));
         area.appendChild(sheet);
       }
     }
@@ -1188,20 +1227,35 @@ async function printCard() {
   window.print();
 }
 
-// סימני חיתוך קטנים בשוליים, בהמשך לכל קו חיתוך. עם שוליים לחיתוך, הקו הוא בגבול הכרטיס עצמו (b מ"מ פנימה).
-function cropMarks(L, offX, offY, b = 0) {
-  const len = Math.min(offX, offY, 5) - 1;
-  if (len < 1.5) return '';
-  const trims = (off, cell, count) => {
-    if (!b) return Array.from({ length: count + 1 }, (_, i) => off + i * cell);
-    return Array.from({ length: count }, (_, i) => [off + i * cell + b, off + (i + 1) * cell - b]).flat();
-  };
-  const xs = trims(offX, L.w, L.cols), ys = trims(offY, L.h, L.rows);
-  const right = offX + L.cols * L.w, bottom = offY + L.rows * L.h;
+// סימני חיתוך: בכל פינה של כל כרטיס, קווים קצרים שיוצאים החוצה מקו החיתוך.
+// הם מצוירים רק במקום שאין בו כרטיס אחר (בשוליים הלבנים של הדף או בשוליים לחיתוך, שנחתכים בכל מקרה).
+// כרטיסים צמודים בלי שוליים לחיתוך מקבלים קו דק בגבול שלהם.
+function cropMarks(L, mirror) {
+  const b = L.bleed || 0, len = 4, gapFromTrim = b ? 0.5 : 1;
+  const rects = L.slots.map(s => ({ x: mirror ? A4[0] - s.x - s.w : s.x, y: s.y, w: s.w, h: s.h }));
+  // קו החיתוך של כל כרטיס
+  const trims = rects.map(r => ({ x1: r.x + b, y1: r.y + b, x2: r.x + r.w - b, y2: r.y + r.h - b }));
+  // נקודה שנמצאת בתוך אזור החיתוך הנקי של כרטיס כלשהו: שם לא מציירים
+  const insideCard = (x, y) => trims.some(t => x > t.x1 + 0.05 && x < t.x2 - 0.05 && y > t.y1 + 0.05 && y < t.y2 - 0.05);
+  const onPage = (x, y) => x >= 0 && x <= A4[0] && y >= 0 && y <= A4[1];
   let svg = `<svg class="marks" viewBox="0 0 210 297" width="210mm" height="297mm">`;
-  const ln = (x1, y1, x2, y2) => (svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#888" stroke-width="0.2"/>`);
-  for (const x of xs) { ln(x, offY - 1 - len, x, offY - 1); ln(x, bottom + 1, x, bottom + 1 + len); }
-  for (const y of ys) { ln(offX - 1 - len, y, offX - 1, y); ln(right + 1, y, right + 1 + len, y); }
+  const ln = (x1, y1, x2, y2) => {
+    // מקצרים את הקו עד שכולו מחוץ לכרטיסים ובתוך הדף
+    for (let k = 0; k < 8; k++) {
+      const ok = [0, 0.25, 0.5, 0.75, 1].every(f => { const x = x1 + (x2 - x1) * f, y = y1 + (y2 - y1) * f; return onPage(x, y) && !insideCard(x, y); });
+      if (ok) break;
+      x2 = x1 + (x2 - x1) * 0.6; y2 = y1 + (y2 - y1) * 0.6;
+      if (Math.hypot(x2 - x1, y2 - y1) < 1) return;
+    }
+    if (Math.hypot(x2 - x1, y2 - y1) >= 1) svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#777" stroke-width="0.2"/>`;
+  };
+  for (const t of trims) {
+    for (const [cx, sx] of [[t.x1, -1], [t.x2, 1]]) for (const [cy, sy] of [[t.y1, -1], [t.y2, 1]]) {
+      ln(cx, cy + sy * gapFromTrim, cx, cy + sy * (gapFromTrim + len)); // אנכי, ממשיך את קו החיתוך הצדדי
+      ln(cx + sx * gapFromTrim, cy, cx + sx * (gapFromTrim + len), cy); // אופקי
+    }
+    if (!b) svg += `<rect x="${t.x1}" y="${t.y1}" width="${t.x2 - t.x1}" height="${t.y2 - t.y1}" fill="none" stroke="#bbb" stroke-width="0.1"/>`;
+  }
   return svg + '</svg>';
 }
 
