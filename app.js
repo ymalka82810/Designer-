@@ -1,8 +1,14 @@
-// הלוגיקה של האתר: אזורים (עיצוב, העיצובים שלי, פח), עריכה, שמירה, הגרלה, הדפסה והורדה.
+// הלוגיקה של האתר: אזורים (עיצוב, העיצובים שלי, פח), פנים וגב, שכבות עיצוב, שמירה, הגרלה, הדפסה והורדה.
 
 const FIELD_KEYS = ['title', 'body', 'sign'];
 const FIELD_ROWS = { title: 1, body: 3, sign: 1 };
+const SIDES = { front: 'פנים', back: 'גב' };
 const TEXT_COLORS = [null, PALETTE.dark, PALETTE.brown, PALETTE.rust, PALETTE.orange, '#FFFFFF'];
+const CORNERS = [
+  { label: 'ישרות', r: 0 },
+  { label: 'מעוגלות קצת', r: 35 },
+  { label: 'מעוגלות הרבה', r: 85 },
+];
 const LINE_HEIGHT = 1.35;
 const DESIGNS_KEY = 'card-studio-designs';
 const CURRENT_KEY = 'card-studio-current';
@@ -10,28 +16,42 @@ const OLD_KEY = 'card-studio-v1';
 const TRASH_DAYS = 30; // אחרי כמה ימים עיצוב בפח נמחק לגמרי
 
 // ---------- עיצובים ושמירה ----------
-// עיצוב = { id, created, updated, deleted, saved, kind, size, tpl, seed, color, fields }
+// עיצוב = { id, created, updated, deleted, saved, kind, size, corners, sides: { front, back } }
+// צד = { layers: [מזהי עיצובים], seed, color, fields: { title, body, sign } }
 const newId = () => 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+function newSide(layers, texts) {
+  const fields = {};
+  FIELD_KEYS.forEach((key, i) => (fields[key] = { text: texts[i] || '', font: null, scale: 1 }));
+  return { layers, seed: 0, color: null, fields };
+}
 
 function newDesign(kindId = 'greeting') {
   const kind = KINDS.find(k => k.id === kindId) || KINDS[0];
-  const fields = {};
-  FIELD_KEYS.forEach((key, i) => (fields[key] = { text: kind.texts[i], font: null, scale: 1 }));
   return {
     id: newId(), created: Date.now(), updated: Date.now(), deleted: null, saved: false,
-    kind: kind.id, size: kind.size, tpl: 'ripples', seed: 0, color: null, fields,
+    kind: kind.id, size: kind.size, corners: 0,
+    sides: { front: newSide(['ripples'], kind.texts), back: newSide(['speckle'], []) },
   };
+}
+
+// עיצובים מגרסאות קודמות של האתר עוברים למבנה החדש (פנים וגב)
+function upgrade(d) {
+  if (d.sides) return d;
+  const fresh = newDesign(d.kind);
+  fresh.sides.front = { layers: [d.tpl || 'ripples'], seed: d.seed || 0, color: d.color || null, fields: d.fields || fresh.sides.front.fields };
+  return Object.assign(fresh, { id: d.id || fresh.id, created: d.created || Date.now(), updated: d.updated || Date.now(),
+    deleted: d.deleted || null, saved: true, kind: d.kind || 'greeting', size: d.size || 'a6' });
 }
 
 function loadDesigns() {
   try {
     const list = JSON.parse(localStorage.getItem(DESIGNS_KEY));
-    if (Array.isArray(list)) return list;
+    if (Array.isArray(list)) return list.map(upgrade);
   } catch (e) {}
-  // העברה מהגרסה הקודמת של האתר (עיצוב אחד שמור)
   try {
     const old = JSON.parse(localStorage.getItem(OLD_KEY));
-    if (old && old.fields) return [Object.assign(newDesign(), old, { kind: 'greeting', saved: true, size: old.size || 'a6' })];
+    if (old && old.fields) return [upgrade(old)];
   } catch (e) {}
   return [];
 }
@@ -41,6 +61,8 @@ let designs = loadDesigns()
   .filter(d => !d.deleted || Date.now() - d.deleted < TRASH_DAYS * 864e5);
 
 let state = designs.find(d => d.id === localStorage.getItem(CURRENT_KEY) && !d.deleted) || newDesign();
+let sideKey = 'front'; // הצד שעורכים עכשיו
+const side = () => state.sides[sideKey];
 const uploadedFonts = [];
 
 function persist() {
@@ -110,24 +132,29 @@ async function addFontFace(name, data) {
   if (!uploadedFonts.includes(name)) uploadedFonts.push(name);
 }
 
-// ---------- חישוב מיקום הטקסט ----------
+// ---------- מידות, שכבות ומיקום הטקסט ----------
 const measureCtx = document.createElement('canvas').getContext('2d');
 
 function sizeOf(d) {
   const sz = SIZES.find(s => s.id === d.size) || SIZES[0];
   return { ...sz, w: sz.mm[0] * 10, h: sz.mm[1] * 10 };
 }
-const tplOf = d => TEMPLATES.find(t => t.id === d.tpl) || TEMPLATES[0];
 const kindOf = d => KINDS.find(k => k.id === d.kind) || KINDS[0];
+const layersOf = s => s.layers.map(id => LAYERS.find(l => l.id === id)).filter(Boolean);
+// התבנית הראשונה שנבחרה בצד קובעת את מיקום הטקסט ואת צבע הרקע
+const leadOf = s => layersOf(s).find(l => l.text);
+const bgOf = s => layersOf(s).find(l => l.bg)?.bg || P.cream;
+const cornerRadius = d => (CORNERS[d.corners || 0]?.r || 0) * scaleOf(sizeOf(d).w, sizeOf(d).h);
 
-function fieldStyle(d, tpl, key) {
+function fieldStyle(d, s, key) {
   const { w, h } = sizeOf(d);
-  const base = tpl.text(w, h)[key];
-  const f = d.fields[key];
+  const lead = leadOf(s);
+  const base = (lead ? lead.text(w, h) : defaultText(w, h))[key];
+  const f = s.fields[key];
   return {
     font: f.font || base.font,
     size: Math.round(base.size * (f.scale || 1)),
-    color: d.color || base.color,
+    color: s.color || base.color,
     x: base.x, y: base.y, w: base.w,
   };
 }
@@ -158,18 +185,7 @@ function escapeXml(s) {
   return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 }
 
-// ---------- הגרלת צבעים ----------
 // כל "seed" מחליף בין צבעי הצורות, בתוך אותה פלטה חום-כתום
-function seededRandom(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6D2B79F5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 function recolor(svg, seed) {
   if (!seed) return svg;
   const from = [P.orange, P.rust, P.peach, P.brown, P.dark];
@@ -183,29 +199,45 @@ function recolor(svg, seed) {
   return svg.replace(/#[0-9A-F]{6}/g, c => map[c] || c);
 }
 
-// ---------- ציור הכרטיס ----------
-function cardSvg(d, tpl = tplOf(d), withText = true) {
+// ---------- ציור צד של כרטיס ----------
+let clipCounter = 0;
+function cardSvg(d, s, { withText = true, rounded = true } = {}) {
   const { w: W, h: H } = sizeOf(d);
+  const r = rounded ? cornerRadius(d) : 0;
+  const clip = 'c' + ++clipCounter;
   let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
-  svg += `<rect width="${W}" height="${H}" fill="${tpl.bg}"/>`;
-  svg += recolor(tpl.shapes(W, H), d.seed);
+  if (r) svg += `<defs><clipPath id="${clip}"><rect width="${W}" height="${H}" rx="${n(r)}"/></clipPath></defs><g clip-path="url(#${clip})">`;
+  svg += `<rect width="${W}" height="${H}" fill="${bgOf(s)}"/>`;
+  for (const layer of layersOf(s)) svg += recolor(layer.shapes(W, H, s.seed), s.seed);
   if (withText) {
     for (const key of FIELD_KEYS) {
-      const st = fieldStyle(d, tpl, key);
-      for (const ln of layoutText(d.fields[key].text, st)) {
+      const st = fieldStyle(d, s, key);
+      for (const ln of layoutText(s.fields[key].text, st)) {
         if (!ln.text) continue;
-        svg += `<text x="${st.x}" y="${ln.y}" text-anchor="middle" direction="rtl" ` +
+        svg += `<text x="${n(st.x)}" y="${n(ln.y)}" text-anchor="middle" direction="rtl" ` +
           `font-family="'${escapeXml(st.font)}'" font-size="${st.size}" fill="${st.color}">${escapeXml(ln.text)}</text>`;
       }
     }
   }
+  if (r) svg += '</g>';
   return svg + '</svg>';
 }
 
+const sideIsEmpty = s => !s.layers.length && FIELD_KEYS.every(k => !s.fields[k].text.trim());
+
 async function fontsReady(list = [state]) {
   const names = new Set();
-  for (const d of list) for (const tpl of TEMPLATES) for (const key of FIELD_KEYS) names.add(fieldStyle(d, tpl, key).font);
-  await Promise.all([...names].map(n => document.fonts.load(cssFont(n, 40), 'אבג abc').catch(() => {})));
+  for (const d of list) for (const s of Object.values(d.sides)) for (const key of FIELD_KEYS) names.add(fieldStyle(d, s, key).font);
+  await Promise.all([...names].map(nm => document.fonts.load(cssFont(nm, 40), 'אבג abc').catch(() => {})));
+}
+
+function styleCard(el, d) {
+  const sz = sizeOf(d);
+  const ratio = sz.w / sz.h;
+  const r = cornerRadius(d);
+  el.style.aspectRatio = `${sz.w} / ${sz.h}`;
+  el.style.width = ratio > 1.05 ? 'min(100%, 680px)' : ratio > 0.9 ? 'min(100%, 560px)' : ratio > 0.5 ? 'min(100%, 520px)' : 'min(100%, 280px)';
+  el.style.borderRadius = `${(r / sz.w) * 100}% / ${(r / sz.h) * 100}%`;
 }
 
 let renderToken = 0;
@@ -213,19 +245,31 @@ async function render() {
   const token = ++renderToken;
   await fontsReady();
   if (token !== renderToken) return;
-  const sz = sizeOf(state);
+  const s = side();
   const card = document.getElementById('card');
-  const ratio = sz.w / sz.h;
-  card.style.aspectRatio = `${sz.w} / ${sz.h}`;
-  card.style.width = ratio > 1.05 ? 'min(100%, 680px)' : ratio > 0.9 ? 'min(100%, 560px)' : ratio > 0.5 ? 'min(100%, 520px)' : 'min(100%, 280px)';
-  card.innerHTML = cardSvg(state);
-  document.getElementById('sizeSelect').value = sz.id;
-  document.getElementById('kindSelect').value = state.kind;
-  for (const tpl of TEMPLATES) {
-    const btn = document.querySelector(`.tpl[data-id="${tpl.id}"]`);
+  styleCard(card, state);
+  card.innerHTML = cardSvg(state, s);
+
+  // תצוגה קטנה של הצד השני
+  const otherKey = sideKey === 'front' ? 'back' : 'front';
+  const other = document.getElementById('otherSide');
+  other.innerHTML = `<span>מעבר ל${SIDES[otherKey]}</span><div class="mini">${cardSvg(state, state.sides[otherKey])}</div>`;
+
+  buildSizePicker();
+  document.querySelectorAll('.kind-chip').forEach(b => b.classList.toggle('active', b.dataset.id === state.kind));
+  document.querySelectorAll('.corner-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.c) === (state.corners || 0)));
+  document.querySelectorAll('.side-btn').forEach(b => b.classList.toggle('active', b.dataset.side === sideKey));
+  document.querySelectorAll('.side-name').forEach(el => (el.textContent = SIDES[sideKey]));
+
+  // תמונות קטנות של כל שכבה, על הצד הנוכחי
+  for (const layer of LAYERS) {
+    const btn = document.querySelector(`.tpl[data-id="${layer.id}"]`);
     if (!btn) continue;
-    btn.querySelector('.thumb').innerHTML = cardSvg(state, tpl);
-    btn.classList.toggle('active', tpl.id === state.tpl);
+    const preview = { ...s, layers: [layer.id] };
+    btn.querySelector('.thumb').innerHTML = cardSvg(state, preview, { rounded: false });
+    const on = s.layers.includes(layer.id);
+    btn.classList.toggle('active', on);
+    btn.querySelector('.check').textContent = on ? '✓' : '+';
   }
 }
 
@@ -251,7 +295,8 @@ function updateCounts() {
 }
 
 function designName(d) {
-  const first = (d.fields.title.text || d.fields.body.text || '').split('\n')[0].trim();
+  const f = d.sides.front.fields;
+  const first = (f.title.text || f.body.text || '').split('\n')[0].trim();
   return first || 'ללא שם';
 }
 function formatDate(ts) {
@@ -272,10 +317,14 @@ async function renderGallery(which) {
     const item = document.createElement('div');
     item.className = 'gitem' + (mine && d.id === state.id ? ' current' : '');
     const daysLeft = d.deleted ? Math.max(1, Math.ceil(TRASH_DAYS - (Date.now() - d.deleted) / 864e5)) : 0;
+    const hasBack = !sideIsEmpty(d.sides.back);
     item.innerHTML = `
-      <div class="gthumb">${cardSvg(d)}</div>
+      <div class="gthumb">
+        <div class="gface">${cardSvg(d, d.sides.front)}</div>
+        ${hasBack ? `<div class="gface gback">${cardSvg(d, d.sides.back)}</div>` : ''}
+      </div>
       <div class="gname">${escapeXml(designName(d))}</div>
-      <div class="gmeta">${escapeXml(kindOf(d).name)} · ${escapeXml(sizeOf(d).name)}</div>
+      <div class="gmeta">${escapeXml(kindOf(d).name)} · ${escapeXml(sizeOf(d).name)}${hasBack ? ' · פנים וגב' : ''}</div>
       <div class="gmeta">${mine ? 'עודכן ' + formatDate(d.updated) : `יימחק לגמרי בעוד ${daysLeft} ימים`}</div>
       <div class="gbtns"></div>`;
     const btns = item.querySelector('.gbtns');
@@ -307,6 +356,7 @@ function refreshGallery(which) {
 
 function openDesign(id) {
   state = designs.find(x => x.id === id) || state;
+  sideKey = 'front';
   persist();
   buildEditor();
   showView('edit');
@@ -349,55 +399,120 @@ function confirmClick(btn, fn) {
 }
 
 // ---------- בניית העורך ----------
-function buildSelects() {
-  const sizeSel = document.getElementById('sizeSelect');
-  sizeSel.innerHTML = SIZES.map(s =>
-    `<option value="${s.id}">${s.name} (${s.mm[0] / 10}×${s.mm[1] / 10} ס"מ)${s.note ? ' · ' + s.note : ''}</option>`).join('');
-  sizeSel.onchange = () => { state.size = sizeSel.value; changed(); };
+// ---------- רכיבי בחירה בעיצוב האתר ----------
+// תפריט נפתח: כפתור שמראה את הבחירה, ורשימה שנפתחת מתחתיו
+function dropdown(el, options, value, onChange) {
+  const cur = options.find(o => o.value === value) || options[0];
+  el.classList.add('dd');
+  el.innerHTML = `<button type="button" class="dd-btn">${cur.html || escapeXml(cur.label)}<span class="dd-arrow"></span></button>
+    <div class="dd-menu" hidden>${options.map(o =>
+      `<button type="button" class="dd-item${o.value === value ? ' active' : ''}" data-v="${escapeXml(o.value)}">${o.html || escapeXml(o.label)}</button>`).join('')}</div>`;
+  const menu = el.querySelector('.dd-menu');
+  el.querySelector('.dd-btn').onclick = e => {
+    e.stopPropagation();
+    const open = menu.hidden;
+    closeDropdowns();
+    menu.hidden = !open;
+    el.classList.toggle('open', open);
+  };
+  menu.querySelectorAll('.dd-item').forEach(b => (b.onclick = e => {
+    e.stopPropagation();
+    closeDropdowns();
+    onChange(b.dataset.v);
+  }));
+}
+function closeDropdowns() {
+  document.querySelectorAll('.dd-menu').forEach(m => (m.hidden = true));
+  document.querySelectorAll('.dd.open').forEach(d => d.classList.remove('open'));
+}
+document.addEventListener('click', closeDropdowns);
 
-  const kindSel = document.getElementById('kindSelect');
-  kindSel.innerHTML = KINDS.map(k => `<option value="${k.id}">${k.name}</option>`).join('');
-  kindSel.onchange = () => {
+function sizeIcon(sz) {
+  const scale = 26 / Math.max(sz.mm[0], sz.mm[1]);
+  return `<span class="size-ico" style="width:${sz.mm[0] * scale}px;height:${sz.mm[1] * scale}px"></span>`;
+}
+
+function buildSizePicker() {
+  const opts = SIZES.map(sz => ({
+    value: sz.id,
+    label: sz.name,
+    html: `${sizeIcon(sz)}<span class="dd-text"><b>${sz.name}</b><small>${sz.mm[0] / 10}×${sz.mm[1] / 10} ס"מ${sz.note ? ' · ' + sz.note : ''}</small></span>`,
+  }));
+  dropdown(document.getElementById('sizePicker'), opts, state.size, v => { state.size = v; changed(); });
+}
+
+function buildSelects() {
+  const kbox = document.getElementById('kindPicker');
+  kbox.innerHTML = KINDS.map(k => `<button class="chip kind-chip" data-id="${k.id}">${k.name}</button>`).join('');
+  kbox.querySelectorAll('.kind-chip').forEach(b => (b.onclick = () => {
     const oldKind = kindOf(state);
-    const kind = KINDS.find(k => k.id === kindSel.value);
-    // טקסט שלא שונה מהדוגמה מתחלף בדוגמה של הסוג החדש
+    const kind = KINDS.find(k => k.id === b.dataset.id);
+    // טקסט בפנים שלא שונה מהדוגמה מתחלף בדוגמה של הסוג החדש
+    const front = state.sides.front.fields;
     FIELD_KEYS.forEach((key, i) => {
-      if (state.fields[key].text === oldKind.texts[i]) state.fields[key].text = kind.texts[i];
+      if (front[key].text === oldKind.texts[i]) front[key].text = kind.texts[i];
     });
     state.kind = kind.id;
     state.size = kind.size;
     buildFields();
     changed();
-  };
+  }));
+
+  const cbox = document.getElementById('corners');
+  cbox.innerHTML = CORNERS.map((c, i) =>
+    `<button class="chip corner-btn" data-c="${i}"><span class="corner-demo" style="border-radius:${i * 6}px"></span>${c.label}</button>`).join('');
+  cbox.querySelectorAll('.corner-btn').forEach(b => (b.onclick = () => { state.corners = Number(b.dataset.c); changed(); }));
+
+  document.querySelectorAll('.side-btn').forEach(b => (b.onclick = () => switchSide(b.dataset.side)));
+  document.getElementById('otherSide').onclick = () => switchSide(sideKey === 'front' ? 'back' : 'front');
 }
 
-function buildTemplates() {
-  const box = document.getElementById('templates');
-  box.innerHTML = '';
-  for (const tpl of TEMPLATES) {
-    const b = document.createElement('button');
-    b.className = 'tpl';
-    b.dataset.id = tpl.id;
-    b.innerHTML = `<div class="thumb"></div><span>${tpl.name}</span>`;
-    b.onclick = () => { state.tpl = tpl.id; changed(); };
-    box.appendChild(b);
+function switchSide(key) {
+  sideKey = key;
+  buildFields();
+  buildColors();
+  render();
+}
+
+function buildLayers() {
+  for (const [group, boxId] of [['tpl', 'templates'], ['tex', 'textures']]) {
+    const box = document.getElementById(boxId);
+    box.innerHTML = '';
+    for (const layer of LAYERS.filter(l => l.group === group)) {
+      const b = document.createElement('button');
+      b.className = 'tpl';
+      b.dataset.id = layer.id;
+      b.innerHTML = `<div class="thumb"></div><span><b class="check">+</b> ${layer.name}</span>`;
+      b.onclick = () => toggleLayer(layer.id);
+      box.appendChild(b);
+    }
   }
+}
+
+// לחיצה על עיצוב מוסיפה אותו לצד הנוכחי, ולחיצה נוספת מסירה אותו
+function toggleLayer(id) {
+  const s = side();
+  const i = s.layers.indexOf(id);
+  if (i >= 0) s.layers.splice(i, 1);
+  else s.layers.push(id);
+  changed();
 }
 
 function buildFields() {
   const box = document.getElementById('fields');
   box.innerHTML = '';
   const kind = kindOf(state);
+  const s = side();
   FIELD_KEYS.forEach((key, i) => {
-    const f = state.fields[key];
+    const f = s.fields[key];
     const label = kind.labels[i];
     const wrap = document.createElement('div');
     wrap.className = 'field';
     wrap.innerHTML = `
       <label class="title" for="f-${key}">${label}</label>
-      <textarea id="f-${key}" rows="${FIELD_ROWS[key]}"></textarea>
+      <textarea id="f-${key}" rows="${FIELD_ROWS[key]}" placeholder="אפשר להשאיר ריק"></textarea>
       <div class="opts">
-        <select aria-label="גופן ל${label}"></select>
+        <div class="font-dd"></div>
         <button class="size-btn" data-d="-1" title="להקטין">א-</button>
         <button class="size-btn" data-d="1" title="להגדיל">א+</button>
       </div>`;
@@ -405,11 +520,12 @@ function buildFields() {
     ta.value = f.text;
     ta.oninput = () => { f.text = ta.value; changed(); };
 
-    const sel = wrap.querySelector('select');
-    sel.innerHTML = `<option value="">גופן של התבנית</option>` +
-      allFonts().map(o => `<option value="${escapeXml(o.name)}">${escapeXml(o.label)}</option>`).join('');
-    sel.value = f.font || '';
-    sel.onchange = () => { f.font = sel.value || null; changed(); };
+    const fontOpts = [{ value: '', label: 'גופן של התבנית', html: '<span class="dd-text">גופן של התבנית</span>' },
+      ...allFonts().map(o => ({ value: o.name, label: o.label,
+        html: `<span class="dd-text" style="font-family:'${escapeXml(o.name)}'">${escapeXml(o.label)}</span>` }))];
+    const dd = wrap.querySelector('.font-dd');
+    const setFont = v => { f.font = v || null; dropdown(dd, fontOpts, v, setFont); changed(); };
+    dropdown(dd, fontOpts, f.font || '', setFont);
 
     wrap.querySelectorAll('.size-btn').forEach(btn => {
       btn.onclick = () => {
@@ -426,12 +542,12 @@ function buildColors() {
   const box = document.getElementById('colors');
   box.innerHTML = '';
   for (const c of TEXT_COLORS) {
-    const s = document.createElement('button');
-    s.className = 'swatch' + (state.color === c ? ' active' : '');
-    s.title = c ? c : 'הצבעים של התבנית';
-    s.style.background = c || `conic-gradient(${PALETTE.dark} 0 33%, ${PALETTE.brown} 0 66%, ${PALETTE.rust} 0)`;
-    s.onclick = () => { state.color = c; buildColors(); changed(); };
-    box.appendChild(s);
+    const b = document.createElement('button');
+    b.className = 'swatch' + (side().color === c ? ' active' : '');
+    b.title = c ? c : 'הצבעים של התבנית';
+    b.style.background = c || `conic-gradient(${PALETTE.dark} 0 33%, ${PALETTE.brown} 0 66%, ${PALETTE.rust} 0)`;
+    b.onclick = () => { side().color = c; buildColors(); changed(); };
+    box.appendChild(b);
   }
 }
 
@@ -441,20 +557,35 @@ function buildEditor() {
   render();
 }
 
-// ---------- הפתעה: הגרלת עיצוב ----------
-// מגריל תבנית, סידור צבעים וצירוף גופנים. הטקסט, הסוג והגודל נשארים.
+// ---------- הפתעה: הגרלת עיצוב לצד הנוכחי ----------
+// מגריל תבנית, לפעמים גם טקסטורה, סידור צבעים ומיקום, וצירוף גופנים. הטקסט נשאר.
 function surprise() {
-  const others = TEMPLATES.filter(t => t.id !== state.tpl);
-  state.tpl = others[Math.floor(Math.random() * others.length)].id;
-  state.seed = Math.random() < 0.25 ? 0 : 1 + Math.floor(Math.random() * 1e6);
+  const s = side();
+  const tpls = LAYERS.filter(l => l.group === 'tpl' && !s.layers.includes(l.id));
+  const texs = LAYERS.filter(l => l.group === 'tex');
+  const layers = [tpls[Math.floor(Math.random() * tpls.length)].id];
+  if (Math.random() < 0.6) layers.push(texs[Math.floor(Math.random() * texs.length)].id);
+  s.layers = layers;
+  s.seed = 1 + Math.floor(Math.random() * 1e6);
   const combos = FONT_COMBOS.slice();
   // אם יש גופנים שלכם, הם נכנסים להגרלה של הכותרת
   for (const name of [...MY_FONTS.map(f => f.name), ...uploadedFonts]) combos.push([name, 'Heebo', name]);
   const combo = combos[Math.floor(Math.random() * combos.length)];
-  FIELD_KEYS.forEach((key, i) => (state.fields[key].font = combo[i]));
-  state.color = null;
+  FIELD_KEYS.forEach((key, i) => (s.fields[key].font = combo[i]));
+  s.color = null;
   buildFields();
   buildColors();
+  changed();
+}
+
+// משנה רק את סידור הצבעים ואת מיקום הטקסטורות
+function shuffle() {
+  side().seed = 1 + Math.floor(Math.random() * 1e6);
+  changed();
+}
+
+function clearSide() {
+  side().layers = [];
   changed();
 }
 
@@ -468,28 +599,32 @@ function toast(msg) {
 
 // ---------- יצוא לתמונה ----------
 // הצורות מצוירות מתוך ה-SVG, והטקסט נכתב ישירות על הקנבס כדי שהגופנים (גם אלה שנטענו) ייצאו נכון.
-async function cardPng(scale = 3) {
-  await fontsReady();
-  const d = state;
-  const tpl = tplOf(d);
+async function sidePng(d, s, scale = 3) {
+  await fontsReady([d]);
   const { w: W, h: H } = sizeOf(d);
   const img = new Image();
-  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(cardSvg(d, tpl, false));
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(cardSvg(d, s, { withText: false, rounded: false }));
   await img.decode();
   const canvas = document.createElement('canvas');
   canvas.width = W * scale;
   canvas.height = H * scale;
   const ctx = canvas.getContext('2d');
-  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
   ctx.scale(scale, scale);
+  const r = cornerRadius(d);
+  if (r) {
+    ctx.beginPath();
+    ctx.roundRect(0, 0, W, H, r);
+    ctx.clip();
+  }
+  ctx.drawImage(img, 0, 0, W, H);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.direction = 'rtl';
   for (const key of FIELD_KEYS) {
-    const st = fieldStyle(d, tpl, key);
+    const st = fieldStyle(d, s, key);
     ctx.font = cssFont(st.font, st.size);
     ctx.fillStyle = st.color;
-    for (const ln of layoutText(d.fields[key].text, st)) {
+    for (const ln of layoutText(s.fields[key].text, st)) {
       if (ln.text) ctx.fillText(ln.text, st.x, ln.y);
     }
   }
@@ -497,24 +632,31 @@ async function cardPng(scale = 3) {
 }
 
 async function downloadPng() {
-  const url = await cardPng(3);
+  const url = await sidePng(state, side());
   const a = document.createElement('a');
   a.href = url;
-  a.download = `card-${state.size}-${Date.now() % 100000}.png`;
+  a.download = `card-${state.size}-${sideKey}-${Date.now() % 100000}.png`;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
-  toast('התמונה ירדה למחשב');
+  toast(`ה${SIDES[sideKey]} ירד למחשב כתמונה`);
 }
 
+// הדפסה: עמוד לפנים ועמוד לגב (אם יש בגב משהו), להדפסה דו-צדדית
 async function printCard() {
   const { mm } = sizeOf(state);
-  const img = document.getElementById('printImg');
-  img.src = await cardPng(3);
-  await img.decode();
-  img.style.width = mm[0] + 'mm';
-  img.style.height = mm[1] + 'mm';
+  const area = document.getElementById('printArea');
+  area.innerHTML = '';
+  const keys = sideIsEmpty(state.sides.back) ? ['front'] : ['front', 'back'];
+  for (const key of keys) {
+    const img = document.createElement('img');
+    img.src = await sidePng(state, state.sides[key]);
+    await img.decode();
+    img.style.width = mm[0] + 'mm';
+    img.style.height = mm[1] + 'mm';
+    area.appendChild(img);
+  }
   document.getElementById('pageSize').textContent = `@page { size: ${mm[0]}mm ${mm[1]}mm; margin: 0; }`;
   window.print();
 }
@@ -523,7 +665,7 @@ async function printCard() {
 async function init() {
   for (const d of designs) if (!SIZES.some(s => s.id === d.size)) d.size = 'a6';
   buildSelects();
-  buildTemplates();
+  buildLayers();
   buildEditor();
   updateCounts();
 
@@ -531,8 +673,11 @@ async function init() {
   document.getElementById('download').onclick = downloadPng;
   document.getElementById('print').onclick = printCard;
   document.getElementById('surprise').onclick = surprise;
+  document.getElementById('shuffle').onclick = shuffle;
+  document.getElementById('clearSide').onclick = clearSide;
   const startNew = () => {
     state = newDesign();
+    sideKey = 'front';
     persist();
     buildEditor();
     showView('edit');

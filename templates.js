@@ -248,3 +248,149 @@ const TEMPLATES = [
     },
   },
 ];
+
+// ---------- טקסטורות א-סימטריות ----------
+// כל טקסטורה מצוירת כאילו היא מתרכזת בפינה הימנית העליונה, ואז "מתהפכת" לפינה אחרת לפי ה-seed.
+// ה-seed גם קובע את הפיזור, כך שכל הגרלה נותנת מראה אחר.
+
+function seededRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const pick = (rnd, arr) => arr[Math.floor(rnd() * arr.length)];
+const WARM = [P.orange, P.rust, P.peach, P.brown];
+
+// עוטף את הציור כך שהפינה המודגשת תהיה לפי ה-seed: 0 ימין-למעלה, 1 שמאל-למעלה, 2 ימין-למטה, 3 שמאל-למטה
+function cornerFlip(svg, w, h, seed) {
+  const c = (seed || 0) % 4;
+  const sx = c === 1 || c === 3 ? -1 : 1;
+  const sy = c >= 2 ? -1 : 1;
+  if (sx === 1 && sy === 1) return svg;
+  return `<g transform="translate(${sx < 0 ? w : 0} ${sy < 0 ? h : 0}) scale(${sx} ${sy})">${svg}</g>`;
+}
+
+const TEXTURES = [
+  {
+    id: 'speckle',
+    name: 'גרגרים',
+    shapes(w, h, seed) {
+      const k = scaleOf(w, h), rnd = seededRandom((seed || 0) * 7 + 11);
+      let s = '';
+      for (let i = 0; i < 520; i++) {
+        const u = Math.pow(rnd(), 2.2), v = Math.pow(rnd(), 2.2);
+        const x = w - u * w, y = v * h;
+        const d = Math.min(1, Math.hypot(u, v));
+        const r = (2 + rnd() * 8) * k * (1 - 0.65 * d);
+        s += circle(x, y, r, pick(rnd, WARM));
+      }
+      return cornerFlip(s, w, h, seed);
+    },
+  },
+  {
+    id: 'flow',
+    name: 'קווים זורמים',
+    shapes(w, h, seed) {
+      const k = scaleOf(w, h), rnd = seededRandom((seed || 0) * 7 + 23);
+      let s = '';
+      const m = Math.min(w, h);
+      for (let i = 0; i < 9; i++) {
+        const a = m * (0.1 + i * 0.045 + rnd() * 0.02);
+        const x0 = w - a * (1.1 + rnd() * 0.5), y1 = a * (1.0 + rnd() * 0.6);
+        const c1x = x0 + a * (0.1 + rnd() * 0.3), c1y = a * (0.4 + rnd() * 0.4);
+        const c2x = w - a * (0.5 + rnd() * 0.3), c2y = y1 - a * (0.1 + rnd() * 0.3);
+        s += `<path d="M ${n(x0)} -5 C ${n(c1x)} ${n(c1y)} ${n(c2x)} ${n(c2y)} ${n(w + 5)} ${n(y1)}" fill="none" ` +
+          `stroke="${pick(rnd, WARM)}" stroke-width="${n((3 + rnd() * 11) * k)}" stroke-linecap="round"/>`;
+      }
+      return cornerFlip(s, w, h, seed);
+    },
+  },
+  {
+    id: 'cluster',
+    name: 'אשכול עיגולים',
+    shapes(w, h, seed) {
+      const k = scaleOf(w, h), rnd = seededRandom((seed || 0) * 7 + 37);
+      const m = Math.min(w, h);
+      let s = '';
+      for (let i = 0; i < 22; i++) {
+        const d = Math.pow(rnd(), 0.8) * m * 0.6;
+        const ang = Math.PI / 2 + rnd() * Math.PI / 2; // רבע עיגול לכיוון מרכז הכרטיס
+        const x = w + Math.cos(ang) * d, y = -Math.sin(ang) * d * -1;
+        const r = Math.max(8, 110 - (d / m) * 170) * k * (0.6 + rnd() * 0.6);
+        s += rnd() < 0.7 ? circle(x, y, r, pick(rnd, WARM)) : ring(x, y, r, pick(rnd, WARM), 4 * k);
+      }
+      return cornerFlip(s, w, h, seed);
+    },
+  },
+  {
+    id: 'fadegrid',
+    name: 'נקודות דועכות',
+    shapes(w, h, seed) {
+      const k = scaleOf(w, h), rnd = seededRandom((seed || 0) * 7 + 41);
+      const step = 55 * k, diag = Math.hypot(w, h);
+      const col = pick(rnd, [P.orange, P.rust, P.brown]);
+      const reach = 1.3 + rnd() * 0.8;
+      let s = '';
+      for (let y = step / 2; y < h; y += step) {
+        for (let x = step / 2; x < w; x += step) {
+          const t = Math.hypot(w - x, y) / diag;
+          const r = (1 - t * reach) * 13 * k;
+          if (r > 1.5) s += circle(x, y, r, col);
+        }
+      }
+      return cornerFlip(s, w, h, seed);
+    },
+  },
+  {
+    id: 'brush',
+    name: 'קשתות שבורות',
+    shapes(w, h, seed) {
+      const k = scaleOf(w, h), rnd = seededRandom((seed || 0) * 7 + 53);
+      const cx = w - 120 * k, cy = 140 * k;
+      let s = '';
+      for (let i = 0; i < 10; i++) {
+        const r = (70 + i * 48 + rnd() * 20) * k;
+        const a0 = Math.PI * (0.4 + rnd() * 0.9), sweep = 0.5 + rnd() * 1.6;
+        const a1 = a0 + sweep;
+        const x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0);
+        const x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
+        s += `<path d="M ${n(x0)} ${n(y0)} A ${n(r)} ${n(r)} 0 ${sweep > Math.PI ? 1 : 0} 1 ${n(x1)} ${n(y1)}" fill="none" ` +
+          `stroke="${pick(rnd, WARM)}" stroke-width="${n((5 + rnd() * 14) * k)}" stroke-linecap="round"/>`;
+      }
+      return cornerFlip(s, w, h, seed);
+    },
+  },
+  {
+    id: 'stripes',
+    name: 'פסים אלכסוניים',
+    shapes(w, h, seed) {
+      const k = scaleOf(w, h), rnd = seededRandom((seed || 0) * 7 + 67);
+      let s = '';
+      let o = 30 * k;
+      for (let i = 0; i < 16 && o < Math.min(w, h) * 0.75; i++) {
+        const sw = (3 + rnd() * 16) * k;
+        if (rnd() > 0.15) s += line(w - o, -10, w + 10, o, pick(rnd, WARM), sw);
+        o += (24 + rnd() * 30) * k + sw;
+      }
+      return cornerFlip(s, w, h, seed);
+    },
+  },
+];
+
+const LAYERS = [
+  ...TEMPLATES.map(t => ({ ...t, group: 'tpl' })),
+  ...TEXTURES.map(t => ({ ...t, group: 'tex' })),
+];
+
+// מיקום טקסט כשאין תבנית עם מיקום משלה (למשל רק טקסטורות)
+function defaultText(w, h) {
+  const k = scaleOf(w, h);
+  const ts = isCompact(w, h) ? k * 0.85 : k;
+  return textBlock(w / 2, h / 2, w * 0.7, ts, FONTS_A, COLORS_A);
+}

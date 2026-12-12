@@ -9,11 +9,11 @@
 </head>
 <body>
   <header class="top">
-    <h1>סטודיו לכרטיסים</h1>
+    <h1><span class="logo-dot"></span>סטודיו לכרטיסים<span class="logo-dot"></span></h1>
     <nav class="tabs">
-      <button class="tab active" data-view="edit">✏️ עיצוב</button>
-      <button class="tab" data-view="mine">📁 העיצובים שלי <span class="count" id="countMine">0</span></button>
-      <button class="tab" data-view="trash">🗑️ פח <span class="count" id="countTrash">0</span></button>
+      <button class="tab active" data-view="edit">עיצוב</button>
+      <button class="tab" data-view="mine">העיצובים שלי <span class="count" id="countMine">0</span></button>
+      <button class="tab" data-view="trash">פח <span class="count" id="countTrash">0</span></button>
     </nav>
   </header>
 
@@ -21,30 +21,38 @@
   <main id="view-edit" class="view layout">
     <section class="panel">
       <div class="step">
-        <h2><span class="num">1</span> מה מעצבים?</h2>
-        <div class="row">
-          <label class="label" for="kindSelect">סוג</label>
-          <select id="kindSelect" class="big-select"></select>
-        </div>
-        <div class="row">
-          <label class="label" for="sizeSelect">גודל</label>
-          <select id="sizeSelect" class="big-select"></select>
-        </div>
+        <h2><span class="num">1</span><span>מה מעצבים?</span></h2>
+        <div class="label-line">סוג</div>
+        <div id="kindPicker" class="chips"></div>
+        <div class="label-line">גודל</div>
+        <div id="sizePicker"></div>
+        <div class="label-line">פינות</div>
+        <div id="corners" class="chips"></div>
       </div>
 
       <div class="step">
-        <h2><span class="num">2</span> בחירת תבנית</h2>
-        <button id="surprise" class="btn btn-surprise">🎲 הפתעה! עיצוב אקראי</button>
+        <h2><span class="num">2</span><span>עיצוב ה<span class="side-name">פנים</span></span></h2>
+        <div class="side-switch">
+          <button class="side-btn active" data-side="front">פנים</button>
+          <button class="side-btn" data-side="back">גב</button>
+        </div>
+        <p class="hint-small">לחיצה על עיצוב מוסיפה אותו, ולחיצה נוספת מסירה אותו. אפשר לשלב כמה.</p>
+        <div class="tools">
+          <button id="surprise" class="btn btn-surprise">הפתעה! עיצוב אקראי</button>
+          <button id="shuffle" class="btn btn-light">ערבוב צבעים ומיקום</button>
+          <button id="clearSide" class="btn btn-light">הסרת כל העיצובים</button>
+        </div>
+        <div class="label-line">תבניות</div>
         <div id="templates" class="templates"></div>
+        <div class="label-line">טקסטורות א-סימטריות</div>
+        <div id="textures" class="templates"></div>
       </div>
 
       <div class="step">
-        <h2><span class="num">3</span> כתיבת הטקסט</h2>
+        <h2><span class="num">3</span><span>הטקסט ב<span class="side-name">פנים</span></span></h2>
         <div id="fields"></div>
-        <div class="row">
-          <span class="label">צבע הטקסט</span>
-          <div id="colors" class="colors"></div>
-        </div>
+        <div class="label-line">צבע הטקסט</div>
+        <div id="colors" class="colors"></div>
         <div class="row">
           <label class="btn btn-light">
             הוספת גופן מהמחשב
@@ -54,18 +62,24 @@
       </div>
 
       <div class="step">
-        <h2><span class="num">4</span> הדפסה והורדה</h2>
+        <h2><span class="num">4</span><span>הדפסה והורדה</span></h2>
         <div class="actions">
-          <button id="print" class="btn btn-main">🖨️ הדפסה</button>
-          <button id="download" class="btn btn-main">⬇️ הורדה כתמונה</button>
+          <button id="print" class="btn btn-main">הדפסה</button>
+          <button id="download" class="btn btn-main">הורדת ה<span class="side-name">פנים</span> כתמונה</button>
         </div>
+        <p class="hint-small">בהדפסה יוצאים שני עמודים, פנים וגב, להדפסה דו-צדדית. אם הגב ריק, יוצא רק הפנים.</p>
         <button id="newDesign" class="btn btn-link">+ עיצוב חדש</button>
       </div>
     </section>
 
     <section class="stage">
       <div id="savedNote" class="saved-note">נשמר אוטומטית ✓</div>
+      <div class="side-switch stage-switch">
+        <button class="side-btn active" data-side="front">פנים</button>
+        <button class="side-btn" data-side="back">גב</button>
+      </div>
       <div id="card" class="card"></div>
+      <button id="otherSide" class="other-side" title="מעבר לצד השני"></button>
     </section>
   </main>
 
@@ -92,7 +106,7 @@
   </main>
 
   <div id="toast" class="toast" hidden></div>
-  <div id="printArea" class="print-area"><img id="printImg" alt=""></div>
+  <div id="printArea" class="print-area"></div>
 
   <script src="fonts.js"></script>
   <script src="templates.js"></script>
