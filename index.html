@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>סטודיו לכרטיסים</title>
   <link rel="stylesheet" href="style.css">
+  <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
 </head>
 <body>
   <header class="top">
@@ -16,6 +17,10 @@
     <section class="panel">
       <div class="step">
         <h2><span class="num">1</span> בחירת תבנית</h2>
+        <div class="row size-row">
+          <label class="label" for="sizeSelect">גודל הכרטיס</label>
+          <select id="sizeSelect"></select>
+        </div>
         <div id="templates" class="templates"></div>
       </div>
 

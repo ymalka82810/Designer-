@@ -77,6 +77,17 @@ body {
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
 }
+.size-row { margin: 0 0 12px; }
+#sizeSelect {
+  flex: 1;
+  font: inherit;
+  font-size: 16px;
+  padding: 6px 8px;
+  border: 2px solid var(--sand);
+  border-radius: 8px;
+  background: #fff;
+}
+.templates { align-items: start; }
 .tpl {
   border: 3px solid transparent;
   border-radius: 10px;
@@ -184,11 +195,10 @@ body {
   .stage { position: static; width: 100%; }
 }
 
-/* הדפסה: רק הכרטיס, בגודל A6 */
-@page { size: 105mm 148mm; margin: 0; }
+/* הדפסה: רק הכרטיס. גודל הדף נקבע לפי הגודל שנבחר (index.html, #pageSize) */
 @media print {
   body { background: #fff; }
   .top, .layout, .toast { display: none !important; }
   .print-area { display: block; }
-  .print-area img { width: 105mm; height: 148mm; display: block; }
+  .print-area img { display: block; }
 }

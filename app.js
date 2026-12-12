@@ -8,6 +8,7 @@ const FIELDS = [
 
 const DEFAULT_STATE = {
   tpl: 'ripples',
+  size: 'a6',
   color: null, // null = הצבעים של התבנית
   fields: {
     title: { text: 'חג שמח', font: null, scale: 1 },
@@ -86,14 +87,20 @@ async function addFontFace(name, data) {
 // ---------- חישוב מיקום הטקסט ----------
 const measureCtx = document.createElement('canvas').getContext('2d');
 
+function currentSize() {
+  const sz = SIZES.find(s => s.id === state.size) || SIZES[0];
+  return { ...sz, w: sz.mm[0] * 10, h: sz.mm[1] * 10 };
+}
+
 function fieldStyle(tpl, key) {
-  const base = tpl.text[key];
+  const { w, h } = currentSize();
+  const base = tpl.text(w, h)[key];
   const f = state.fields[key];
   return {
     font: f.font || base.font,
     size: Math.round(base.size * (f.scale || 1)),
     color: state.color || base.color,
-    x: base.x ?? W / 2,
+    x: base.x,
     y: base.y,
     w: base.w,
   };
@@ -129,9 +136,10 @@ function escapeXml(s) {
 
 // ---------- ציור הכרטיס ----------
 function cardSvg(tpl, withText = true) {
+  const { w: W, h: H } = currentSize();
   let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
   svg += `<rect width="${W}" height="${H}" fill="${tpl.bg}"/>`;
-  svg += tpl.shapes();
+  svg += tpl.shapes(W, H);
   if (withText) {
     for (const { key } of FIELDS) {
       const st = fieldStyle(tpl, key);
@@ -160,6 +168,11 @@ async function render() {
   const token = ++renderToken;
   await fontsReady();
   if (token !== renderToken) return;
+  const sz = currentSize();
+  const card = document.getElementById('card');
+  card.style.aspectRatio = `${sz.w} / ${sz.h}`;
+  card.style.width = sz.w > sz.h ? 'min(100%, 680px)' : sz.w === sz.h ? 'min(100%, 580px)' : 'min(100%, 520px)';
+  document.getElementById('sizeSelect').value = sz.id;
   document.getElementById('card').innerHTML = cardSvg(currentTpl());
   for (const tpl of TEMPLATES) {
     const el = document.querySelector(`.tpl[data-id="${tpl.id}"] .thumb`);
@@ -181,6 +194,14 @@ function buildTemplates() {
     b.onclick = () => { state.tpl = tpl.id; render(); };
     box.appendChild(b);
   }
+}
+
+function buildSizes() {
+  const sel = document.getElementById('sizeSelect');
+  sel.innerHTML = SIZES.map(s =>
+    `<option value="${s.id}">${s.name} (${s.mm[0] / 10}×${s.mm[1] / 10} ס"מ)${s.note ? ' · ' + s.note : ''}</option>`).join('');
+  sel.value = state.size;
+  sel.onchange = () => { state.size = sel.value; render(); };
 }
 
 function buildFields() {
@@ -245,6 +266,7 @@ function toast(msg) {
 async function cardPng(scale = 2) {
   await fontsReady();
   const tpl = currentTpl();
+  const { w: W, h: H } = currentSize();
   const img = new Image();
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(cardSvg(tpl, false));
   await img.decode();
@@ -265,27 +287,36 @@ async function cardPng(scale = 2) {
       if (ln.text) ctx.fillText(ln.text, st.x, ln.y);
     }
   }
-  return canvas.toDataURL('image/png');
+  return new Promise(resolve => canvas.toBlob(blob => resolve(URL.createObjectURL(blob)), 'image/png'));
 }
 
 async function downloadPng() {
   const url = await cardPng(3);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'כרטיס.png';
+  a.download = `card-${currentSize().id}-${Date.now() % 100000}.png`;
+  document.body.appendChild(a);
   a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
   toast('התמונה ירדה למחשב');
 }
 
 async function printCard() {
+  const { mm } = currentSize();
   const img = document.getElementById('printImg');
   img.src = await cardPng(3);
   await img.decode();
+  img.style.width = mm[0] + 'mm';
+  img.style.height = mm[1] + 'mm';
+  document.getElementById('pageSize').textContent = `@page { size: ${mm[0]}mm ${mm[1]}mm; margin: 0; }`;
   window.print();
 }
 
 // ---------- הפעלה ----------
 async function init() {
+  if (!SIZES.some(s => s.id === state.size)) state.size = 'a6';
+  buildSizes();
   buildTemplates();
   buildFields();
   buildColors();
