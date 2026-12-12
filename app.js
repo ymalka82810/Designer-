@@ -72,6 +72,7 @@ let designs = loadDesigns()
   .filter(d => !d.deleted || Date.now() - d.deleted < TRASH_DAYS * 864e5);
 
 let state = designs.find(d => d.id === localStorage.getItem(CURRENT_KEY) && !d.deleted) || newDesign();
+let focusField = null; // הטקסט שעורכים עכשיו, מסומן על הכרטיס
 let sideKey = 'front'; // הצד שעורכים עכשיו
 let cardIdx = 0; // הכרטיס שעורכים עכשיו (בסדרה)
 const curCard = () => state.cards[Math.min(cardIdx, state.cards.length - 1)];
@@ -165,12 +166,45 @@ function fieldStyle(d, s, key) {
   // תבנית מסובבת: הטקסט עובר למרכז, כי המקום שתוכנן לו כבר לא פנוי
   const base = (lead && !rotOf(s, lead.id) ? lead.text(w, h) : defaultText(w, h))[key];
   const f = s.fields[key];
+  // יישור ומיקום: כל שלושת הטקסטים זזים יחד, והיישור הוא לפי רוחב הכותרת
+  const block = (lead && !rotOf(s, lead.id) ? lead.text(w, h) : defaultText(w, h)).title;
+  const align = s.align || 'center';
+  const x = align === 'right' ? block.x + block.w / 2 : align === 'left' ? block.x - block.w / 2 : base.x;
   return {
     font: f.font || base.font,
     size: Math.round(base.size * (f.scale || 1)),
-    color: s.color || base.color,
-    x: base.x, y: base.y, w: base.w,
+    color: palColor(d, s.color || base.color),
+    x, y: base.y + (s.textDy || 0) * h * TEXT_STEP, w: base.w, align,
   };
+}
+const TEXT_STEP = 0.04; // כל לחיצה על "למעלה" או "למטה" מזיזה את הטקסט ב-4% מגובה הכרטיס
+
+// ---------- פלטות צבע ----------
+const paletteOf = d => PALETTES.find(p => p.id === d.palette) || PALETTES[0];
+const paletteMaps = {};
+function palMap(d) {
+  const pal = paletteOf(d);
+  if (pal.id === 'warm') return null;
+  return paletteMaps[pal.id] ||= Object.fromEntries(Object.keys(PALETTE).map(k => [PALETTE[k], pal.colors[k]]));
+}
+function palColor(d, c) {
+  const m = palMap(d);
+  return (m && c && m[c.toUpperCase()]) || c;
+}
+const applyPalette = (d, svg) => { const m = palMap(d); return m ? svg.replace(/#[0-9A-F]{6}/g, c => m[c] || c) : svg; };
+
+// התיבה שתופס כל טקסט על הכרטיס: לסימון הטקסט הנבחר וללחיצה על הכרטיס
+function fieldBox(d, s, key) {
+  const st = fieldStyle(d, s, key);
+  const lines = layoutText(s.fields[key].text, st).filter(l => l.text);
+  measureCtx.font = cssFont(st.font, st.size);
+  let w = Math.max(0, ...lines.map(l => measureCtx.measureText(l.text).width));
+  let top = st.y - st.size * 0.6, bottom = st.y + st.size * 0.6;
+  if (lines.length) { top = lines[0].y - st.size * 0.95; bottom = lines[lines.length - 1].y + st.size * 0.35; }
+  else w = st.w * 0.5;
+  const x1 = st.align === 'right' ? st.x - w : st.align === 'left' ? st.x : st.x - w / 2;
+  const pad = st.size * 0.25;
+  return { x: x1 - pad, y: top - pad, w: w + pad * 2, h: bottom - top + pad * 2 };
 }
 
 const cssFont = (name, size) => `${size}px "${name}"`;
@@ -225,7 +259,8 @@ function rotated(layer, W, H, s) {
 }
 
 let clipCounter = 0;
-function cardSvg(d, s, { withText = true, rounded = true } = {}) {
+const ANCHOR = { center: 'middle', right: 'start', left: 'end' }; // הכיוון הוא מימין לשמאל, ולכן "start" הוא ימין
+function cardSvg(d, s, { withText = true, rounded = true, focus = null } = {}) {
   const { w: W, h: H } = sizeOf(d);
   const r = rounded ? cornerRadius(d) : 0;
   const clip = 'c' + ++clipCounter;
@@ -238,12 +273,20 @@ function cardSvg(d, s, { withText = true, rounded = true } = {}) {
       const st = fieldStyle(d, s, key);
       for (const ln of layoutText(s.fields[key].text, st)) {
         if (!ln.text) continue;
-        svg += `<text x="${n(st.x)}" y="${n(ln.y)}" text-anchor="middle" direction="rtl" ` +
+        svg += `<text x="${n(st.x)}" y="${n(ln.y)}" text-anchor="${ANCHOR[st.align]}" direction="rtl" ` +
           `font-family="'${escapeXml(st.font)}'" font-size="${st.size}" fill="${st.color}">${escapeXml(ln.text)}</text>`;
       }
     }
   }
   if (r) svg += '</g>';
+  svg = applyPalette(d, svg);
+  // סימון הטקסט שעורכים עכשיו (רק במסך, לא בהדפסה)
+  if (focus && withText) {
+    const b = fieldBox(d, s, focus);
+    const k = scaleOf(W, H);
+    svg += `<rect x="${n(b.x)}" y="${n(b.y)}" width="${n(b.w)}" height="${n(b.h)}" rx="${n(14 * k)}" fill="rgba(232,116,28,0.08)" ` +
+      `stroke="#E8741C" stroke-width="${n(5 * k)}" stroke-dasharray="${n(18 * k)} ${n(12 * k)}"/>`;
+  }
   return svg + '</svg>';
 }
 
@@ -262,7 +305,9 @@ function styleStack(el, d) {
   const ratio = sz.w / sz.h;
   const r = cornerRadius(d);
   el.style.aspectRatio = `${sz.w} / ${sz.h}`;
-  el.style.width = ratio > 1.05 ? 'min(92%, 640px)' : ratio > 0.9 ? 'min(88%, 540px)' : ratio > 0.5 ? 'min(86%, 500px)' : 'min(80%, 270px)';
+  // רוחב מקסימלי לפי צורת הכרטיס, וגם לפי הגובה הפנוי (בטלפון הכרטיס קטן יותר כדי שיישאר מקום לעריכה)
+  const cap = ratio > 1.05 ? '92%, 640px' : ratio > 0.9 ? '88%, 540px' : ratio > 0.5 ? '86%, 500px' : '80%, 270px';
+  el.style.width = `min(${cap}, calc(var(--maxh) * ${ratio.toFixed(4)}))`;
   el.style.setProperty('--r', `${(r / sz.w) * 100}% / ${(r / sz.h) * 100}%`);
   el.classList.toggle('wide', isWide(d));
   el.classList.toggle('many', d.cards.length > 1);
@@ -285,7 +330,7 @@ function renderStack() {
     el.style.opacity = 1 - i * 0.18;
     stack.insertBefore(el, top);
   }
-  top.innerHTML = cardSvg(state, side());
+  top.innerHTML = cardSvg(state, side(), { focus: focusField });
 }
 
 let renderToken = 0;
@@ -297,13 +342,15 @@ async function render() {
   renderStack();
 
   buildSizePicker();
+  buildPrintLayout();
   renderSeries();
   const nameEl = document.getElementById('designName');
   if (document.activeElement !== nameEl) nameEl.value = state.name || '';
   document.querySelectorAll('.kind-chip').forEach(b => b.classList.toggle('active', b.dataset.id === state.kind));
   document.querySelectorAll('.corner-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.c) === (state.corners || 0)));
   document.querySelectorAll('.side-btn').forEach(b => b.classList.toggle('active', b.dataset.side === sideKey));
-  document.querySelectorAll('.side-name').forEach(el => (el.textContent = SIDES[sideKey]));
+  document.querySelectorAll('.palette').forEach(b => b.classList.toggle('active', b.dataset.id === paletteOf(state).id));
+  document.querySelectorAll('.align-btn').forEach(b => b.classList.toggle('active', b.dataset.a === (s.align || 'center')));
 
   // תמונות קטנות של כל שכבה, על הצד הנוכחי
   for (const layer of LAYERS) {
@@ -319,10 +366,74 @@ async function render() {
   }
 }
 
-// כל שינוי בעיצוב עובר כאן: מצייר ושומר
+// כל שינוי בעיצוב עובר כאן: שומר צעד לביטול, מצייר ושומר
 function changed() {
+  recordHistory();
   render();
   touch();
+}
+
+// ---------- ביטול וחזרה ----------
+// לפני כל שינוי שומרים עותק של העיצוב. הקלדה רצופה נחשבת לצעד אחד.
+const hist = { undo: [], redo: [], base: null, last: 0 };
+const HISTORY_MAX = 80;
+const snap = () => JSON.stringify(state, (k, v) => (k === 'updated' || k === 'saved' ? undefined : v));
+function resetHistory() {
+  hist.undo = [];
+  hist.redo = [];
+  hist.base = snap();
+  hist.last = 0;
+  updateHistoryBtns();
+}
+function recordHistory() {
+  const now = snap();
+  if (now === hist.base) return;
+  const typing = document.activeElement && document.activeElement.tagName === 'TEXTAREA';
+  if (!typing || Date.now() - hist.last > 1200) {
+    hist.undo.push(hist.base);
+    if (hist.undo.length > HISTORY_MAX) hist.undo.shift();
+  }
+  hist.last = typing ? Date.now() : 0;
+  hist.base = now;
+  hist.redo = [];
+  updateHistoryBtns();
+}
+function restoreSnapshot(json) {
+  const keep = { saved: state.saved, updated: state.updated };
+  for (const k of Object.keys(state)) delete state[k];
+  Object.assign(state, JSON.parse(json), keep);
+  hist.base = json;
+  hist.last = 0;
+  cardIdx = Math.min(cardIdx, state.cards.length - 1);
+  buildFields();
+  buildColors();
+  render();
+  touch();
+  updateHistoryBtns();
+}
+function undo() {
+  if (!hist.undo.length) return;
+  hist.redo.push(snap());
+  restoreSnapshot(hist.undo.pop());
+  toast('בוטל ↶');
+}
+function redo() {
+  if (!hist.redo.length) return;
+  hist.undo.push(snap());
+  restoreSnapshot(hist.redo.pop());
+}
+function updateHistoryBtns() {
+  document.getElementById('undo').disabled = !hist.undo.length;
+  document.getElementById('redo').disabled = !hist.redo.length;
+}
+
+// ---------- שלבי העריכה (לשוניות) ----------
+let currentStep = 'kind';
+function showStep(name) {
+  currentStep = name;
+  document.querySelectorAll('.step-tab').forEach(b => b.classList.toggle('active', b.dataset.step === name));
+  document.querySelectorAll('.panel .step').forEach(el => (el.hidden = el.dataset.step !== name));
+  if (name !== 'text' && focusField) { focusField = null; renderStack(); }
 }
 
 // ---------- אזורים (לשוניות) ----------
@@ -416,6 +527,7 @@ function openDesign(id) {
   cardIdx = 0;
   persist();
   buildEditor();
+  resetHistory();
   showView('edit');
 }
 
@@ -429,7 +541,7 @@ function duplicateDesign(id) {
 
 function trashDesign(id) {
   designs.find(x => x.id === id).deleted = Date.now();
-  if (state.id === id) state = newDesign();
+  if (state.id === id) { state = newDesign(); resetHistory(); }
   refreshGallery('mine');
   toast('העיצוב הועבר לפח. אפשר לשחזר אותו משם');
 }
@@ -571,6 +683,7 @@ function toggleLayer(id) {
   changed();
 }
 
+const openFieldOpts = new Set(); // שדות שבהם פתוחה שורת הגופן והגודל
 function buildFields() {
   const box = document.getElementById('fields');
   box.innerHTML = '';
@@ -581,10 +694,15 @@ function buildFields() {
     const label = kind.labels[i];
     const wrap = document.createElement('div');
     wrap.className = 'field';
+    wrap.dataset.key = key;
+    const open = openFieldOpts.has(key);
     wrap.innerHTML = `
       <label class="title" for="f-${key}">${label}</label>
-      <textarea id="f-${key}" rows="${FIELD_ROWS[key]}" placeholder="אפשר להשאיר ריק"></textarea>
-      <div class="opts">
+      <div class="field-row">
+        <textarea id="f-${key}" rows="${FIELD_ROWS[key]}" placeholder="אפשר להשאיר ריק"></textarea>
+        <button class="aa-btn${open ? ' active' : ''}" title="גופן וגודל">Aa</button>
+      </div>
+      <div class="opts"${open ? '' : ' hidden'}>
         <div class="font-dd"></div>
         <button class="size-btn" data-d="-1" title="להקטין">א-</button>
         <button class="size-btn" data-d="1" title="להגדיל">א+</button>
@@ -592,6 +710,16 @@ function buildFields() {
     const ta = wrap.querySelector('textarea');
     ta.value = f.text;
     ta.oninput = () => { f.text = ta.value; changed(); };
+    ta.onfocus = () => {
+      if (focusField !== key) { focusField = key; renderStack(); }
+      setTimeout(() => scrollBelowStage(wrap), 350); // אחרי שהכרטיס הוקטן והמקלדת נפתחה
+    };
+    wrap.querySelector('.aa-btn').onclick = e => {
+      const btn = e.currentTarget, opts = wrap.querySelector('.opts');
+      opts.hidden = !opts.hidden;
+      btn.classList.toggle('active', !opts.hidden);
+      if (opts.hidden) openFieldOpts.delete(key); else openFieldOpts.add(key);
+    };
 
     const fontOpts = [{ value: '', label: 'גופן של התבנית', html: '<span class="dd-text">גופן של התבנית</span>' },
       ...allFonts().map(o => ({ value: o.name, label: o.label,
@@ -617,8 +745,9 @@ function buildColors() {
   for (const c of TEXT_COLORS) {
     const b = document.createElement('button');
     b.className = 'swatch' + (side().color === c ? ' active' : '');
-    b.title = c ? c : 'הצבעים של התבנית';
-    b.style.background = c || `conic-gradient(${PALETTE.dark} 0 33%, ${PALETTE.brown} 0 66%, ${PALETTE.rust} 0)`;
+    b.title = c ? 'צבע לכל הטקסט' : 'הצבעים של התבנית';
+    const pc = x => palColor(state, x);
+    b.style.background = c ? pc(c) : `conic-gradient(${pc(PALETTE.dark)} 0 33%, ${pc(PALETTE.brown)} 0 66%, ${pc(PALETTE.rust)} 0)`;
     b.onclick = () => { side().color = c; buildColors(); changed(); };
     box.appendChild(b);
   }
@@ -628,6 +757,74 @@ function buildEditor() {
   buildFields();
   buildColors();
   render();
+}
+
+// פלטות צבע לכל העיצוב (כל הכרטיסים והצדדים)
+function buildPalettes() {
+  const box = document.getElementById('palettes');
+  box.innerHTML = PALETTES.map(p => `<button class="palette" data-id="${p.id}" title="${p.name}">
+    <span class="pal-dots">${['orange', 'rust', 'peach', 'dark'].map(k => `<i style="background:${p.colors[k]}"></i>`).join('')}</span>
+    <span>${p.name}</span></button>`).join('');
+  box.querySelectorAll('.palette').forEach(b => (b.onclick = () => {
+    state.palette = b.dataset.id;
+    buildColors();
+    changed();
+  }));
+}
+
+// יישור והזזה של הטקסט בצד הנוכחי
+function buildTextPos() {
+  const box = document.getElementById('alignBtns');
+  box.innerHTML = [['right', 'לימין'], ['center', 'באמצע'], ['left', 'לשמאל']]
+    .map(([a, l]) => `<button class="chip align-btn" data-a="${a}"><span class="align-ico a-${a}"><i></i><i></i><i></i></span>${l}</button>`).join('');
+  box.querySelectorAll('.align-btn').forEach(b => (b.onclick = () => { side().align = b.dataset.a; changed(); }));
+  document.querySelectorAll('.move-btn').forEach(b => (b.onclick = () => {
+    const d = Number(b.dataset.dy), s = side();
+    s.textDy = d ? Math.max(-12, Math.min(12, (s.textDy || 0) + d)) : 0;
+    if (!d) s.align = 'center';
+    changed();
+  }));
+}
+
+// לחיצה על הכרטיס: אם לחצו על טקסט, פותחים אותו לעריכה
+function onCardTap(e) {
+  const rect = document.getElementById('card').getBoundingClientRect();
+  const { w: W, h: H } = sizeOf(state);
+  const x = ((e.clientX - rect.left) / rect.width) * W, y = ((e.clientY - rect.top) / rect.height) * H;
+  const s = side();
+  let best = null, bestDist = Infinity;
+  for (const key of FIELD_KEYS) {
+    const b = fieldBox(state, s, key);
+    const dx = Math.max(b.x - x, 0, x - b.x - b.w), dy = Math.max(b.y - y, 0, y - b.y - b.h);
+    const dist = Math.hypot(dx, dy);
+    if (dist < bestDist) { bestDist = dist; best = key; }
+  }
+  // רחוק מכל טקסט: לא עושים כלום
+  if (!best || bestDist > 0.08 * Math.min(W, H)) return;
+  editField(best);
+}
+function editField(key) {
+  showStep('text');
+  focusField = key;
+  renderStack();
+  const ta = document.getElementById('f-' + key);
+  if (!ta) return;
+  ta.focus({ preventScroll: true });
+  ta.setSelectionRange(ta.value.length, ta.value.length);
+  const wrap = ta.closest('.field');
+  wrap.classList.remove('pulse');
+  void wrap.offsetWidth;
+  wrap.classList.add('pulse');
+  setTimeout(() => scrollBelowStage(wrap), 50);
+}
+
+// בטלפון הכרטיס צמוד למעלה: גוללים כך שהשדה יופיע מתחתיו ולא יוסתר
+function scrollBelowStage(el) {
+  const stage = document.querySelector('.stage');
+  const sticky = getComputedStyle(stage).position === 'sticky' && innerWidth <= 900;
+  const top = sticky ? stage.getBoundingClientRect().height : 0;
+  const r = el.getBoundingClientRect();
+  if (r.top < top + 8 || r.bottom > innerHeight - 8) window.scrollBy({ top: r.top - top - 12, behavior: 'smooth' });
 }
 
 // ---------- סדרות ----------
@@ -669,11 +866,13 @@ function renderSeries() {
   document.getElementById('swipeHint').textContent = !many
     ? 'החלקה על הכרטיס הופכת בין פנים לגב'
     : isWide(state) ? 'החלקה למעלה לכרטיס הבא, ולמטה לקודם' : 'החלקה ימינה לכרטיס הבא, ושמאלה לקודם';
-  const pages = state.cards.reduce((t, c) => t + (sideIsEmpty(c.sides.back) ? 1 : 2), 0);
-  document.getElementById('outputHint').textContent = many
-    ? `ההדפסה וההורדה כוללות את כל ${n} הכרטיסים בסדרה (${pages} עמודים, פנים וגב). ההורדה היא קובץ ZIP.`
-    : pages > 1 ? 'ההדפסה וההורדה כוללות פנים וגב (להדפסה דו-צדדית). ההורדה היא קובץ ZIP עם שתי תמונות.'
-    : 'הגב ריק, ולכן יוצא רק הפנים. ההורדה היא תמונה אחת.';
+  const hasBack = state.cards.some(c => !sideIsEmpty(c.sides.back));
+  const mode = state.printMode || 'single';
+  document.getElementById('outputHint').textContent =
+    (many ? `כוללים את כל ${n} הכרטיסים בסדרה. ` : '') +
+    (mode === 'single' ? '' : many ? 'הכרטיסים מסודרים יחד על הדף. ' : 'הדף מתמלא בעותקים של הכרטיס. ') +
+    (hasBack ? 'יש גב, ולכן כדאי להדפיס דו-צדדי (היפוך לאורך הצד הארוך).' : 'הגב ריק, ולכן מודפס רק הפנים.') +
+    (mode === 'tight' ? ' בהדפסה עד הקצה המדפסת עלולה לחתוך מעט מהשוליים החיצוניים.' : '');
 }
 
 // ---------- שמירה ----------
@@ -717,12 +916,12 @@ function clearSide() {
   changed();
 }
 
-function toast(msg) {
+function toast(msg, ms = 2500) {
   const t = document.getElementById('toast');
   t.textContent = msg;
   t.hidden = false;
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => (t.hidden = true), 2500);
+  toast.timer = setTimeout(() => (t.hidden = true), ms);
 }
 
 // ---------- יצוא לתמונה ----------
@@ -745,11 +944,11 @@ async function sideBlob(d, s, scale = 3) {
     ctx.clip();
   }
   ctx.drawImage(img, 0, 0, W, H);
-  ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.direction = 'rtl';
   for (const key of FIELD_KEYS) {
     const st = fieldStyle(d, s, key);
+    ctx.textAlign = st.align;
     ctx.font = cssFont(st.font, st.size);
     ctx.fillStyle = st.color;
     for (const ln of layoutText(s.fields[key].text, st)) {
@@ -832,25 +1031,233 @@ async function downloadAll() {
   toast(`ירד קובץ ZIP עם ${files.length} תמונות`);
 }
 
-// הדפסה: כל הכרטיסים בסדרה, עמוד לכל צד שאינו ריק (להדפסה דו-צדדית)
-const cardsToPrint = () => state.cards;
+// ---------- הדפסה ----------
+// שלוש אפשרויות: כרטיס בכל דף, כמה כרטיסים על דף A4 עם שוליים בטוחים, או צפוף עד קצה הדף.
+const A4 = [210, 297];
+const SAFE_MARGIN = 6; // מ"מ: רוב המדפסות לא מדפיסות קרוב יותר לקצה
+
+// כמה כרטיסים נכנסים בדף, אם צריך גם מסובבים ברבע סיבוב
+function sheetLayout(mm, margin) {
+  let best = null;
+  for (const rot of [false, true]) {
+    const w = rot ? mm[1] : mm[0], h = rot ? mm[0] : mm[1];
+    const cols = Math.floor((A4[0] - 2 * margin + 0.01) / w), rows = Math.floor((A4[1] - 2 * margin + 0.01) / h);
+    const count = cols * rows;
+    if (count > 0 && (!best || count > best.count)) best = { count, cols, rows, w, h, rot };
+  }
+  return best;
+}
+function printOptions(d) {
+  const { mm } = sizeOf(d);
+  const opts = [{ id: 'single', label: 'כרטיס בכל דף', hint: 'הדף בגודל הכרטיס' }];
+  const safe = sheetLayout(mm, SAFE_MARGIN), tight = sheetLayout(mm, 0);
+  if (safe && safe.count > 1) opts.push({ id: 'safe', label: `${safe.count} על דף A4`, layout: safe, margin: SAFE_MARGIN });
+  if (tight && tight.count > (safe ? safe.count : 1))
+    opts.push({ id: 'tight', label: `${tight.count} על דף A4, עד הקצה`, layout: tight, margin: 0 });
+  return opts;
+}
+function buildPrintLayout() {
+  const opts = printOptions(state);
+  if (!opts.some(o => o.id === state.printMode)) state.printMode = opts.length > 1 ? opts[1].id : 'single';
+  const box = document.getElementById('printLayout');
+  box.innerHTML = opts.map(o => `<button class="chip print-opt${o.id === state.printMode ? ' active' : ''}" data-id="${o.id}">${o.label}</button>`).join('');
+  box.querySelectorAll('.print-opt').forEach(b => (b.onclick = () => { state.printMode = b.dataset.id; touch(); buildPrintLayout(); renderSeries(); }));
+}
+
+// תמונה מסובבת ברבע סיבוב (לכרטיס שמונח על הדף לרוחב)
+async function rotatedPng(blob, deg) {
+  const img = new Image();
+  img.src = URL.createObjectURL(blob);
+  await img.decode();
+  const c = document.createElement('canvas');
+  c.width = img.height; c.height = img.width;
+  const ctx = c.getContext('2d');
+  ctx.translate(c.width / 2, c.height / 2);
+  ctx.rotate((deg * Math.PI) / 180);
+  ctx.drawImage(img, -img.width / 2, -img.height / 2);
+  return new Promise(r => c.toBlob(b => r(URL.createObjectURL(b)), 'image/png'));
+}
+
 async function printCard() {
+  toast('מכין להדפסה...');
   const { mm } = sizeOf(state);
   const area = document.getElementById('printArea');
   area.innerHTML = '';
-  for (const c of cardsToPrint()) {
-    const keys = sideIsEmpty(c.sides.back) ? ['front'] : ['front', 'back'];
-    for (const key of keys) {
-      const img = document.createElement('img');
-      img.src = await sidePng(state, c.sides[key]);
-      await img.decode();
-      img.style.width = mm[0] + 'mm';
-      img.style.height = mm[1] + 'mm';
-      area.appendChild(img);
+  const opt = printOptions(state).find(o => o.id === state.printMode) || { id: 'single' };
+  const addImg = async (parent, url, css) => {
+    const img = document.createElement('img');
+    img.src = url;
+    await img.decode();
+    Object.assign(img.style, css);
+    parent.appendChild(img);
+  };
+
+  if (opt.id === 'single') {
+    for (const c of state.cards) {
+      for (const key of sideIsEmpty(c.sides.back) ? ['front'] : ['front', 'back']) {
+        await addImg(area, await sidePng(state, c.sides[key]), { width: mm[0] + 'mm', height: mm[1] + 'mm' });
+      }
+    }
+    document.getElementById('pageSize').textContent = `@page { size: ${mm[0]}mm ${mm[1]}mm; margin: 0; }`;
+  } else {
+    // כמה כרטיסים בדף. הגב מודפס בעמוד הבא, בסדר הפוך של העמודות, כך שבהדפסה דו-צדדית כל גב נופל מאחורי הפנים שלו.
+    const L = opt.layout;
+    const offX = (A4[0] - L.cols * L.w) / 2, offY = (A4[1] - L.rows * L.h) / 2;
+    // כרטיס זהה בסדרה של כרטיס אחד: ממלאים את כל הדף בעותקים
+    const list = state.cards.length === 1 ? Array(L.count).fill(state.cards[0]) : state.cards;
+    for (let i = 0; i < list.length; i += L.count) {
+      const chunk = list.slice(i, i + L.count);
+      const withBack = chunk.some(c => !sideIsEmpty(c.sides.back));
+      for (const key of withBack ? ['front', 'back'] : ['front']) {
+        const sheet = document.createElement('div');
+        sheet.className = 'sheet';
+        for (let j = 0; j < chunk.length; j++) {
+          const s = chunk[j].sides[key];
+          if (key === 'back' && sideIsEmpty(s)) continue;
+          const row = Math.floor(j / L.cols), col = j % L.cols;
+          // הפנים מסודרים מימין לשמאל, והגב בתמונת מראה
+          const x = offX + (key === 'front' ? L.cols - 1 - col : col) * L.w, y = offY + row * L.h;
+          const blob = await sideBlob(state, s);
+          const url = L.rot ? await rotatedPng(blob, key === 'front' ? 90 : -90) : URL.createObjectURL(blob);
+          await addImg(sheet, url, { position: 'absolute', left: x + 'mm', top: y + 'mm', width: L.w + 'mm', height: L.h + 'mm' });
+        }
+        if (opt.margin) sheet.insertAdjacentHTML('beforeend', cropMarks(L, offX, offY));
+        area.appendChild(sheet);
+      }
+    }
+    document.getElementById('pageSize').textContent = '@page { size: 210mm 297mm; margin: 0; }';
+  }
+  window.print();
+}
+
+// סימני חיתוך קטנים בשוליים, בהמשך לכל קו חיתוך
+function cropMarks(L, offX, offY) {
+  const len = Math.min(offX, offY, 5) - 1;
+  if (len < 1.5) return '';
+  const xs = Array.from({ length: L.cols + 1 }, (_, i) => offX + i * L.w);
+  const ys = Array.from({ length: L.rows + 1 }, (_, i) => offY + i * L.h);
+  const right = offX + L.cols * L.w, bottom = offY + L.rows * L.h;
+  let svg = `<svg class="marks" viewBox="0 0 210 297" width="210mm" height="297mm">`;
+  const ln = (x1, y1, x2, y2) => (svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#888" stroke-width="0.2"/>`);
+  for (const x of xs) { ln(x, offY - 1 - len, x, offY - 1); ln(x, bottom + 1, x, bottom + 1 + len); }
+  for (const y of ys) { ln(offX - 1 - len, y, offX - 1, y); ln(right + 1, y, right + 1 + len, y); }
+  return svg + '</svg>';
+}
+
+// ---------- שליחה (וואטסאפ, מייל וכו') ----------
+// בטלפון נפתח חלון השיתוף של המכשיר עם תמונות הכרטיס. במחשב שאין בו שיתוף, התמונות יורדות.
+let preparedShare = null;
+async function shareFiles() {
+  const files = [];
+  const many = state.cards.length > 1;
+  for (let i = 0; i < state.cards.length; i++) {
+    const c = state.cards[i];
+    for (const key of sideIsEmpty(c.sides.back) ? ['front'] : ['front', 'back']) {
+      const blob = await sideBlob(state, c.sides[key], 2);
+      const name = (many ? `כרטיס-${i + 1}` : 'כרטיס') + (key === 'back' ? '-גב' : '') + '.png';
+      files.push(new File([blob], name, { type: 'image/png' }));
     }
   }
-  document.getElementById('pageSize').textContent = `@page { size: ${mm[0]}mm ${mm[1]}mm; margin: 0; }`;
-  window.print();
+  return files;
+}
+async function share() {
+  const key = snap();
+  try {
+    if (!preparedShare || preparedShare.key !== key) {
+      toast('מכין את הכרטיס...');
+      preparedShare = { key, files: await shareFiles() };
+    }
+    const data = { files: preparedShare.files, title: designName(state) };
+    if (!navigator.canShare || !navigator.canShare(data)) {
+      toast('בדפדפן הזה אין שליחה ישירה, אז הכרטיס יורד כתמונה');
+      return downloadAll();
+    }
+    await navigator.share(data);
+  } catch (e) {
+    if (e.name === 'AbortError') return; // סגרו את חלון השיתוף
+    // לפעמים הטלפון מבקש לחיצה נוספת אחרי ההכנה
+    if (e.name === 'NotAllowedError') return toast('הכרטיס מוכן. לחצו שוב על "שליחה"', 4000);
+    toast('השליחה לא הצליחה. אפשר להוריד ולשלוח ידנית');
+  }
+}
+
+// ---------- גיבוי ושחזור ----------
+const BACKUP_KEY = 'card-studio-last-backup';
+const toB64 = buf => { let s = ''; const b = new Uint8Array(buf); for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
+const fromB64 = str => Uint8Array.from(atob(str), c => c.charCodeAt(0)).buffer;
+
+async function allUploadedFonts() {
+  try {
+    const db = await fontDb();
+    return await new Promise((resolve, reject) => {
+      const req = db.transaction('fonts').objectStore('fonts').getAll();
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (e) { return []; }
+}
+async function backup() {
+  const fonts = (await allUploadedFonts()).map(f => ({ name: f.name, data: toB64(f.data) }));
+  const data = { type: 'card-studio-backup', version: 1, created: Date.now(), designs, fonts };
+  const date = new Date().toISOString().slice(0, 10);
+  saveFile(new Blob([JSON.stringify(data)], { type: 'application/json' }), `card-studio-backup-${date}.json`);
+  localStorage.setItem(BACKUP_KEY, String(Date.now()));
+  updateBackupAge();
+  toast(`נשמר קובץ גיבוי עם ${designs.length} עיצובים`);
+}
+async function restoreBackup(file) {
+  try {
+    const data = JSON.parse(await file.text());
+    if (data.type !== 'card-studio-backup' || !Array.isArray(data.designs)) throw new Error('bad');
+    let added = 0, updated = 0;
+    for (const raw of data.designs) {
+      const d = upgrade(raw);
+      const cur = designs.find(x => x.id === d.id);
+      if (!cur) { designs.push(d); added++; }
+      else if ((d.updated || 0) > (cur.updated || 0) && cur !== state) { Object.assign(cur, d); updated++; }
+    }
+    for (const f of data.fonts || []) {
+      const buf = fromB64(f.data);
+      await addFontFace(f.name, buf).catch(() => {});
+      await saveUploadedFont(f.name, buf).catch(() => {});
+    }
+    refreshGallery('mine');
+    buildFields();
+    toast(added || updated ? `שוחזרו ${added} עיצובים חדשים${updated ? ` ועודכנו ${updated}` : ''}` : 'כל העיצובים שבגיבוי כבר נמצאים כאן', 4000);
+  } catch (e) {
+    toast('זה לא נראה כמו קובץ גיבוי של האתר');
+  }
+}
+function updateBackupAge() {
+  const t = Number(localStorage.getItem(BACKUP_KEY));
+  const el = document.getElementById('backupAge');
+  if (!t) { el.textContent = designs.length ? 'עוד לא נשמר גיבוי.' : ''; return; }
+  const days = Math.floor((Date.now() - t) / 864e5);
+  el.textContent = `גיבוי אחרון: ${days < 1 ? 'היום' : days === 1 ? 'אתמול' : `לפני ${days} ימים`}.`;
+}
+
+// ---------- התקנה כאפליקציה ----------
+let installEvent = null;
+function setupInstall() {
+  const btn = document.getElementById('installBtn');
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (standalone) return;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; btn.hidden = false; });
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios) btn.hidden = false;
+  btn.onclick = async () => {
+    if (installEvent) {
+      installEvent.prompt();
+      await installEvent.userChoice;
+      installEvent = null;
+      btn.hidden = true;
+    } else {
+      toast('בספארי: לוחצים על כפתור השיתוף (ריבוע עם חץ), ואז "הוספה למסך הבית"', 7000);
+    }
+  };
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
 }
 
 // ---------- החלקה בין האזורים (בטלפון ובטאבלט) ----------
@@ -933,6 +1340,11 @@ function setupStackSwipe() {
     const card = document.getElementById('card');
     const d = axis === 'x' ? dx : dy, other = axis === 'x' ? dy : dx;
     const swiped = Math.abs(d) > 50 && Math.abs(d) > Math.abs(other);
+    if (Math.hypot(dx, dy) < 10 && Date.now() - t0 < 600) {
+      card.style.transform = '';
+      onCardTap(e);
+      return;
+    }
     if (state.cards.length < 2) {
       if (swiped && axis === 'x') { switchSide(sideKey === 'front' ? 'back' : 'front'); flipAnim(); }
       return;
@@ -956,8 +1368,34 @@ async function init() {
   for (const d of designs) if (!SIZES.some(s => s.id === d.size)) d.size = 'a6';
   buildSelects();
   buildLayers();
+  buildPalettes();
+  buildTextPos();
   buildEditor();
+  resetHistory();
+  showStep(state.saved ? 'design' : 'kind');
   updateCounts();
+  updateBackupAge();
+  setupInstall();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+  document.querySelectorAll('.step-tab').forEach(b => (b.onclick = () => showStep(b.dataset.step)));
+  document.getElementById('undo').onclick = undo;
+  document.getElementById('redo').onclick = redo;
+  document.addEventListener('keydown', e => {
+    if (currentView !== 'edit' || !(e.ctrlKey || e.metaKey) || e.target.closest('textarea, input')) return;
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+    else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
+  });
+  document.getElementById('share').onclick = share;
+  document.getElementById('saveBtn2').onclick = saveNow;
+  document.getElementById('backupBtn').onclick = backup;
+  document.getElementById('restoreFile').onchange = e => { if (e.target.files[0]) restoreBackup(e.target.files[0]); e.target.value = ''; };
+  // בטלפון: כשהמקלדת פתוחה הכרטיס קטן יותר, כדי שיישאר מקום לכתוב
+  document.addEventListener('focusin', e => { if (e.target.matches('textarea, input[type=text]')) document.body.classList.add('typing'); });
+  document.addEventListener('focusout', () => setTimeout(() => {
+    if (!document.activeElement || !document.activeElement.matches('textarea, input[type=text]')) document.body.classList.remove('typing');
+  }, 100));
 
   for (const t of document.querySelectorAll('.tab')) t.onclick = () => {
     const from = VIEW_ORDER.indexOf(currentView), to = VIEW_ORDER.indexOf(t.dataset.view);
@@ -987,6 +1425,8 @@ async function init() {
     cardIdx = 0;
     persist();
     buildEditor();
+    resetHistory();
+    showStep('kind');
     showView('edit');
     toast('עיצוב חדש. הקודמים שמורים ב"העיצובים שלי"');
   };

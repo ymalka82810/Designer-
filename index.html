@@ -2,9 +2,16 @@
 <html lang="he" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#D9822B">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="כרטיסים">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=20261212175317">
+  <link rel="stylesheet" href="style.css?v=20261212230333">
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
 </head>
 <body>
@@ -15,14 +22,21 @@
       <button class="tab" data-view="mine">העיצובים שלי <span class="count" id="countMine">0</span></button>
       <button class="tab" data-view="trash">פח <span class="count" id="countTrash">0</span></button>
     </nav>
-    <p class="swipe-hint">אפשר להחליק ימינה ושמאלה כדי לעבור בין האזורים, ועל הכרטיס כדי להפוך אותו</p>
+    <button id="installBtn" class="install-btn" hidden>התקנה כאפליקציה בטלפון</button>
   </header>
 
   <!-- אזור 1: עיצוב -->
   <main id="view-edit" class="view layout">
     <section class="panel">
-      <div class="step">
-        <h2><span class="num">1</span><span>מה מעצבים?</span></h2>
+      <!-- שלבי העריכה כלשוניות: רואים שלב אחד בכל פעם, והכרטיס נשאר מול העיניים -->
+      <nav class="step-tabs" id="stepTabs">
+        <button class="step-tab" data-step="kind"><span class="num">1</span>סוג וגודל</button>
+        <button class="step-tab" data-step="design"><span class="num">2</span>עיצוב</button>
+        <button class="step-tab" data-step="text"><span class="num">3</span>טקסט</button>
+        <button class="step-tab" data-step="out"><span class="num">4</span>הדפסה ושליחה</button>
+      </nav>
+
+      <div class="step" data-step="kind">
         <div class="label-line">סוג</div>
         <div id="kindPicker" class="chips"></div>
         <div class="label-line">גודל</div>
@@ -31,21 +45,31 @@
         <div id="corners" class="chips"></div>
       </div>
 
-      <div class="step">
-        <h2><span class="num">2</span><span>עיצוב ה<span class="side-name">פנים</span></span></h2>
-        <p class="hint-small">לחיצה על עיצוב מוסיפה אותו, ולחיצה נוספת מסירה אותו. אפשר לשלב כמה. הכפתור ⟳ מסובב את העיצוב ברבע סיבוב.</p>
+      <div class="step" data-step="design">
         <div class="tools">
           <button id="surprise" class="btn btn-surprise">הפתעה! עיצוב אקראי</button>
           <button id="shuffle" class="btn btn-light">ערבוב צבעים</button>
-          <button id="clearSide" class="btn btn-light">הסרת כל העיצובים</button>
+          <button id="clearSide" class="btn btn-light">הסרת הכל</button>
         </div>
+        <p class="hint-small">לחיצה מוסיפה או מסירה עיצוב. ⟳ מסובב אותו.</p>
         <!-- כל העיצובים בשורה אחת שגוללים לצדדים -->
         <div id="layerRow" class="layer-row"></div>
+        <div class="label-line">צבעים</div>
+        <div id="palettes" class="palettes"></div>
       </div>
 
-      <div class="step">
-        <h2><span class="num">3</span><span>הטקסט ב<span class="side-name">פנים</span></span></h2>
+      <div class="step" data-step="text">
+        <p class="hint-small">אפשר גם ללחוץ על טקסט בכרטיס כדי לערוך אותו.</p>
         <div id="fields"></div>
+        <div class="label-line">מיקום הטקסט</div>
+        <div class="text-pos">
+          <div class="chips" id="alignBtns"></div>
+          <div class="chips">
+            <button class="chip move-btn" data-dy="-1" title="להזיז למעלה">▲ למעלה</button>
+            <button class="chip move-btn" data-dy="1" title="להזיז למטה">▼ למטה</button>
+            <button class="chip move-btn" data-dy="0" title="חזרה למקום המקורי">למקום</button>
+          </div>
+        </div>
         <div class="label-line">צבע הטקסט</div>
         <div id="colors" class="colors"></div>
         <div class="row">
@@ -56,25 +80,36 @@
         </div>
       </div>
 
-      <div class="step">
-        <h2><span class="num">4</span><span>הדפסה והורדה</span></h2>
+      <div class="step" data-step="out">
+        <div class="label-line">שם העיצוב</div>
+        <div class="save-bar">
+          <input id="designName" class="name-input" type="text" placeholder="לא חובה">
+          <button id="saveBtn" class="btn btn-main btn-inline">שמירה</button>
+        </div>
+        <div class="label-line">שליחה</div>
+        <div class="actions">
+          <button id="share" class="btn btn-main btn-share">שליחה בוואטסאפ</button>
+          <button id="download" class="btn btn-light btn-big-light">הורדה</button>
+        </div>
+        <div class="label-line">הדפסה</div>
+        <div id="printLayout" class="chips"></div>
         <div class="actions">
           <button id="print" class="btn btn-main">הדפסה</button>
-          <button id="download" class="btn btn-main">הורדה</button>
         </div>
         <p id="outputHint" class="hint-small"></p>
       </div>
     </section>
 
     <section class="stage">
-      <div class="save-bar">
-        <input id="designName" class="name-input" type="text" placeholder="שם לעיצוב (לא חובה)">
-        <button id="saveBtn" class="btn btn-main btn-inline">שמירה</button>
-      </div>
-      <div id="savedNote" class="saved-note">נשמר אוטומטית ✓</div>
-      <div class="side-switch">
-        <button class="side-btn active" data-side="front">פנים</button>
-        <button class="side-btn" data-side="back">גב</button>
+      <div class="stage-bar">
+        <button id="undo" class="round-btn tool-btn" title="ביטול (חזרה צעד אחורה)" disabled>↶</button>
+        <button id="redo" class="round-btn tool-btn" title="חזרה על מה שבוטל" disabled>↷</button>
+        <div class="side-switch">
+          <button class="side-btn active" data-side="front">פנים</button>
+          <button class="side-btn" data-side="back">גב</button>
+        </div>
+        <button id="saveBtn2" class="round-btn tool-btn" title="שמירה">✓</button>
+        <div id="savedNote" class="saved-note">נשמר ✓</div>
       </div>
       <!-- ערימת הכרטיסים: הכרטיס הנוכחי למעלה, הבאים מציצים מאחוריו -->
       <div id="stack" class="stack">
@@ -98,6 +133,17 @@
       <button id="newDesign2" class="btn btn-main btn-inline">+ עיצוב חדש</button>
     </div>
     <p class="hint">כל עיצוב נשמר כאן אוטומטית. לחיצה על כרטיס פותחת אותו לעריכה.</p>
+    <div class="backup-box">
+      <div>
+        <b>גיבוי</b>
+        <p class="hint-small">העיצובים שמורים רק בדפדפן הזה. כדאי לשמור קובץ גיבוי מדי פעם, ואפשר לפתוח אותו גם במחשב או בטלפון אחר.</p>
+        <p id="backupAge" class="hint-small"></p>
+      </div>
+      <div class="backup-btns">
+        <button id="backupBtn" class="btn btn-light">שמירת קובץ גיבוי</button>
+        <label class="btn btn-light">שחזור מגיבוי<input type="file" id="restoreFile" accept=".json,application/json" hidden></label>
+      </div>
+    </div>
     <p id="mineEmpty" class="empty" hidden>עוד אין עיצובים שמורים. כל שינוי בעיצוב נשמר כאן מעצמו.</p>
     <div id="mineList" class="gallery"></div>
   </main>
@@ -116,8 +162,8 @@
   <div id="toast" class="toast" hidden></div>
   <div id="printArea" class="print-area"></div>
 
-  <script src="fonts.js?v=20261212175317"></script>
-  <script src="templates.js?v=20261212175317"></script>
-  <script src="app.js?v=20261212175317"></script>
+  <script src="fonts.js?v=20261212230333"></script>
+  <script src="templates.js?v=20261212230333"></script>
+  <script src="app.js?v=20261212230333"></script>
 </body>
 </html>

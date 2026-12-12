@@ -393,8 +393,81 @@ button { font-family: inherit; }
 .btn.btn-inline { flex: none; }
 .actions { display: flex; gap: 10px; }
 
+/* ====== לשוניות השלבים ====== */
+.step-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 5px;
+  background: var(--paper);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+}
+.step-tab {
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  border: none; background: transparent; color: var(--brown);
+  font-size: 16px; padding: 8px 6px; border-radius: 16px; cursor: pointer; line-height: 1.2;
+}
+.step-tab .num { width: 24px; height: 24px; font-size: 14px; flex: none; box-shadow: none; background: var(--sand); color: var(--brown); }
+.step-tab:hover { background: var(--cream); }
+.step-tab.active { background: var(--orange); color: #fff; font-weight: 700; }
+.step-tab.active .num { background: #fff; color: var(--orange); }
+.panel .step::after { display: none; }
+.step > .label-line:first-child, .step > .hint-small:first-child { margin-top: 0; }
+
+/* ====== שדות טקסט ====== */
+.field-row { display: flex; gap: 8px; align-items: flex-start; }
+.field-row textarea { flex: 1; }
+.aa-btn {
+  flex: none; width: 44px; height: 44px; border-radius: 50%;
+  border: 2px solid var(--sand); background: var(--paper); color: var(--brown);
+  font: 700 17px 'Frank Ruhl Libre', serif; cursor: pointer;
+}
+.aa-btn:hover, .aa-btn.active { border-color: var(--orange); background: #FFF1E2; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(217,130,43,.5); } 100% { box-shadow: 0 0 0 14px rgba(217,130,43,0); } }
+.field.pulse textarea { animation: pulse .7s ease-out; border-color: var(--orange); }
+.text-pos { display: flex; flex-direction: column; gap: 8px; }
+.align-ico { display: inline-flex; flex-direction: column; gap: 2px; width: 16px; }
+.align-ico i { display: block; height: 2px; background: currentColor; border-radius: 2px; }
+.align-ico i:nth-child(2) { width: 60%; }
+.align-ico i:nth-child(3) { width: 80%; }
+.a-right { align-items: flex-start; } /* בכיוון מימין לשמאל, "התחלה" היא ימין */
+.a-center { align-items: center; }
+.a-left { align-items: flex-end; }
+.chip.align-btn.active::before { display: none; }
+
+/* ====== פלטות צבע ====== */
+.palettes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.palette {
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  border: 2px solid var(--sand); background: var(--paper); border-radius: 14px;
+  padding: 8px 4px; font: inherit; font-size: 14px; color: var(--dark); cursor: pointer;
+}
+.palette:hover { border-color: var(--peach); }
+.palette.active { border-color: var(--orange); background: #FFF1E2; font-weight: 700; }
+.pal-dots { display: flex; }
+.pal-dots i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--paper); margin-inline-start: -5px; }
+.pal-dots i:first-child { margin: 0; }
+
+/* ====== גיבוי ====== */
+.backup-box {
+  display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  background: var(--paper); border-radius: 22px; padding: 14px 20px; box-shadow: var(--shadow); margin-bottom: 18px;
+}
+.backup-box .hint-small { margin: 4px 0 0; }
+.backup-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.install-btn {
+  margin-top: 10px; border: 2px dashed var(--peach); background: transparent; color: var(--brown);
+  border-radius: 999px; padding: 5px 16px; font-size: 15px; cursor: pointer;
+}
+.btn-big-light { font-size: 18px; font-weight: 700; padding: 12px 20px; flex: 1; }
+.step .actions + .label-line, .step .chips + .actions { margin-top: 12px; }
+
 /* ====== תצוגת הכרטיס ====== */
+.stage-bar { display: flex; align-items: center; gap: 10px; }
+.tool-btn { font-size: 22px; font-weight: 700; }
 .stage {
+  --maxh: 70vh;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -432,11 +505,12 @@ button { font-family: inherit; }
 .card.come-prev { animation: come-prev .25s ease-out; }
 .stack-hint { margin: 0; text-align: center; }
 .card svg { width: 100%; height: 100%; display: block; }
-.saved-note { color: var(--brown); font-size: 15px; opacity: 0; transition: opacity .3s; height: 0; overflow: visible; align-self: flex-start; }
+.stage-bar { position: relative; }
+.saved-note { position: absolute; top: 50%; right: calc(100% + 10px); transform: translateY(-50%); white-space: nowrap; color: var(--brown); font-size: 14px; opacity: 0; transition: opacity .3s; pointer-events: none; }
 .saved-note.on { opacity: 1; }
 
 /* ====== שמירה וסדרות ====== */
-.save-bar { display: flex; gap: 8px; width: min(100%, 560px); }
+.save-bar { display: flex; gap: 8px; width: 100%; }
 .name-input {
   flex: 1;
   font: inherit;
@@ -524,10 +598,27 @@ button { font-family: inherit; }
 @media (prefers-reduced-motion: reduce) { .view.from-left, .view.from-right, .card.flip { animation: none; } }
 
 @media (max-width: 900px) {
-  .layout { flex-direction: column-reverse; padding: 12px; }
+  .layout { flex-direction: column-reverse; align-items: stretch; padding: 0 12px 12px; gap: 12px; }
   .panel { flex: none; width: 100%; }
-  .stage { position: static; width: 100%; }
+  /* בטלפון הכרטיס נשאר צמוד למעלה כשגוללים בעריכה */
+  .stage {
+    --maxh: 36vh;
+    position: sticky; top: 0; z-index: 10; width: auto;
+    margin: 0 -12px; padding: 8px 12px 10px; gap: 8px;
+    background: #F6EBDD;
+    box-shadow: 0 6px 12px -8px rgba(78, 50, 35, 0.25);
+  }
+  body.typing .stage { --maxh: 22vh; }
+  body.typing .series-bar { display: none; }
+  .stack-hint { display: none; }
+  .stage-bar .side-btn { padding: 4px 18px; }
+  .round-btn { width: 36px; height: 36px; }
   .tab { padding: 8px 14px; }
+  .top { padding-top: 12px; }
+  .top h1 { font-size: 28px; }
+  .step-tab { flex-direction: column; gap: 3px; font-size: 14px; padding: 6px 2px; }
+  .series-bar { gap: 6px; }
+  .series-bar .btn { padding: 6px 12px; font-size: 14px; }
 }
 
 /* הדפסה: רק הכרטיס, עמוד לכל צד. גודל הדף נקבע לפי הגודל שנבחר (index.html, #pageSize) */
@@ -535,7 +626,11 @@ button { font-family: inherit; }
   body { background: #fff; }
   body::before, body::after { display: none; }
   .top, .view, .toast { display: none !important; }
-  .print-area { display: block; }
-  .print-area img { display: block; page-break-after: always; break-after: page; }
-  .print-area img:last-child { page-break-after: auto; break-after: auto; }
+  .print-area { display: block; direction: ltr; }
+  .sheet { position: relative; width: 210mm; height: 297mm; overflow: hidden; page-break-after: always; break-after: page; }
+  .sheet:last-child { page-break-after: auto; break-after: auto; }
+  .sheet img { display: block; }
+  .sheet .marks { position: absolute; inset: 0; }
+  .print-area > img { display: block; page-break-after: always; break-after: page; }
+  .print-area > img:last-child { page-break-after: auto; break-after: auto; }
 }

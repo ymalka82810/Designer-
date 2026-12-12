@@ -55,6 +55,16 @@ const PALETTE = {
 };
 const P = PALETTE;
 
+// פלטות צבע: כל פלטה מחליפה את שבעת צבעי הבסיס של התבניות (באותו סדר תפקידים)
+const PALETTES = [
+  { id: 'warm', name: 'חום-כתום', colors: PALETTE },
+  { id: 'olive', name: 'זית', colors: { cream: '#F6F3E8', sand: '#DEDBBF', peach: '#BAC08C', orange: '#7E8C4B', rust: '#5D6A33', brown: '#6E5C3F', dark: '#33361F' } },
+  { id: 'sea', name: 'ירוק ים', colors: { cream: '#F1F6F4', sand: '#CFE3DC', peach: '#8FC1B5', orange: '#3E8E7E', rust: '#2B6B5F', brown: '#5A6E66', dark: '#1F3B35' } },
+  { id: 'slate', name: 'כחול-אפור', colors: { cream: '#F2F4F5', sand: '#D3DCE0', peach: '#9DB4C0', orange: '#5C7E92', rust: '#3E5C70', brown: '#5B6670', dark: '#263440' } },
+  { id: 'gold', name: 'חול וזהב', colors: { cream: '#FBF7EE', sand: '#EDE0C4', peach: '#E3C88E', orange: '#C9A050', rust: '#A67C2E', brown: '#7A6448', dark: '#3D3426' } },
+  { id: 'mono', name: 'שחור-לבן', colors: { cream: '#FFFFFF', sand: '#E6E6E6', peach: '#C2C2C2', orange: '#8C8C8C', rust: '#5E5E5E', brown: '#767676', dark: '#222222' } },
+];
+
 // עזרים קטנים לציור
 const n = v => Math.round(v * 10) / 10;
 const circle = (cx, cy, r, fill, stroke = 'none', sw = 0) =>
