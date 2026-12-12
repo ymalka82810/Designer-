@@ -885,8 +885,8 @@ function renderSeries() {
     (many ? `כוללים את כל ${n} הכרטיסים בסדרה. ` : '') +
     (mode === 'single' ? '' : many ? 'הכרטיסים מסודרים יחד על הדף. ' : 'הדף מתמלא בעותקים של הכרטיס. ') +
     (hasBack ? 'יש גב, ולכן כדאי להדפיס דו-צדדי (היפוך לאורך הצד הארוך).' : 'הגב ריק, ולכן מודפס רק הפנים.') +
-    (mode === 'max' && !popt.margin ? ' כדי להכניס כמה שיותר, הכרטיסים מגיעים עד קצה הדף. רוב המדפסות הביתיות לא מדפיסות 3-4 מ"מ בקצה, אז בבית כדאי לבחור את האפשרות עם השוליים, אם יש.' : '') +
-    (mode === 'max' && state.bleed && popt.layout && !popt.layout.bleed ? ' הכרטיסים צמודים זה לזה עם קו חיתוך משותף, כי עם שוליים לחיתוך נפרדים נכנסים פחות.' : '') +
+    ((mode === 'max' || mode === 'mixed') && !popt.margin ? ' כדי להכניס כמה שיותר, הכרטיסים מגיעים עד קצה הדף. רוב המדפסות הביתיות לא מדפיסות 3-4 מ"מ בקצה, אז בבית כדאי לבחור את האפשרות עם השוליים, אם יש.' : '') +
+    ((mode === 'max' || mode === 'mixed') && state.bleed && popt.layout && !popt.layout.bleed ? ' הכרטיסים צמודים זה לזה עם קו חיתוך משותף, כי עם שוליים לחיתוך נפרדים נכנסים פחות.' : '') +
     (state.bleed ? ' עם שוליים לחיתוך: הרקע ממשיך 3 מ"מ מעבר לקו החיתוך מכל צד, וההורדה מוכנה לבית דפוס. הקו הכחול בכרטיס מסמן את האזור הבטוח לטקסט.' : '');
 }
 
@@ -1087,7 +1087,7 @@ const SAFE_MARGIN = 6; // מ"מ: רוב המדפסות לא מדפיסות קר�
 // כמה כרטיסים נכנסים בדף A4. בודקים כרטיסים ישרים, מסובבים ברבע סיבוב, וגם שילוב:
 // שורות (או עמודות) של כרטיסים ישרים, ובמקום שנשאר כרטיסים מסובבים.
 // מחזיר רשימת מקומות { x, y, w, h, rot } במ"מ, ממורכזת בדף.
-function sheetLayout(mm, margin) {
+function sheetLayout(mm, margin, allowMixed = true) {
   const AW = A4[0] - 2 * margin, AH = A4[1] - 2 * margin, eps = 0.01;
   const grid = (w, h, W, H, rot, x0 = 0, y0 = 0) => {
     const cols = Math.floor((W + eps) / w), rows = Math.floor((H + eps) / h), out = [];
@@ -1103,6 +1103,7 @@ function sheetLayout(mm, margin) {
   for (const rot of [false, true]) {
     const w = rot ? mm[1] : mm[0], h = rot ? mm[0] : mm[1];
     consider(grid(w, h, AW, AH, rot), true);
+    if (!allowMixed) continue;
     // שורות של כרטיסים בכיוון אחד, ומתחתן כרטיסים בכיוון השני
     for (let rows = 1; rows * h <= AH + eps; rows++) {
       const top = grid(w, h, AW, rows * h, rot);
@@ -1130,17 +1131,24 @@ function printOptions(d) {
   const card = sizeOf(d).mm;
   const tries = [{ margin: SAFE_MARGIN, bleed: bm }, { margin: 0, bleed: bm }];
   if (bm) tries.push({ margin: 0, bleed: 0 });
-  let best = null;
-  for (const t of tries) {
-    const L = sheetLayout(card.map(v => v + 2 * t.bleed), t.margin);
-    if (L && (!best || L.count > best.layout.count)) best = { layout: { ...L, bleed: t.bleed }, margin: t.margin };
-  }
+  const bestOf = mixed => {
+    let best = null;
+    for (const t of tries) {
+      const L = sheetLayout(card.map(v => v + 2 * t.bleed), t.margin, mixed);
+      if (L && (!best || L.count > best.layout.count)) best = { layout: { ...L, bleed: t.bleed }, margin: t.margin };
+    }
+    return best;
+  };
   const opts = [];
-  if (best && best.layout.count > 1)
-    opts.push({ id: 'max', label: `${best.layout.count} על דף A4`, ...best });
-  // אם הכי הרבה מגיע עד קצה הדף, מציעים גם סידור עם שוליים, שמתאים לכל מדפסת ביתית
-  const safe = sheetLayout(card.map(v => v + 2 * bm), SAFE_MARGIN);
-  if (best && !best.margin && safe && safe.count > 1 && safe.count < best.layout.count)
+  // ברירת המחדל: הכי הרבה כרטיסים בסידור אחיד (כולם באותו כיוון)
+  const uni = bestOf(false), mix = bestOf(true);
+  if (uni && uni.layout.count > 1) opts.push({ id: 'max', label: `${uni.layout.count} על דף A4`, ...uni });
+  // סידור מעורב (חלק מהכרטיסים מסובבים) רק אם הוא מכניס יותר
+  if (mix && mix.layout.count > Math.max(1, uni ? uni.layout.count : 0))
+    opts.push({ id: 'mixed', label: `${mix.layout.count} על דף, חלק מסובבים`, ...mix });
+  // אם הסידור האחיד מגיע עד קצה הדף, מציעים גם סידור עם שוליים, שמתאים לכל מדפסת ביתית
+  const safe = sheetLayout(card.map(v => v + 2 * bm), SAFE_MARGIN, false);
+  if (uni && !uni.margin && safe && safe.count > 1 && safe.count < uni.layout.count)
     opts.push({ id: 'safe', label: `${safe.count} על דף, עם שוליים למדפסת ביתית`, layout: { ...safe, bleed: bm }, margin: SAFE_MARGIN });
   opts.push({ id: 'single', label: 'כרטיס בכל דף', hint: 'הדף בגודל הכרטיס' });
   return opts;
@@ -1150,9 +1158,9 @@ function buildPrintLayout() {
   if (!opts.some(o => o.id === state.printMode)) state.printMode = opts[0].id; // ברירת המחדל: הכי הרבה בדף
   const box = document.getElementById('printLayout');
   box.innerHTML = opts.map(o => `<button class="chip print-opt${o.id === state.printMode ? ' active' : ''}" data-id="${o.id}">${o.label}</button>`).join('');
-  box.insertAdjacentHTML('beforeend', `<button class="chip bleed-opt${state.bleed ? ' active' : ''}">שוליים לחיתוך (3 מ"מ)</button>`);
+  document.getElementById('bleedBox').innerHTML = `<button class="chip bleed-opt${state.bleed ? ' active' : ''}">${state.bleed ? '✓ ' : ''}שוליים לחיתוך, 3 מ"מ מכל צד</button>`;
   box.querySelectorAll('.print-opt').forEach(b => (b.onclick = () => { state.printMode = b.dataset.id; touch(); buildPrintLayout(); renderSeries(); }));
-  box.querySelector('.bleed-opt').onclick = () => { state.bleed = !state.bleed; changed(); };
+  document.querySelector('.bleed-opt').onclick = () => { state.bleed = !state.bleed; changed(); };
 }
 
 // תמונה מסובבת ברבע סיבוב (לכרטיס שמונח על הדף לרוחב)
