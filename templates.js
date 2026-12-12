@@ -358,6 +358,92 @@ TEMPLATES.push({
   },
 });
 
+// ---------- קווים בודדים מפוזרים (לפי שרטוט יד) ----------
+// קווים קצרים, אופקיים ואנכיים, עם הרבה אוויר ביניהם. אף קו לא נוגע בקו אחר.
+// הקואורדינטות נלקחו משרטוט על דף (בפיקסלים של התמונה), ומותאמות לכל גודל.
+const SKETCH = {
+  box: [846, 770, 1405, 1652],
+  lines: [
+    [1063, 770, 1063, 945], [917, 938, 1010, 938], [1347, 1033, 1347, 1217], [1200, 1081, 1305, 1081],
+    [1130, 1147, 1257, 1147], [850, 1202, 850, 1472], [1275, 1270, 1405, 1270], [1073, 1297, 1120, 1297],
+    [1187, 1270, 1187, 1402], [958, 1471, 1047, 1471], [1351, 1552, 1351, 1652],
+  ],
+  accents: [3, 8], // קווים בכתום
+};
+
+// מצייר את השרטוט בתוך מלבן ששומר על היחס שלו. x,y = הפינה הימנית-עליונה של המלבן, height = גובה.
+function drawSketch(rightX, topY, height, k) {
+  const [bx1, by1, bx2, by2] = SKETCH.box;
+  const sc = height / (by2 - by1), width = (bx2 - bx1) * sc;
+  const ox = rightX - width;
+  return SKETCH.lines.map(([x1, y1, x2, y2], i) =>
+    line(ox + (x1 - bx1) * sc, topY + (y1 - by1) * sc, ox + (x2 - bx1) * sc, topY + (y2 - by1) * sc,
+      SKETCH.accents.includes(i) ? P.orange : P.dark, 6 * k)).join('');
+}
+const sketchWidth = height => height * (SKETCH.box[2] - SKETCH.box[0]) / (SKETCH.box[3] - SKETCH.box[1]);
+
+TEMPLATES.push({
+  id: 'sketch',
+  name: 'קווים בודדים',
+  bg: P.cream,
+  shapes(w, h) {
+    const k = scaleOf(w, h);
+    if (isLandscape(w, h)) return drawSketch(w - w * 0.08, h * 0.1, h * 0.8, k);
+    if (isSquare(w, h)) return drawSketch(w - w * 0.1, h * 0.06, h * 0.52, k);
+    const hh = Math.min(h * 0.53, (w * 0.5) / sketchWidth(1));
+    return drawSketch(w - w * 0.08, h * 0.06, hh, k);
+  },
+  text(w, h) {
+    const k = scaleOf(w, h);
+    if (isLandscape(w, h)) return textBlock(w * 0.36, h / 2, w * 0.5, k * 0.8, FONTS_A, COLORS_A);
+    if (isSquare(w, h)) return textBlock(w / 2, h * 0.78, w * 0.78, k * 0.72, FONTS_A, COLORS_A);
+    return textBlock(w / 2, h * 0.78, w * 0.76, k * 0.85, FONTS_A, COLORS_A);
+  },
+});
+
+TEMPLATES.push({
+  id: 'sketch-center',
+  name: 'קווים בודדים במרכז',
+  bg: P.cream,
+  shapes(w, h) {
+    const k = scaleOf(w, h);
+    if (isLandscape(w, h)) { const hh = h * 0.72; return drawSketch(w * 0.28 + sketchWidth(hh) / 2, h * 0.14, hh, k); }
+    const hh = isSquare(w, h) ? h * 0.46 : Math.min(h * 0.45, w * 0.6 / sketchWidth(1));
+    return drawSketch(w / 2 + sketchWidth(hh) / 2, h * 0.07, hh, k);
+  },
+  text(w, h) {
+    const k = scaleOf(w, h);
+    if (isLandscape(w, h)) return textBlock(w * 0.7, h / 2, w * 0.46, k * 0.8, FONTS_A, COLORS_A);
+    if (isSquare(w, h)) return textBlock(w / 2, h * 0.76, w * 0.78, k * 0.75, FONTS_A, COLORS_A);
+    return textBlock(w / 2, h * 0.74, w * 0.76, k * 0.9, FONTS_A, COLORS_A);
+  },
+});
+
+// קווים בודדים מפוזרים סביב השוליים, והמרכז נשאר פנוי לטקסט
+const SCATTER = [
+  ['h', 0.08, 0.07, 0.22], ['v', 0.30, 0.04, 0.15], ['h', 0.40, 0.12, 0.58], ['v', 0.70, 0.05, 0.20],
+  ['h', 0.78, 0.24, 0.92], ['v', 0.90, 0.32, 0.46], ['h', 0.06, 0.22, 0.14], ['v', 0.07, 0.33, 0.52],
+  ['v', 0.93, 0.58, 0.66], ['h', 0.80, 0.78, 0.94], ['v', 0.12, 0.66, 0.74], ['h', 0.05, 0.86, 0.20],
+  ['v', 0.34, 0.84, 0.96], ['h', 0.48, 0.92, 0.62], ['v', 0.74, 0.86, 0.95], ['h', 0.84, 0.93, 0.95],
+];
+TEMPLATES.push({
+  id: 'scatter',
+  name: 'קווים סביב',
+  bg: P.cream,
+  shapes(w, h) {
+    const k = scaleOf(w, h);
+    // ['h', x1, y, x2] או ['v', x, y1, y2], כחלק מהרוחב והגובה
+    return SCATTER.map(([d, a, b, c], i) => {
+      const col = i % 5 === 2 ? P.orange : P.dark;
+      return d === 'h' ? line(w * a, h * b, w * c, h * b, col, 6 * k) : line(w * a, h * b, w * a, h * c, col, 6 * k);
+    }).join('');
+  },
+  text(w, h) {
+    const k = scaleOf(w, h);
+    return textBlock(w / 2, h / 2 + 10 * k, w * 0.66, isCompact(w, h) ? k * 0.75 : k * 0.9, FONTS_A, COLORS_A);
+  },
+});
+
 const TEXTURES = [
   {
     id: 'speckle',
