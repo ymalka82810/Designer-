@@ -943,7 +943,7 @@ function toast(msg, ms = 2500) {
 // הצורות מצוירות מתוך ה-SVG, והטקסט נכתב ישירות על הקנבס כדי שהגופנים (גם אלה שנטענו) ייצאו נכון.
 const BLEED = 30; // 3 מ"מ, הדרישה הרגילה של בתי דפוס
 const bleedOf = d => (d.bleed ? BLEED : 0);
-async function sideBlob(d, s, scale = 3, bleed = bleedOf(d), round = true) {
+async function sideCanvas(d, s, scale = 3, bleed = bleedOf(d), round = true, deg = 0) {
   await fontsReady([d]);
   const { w: W, h: H } = sizeOf(d);
   const b = bleed;
@@ -974,6 +974,19 @@ async function sideBlob(d, s, scale = 3, bleed = bleedOf(d), round = true) {
       if (ln.text) ctx.fillText(ln.text, st.x, ln.y);
     }
   }
+  if (!deg) return canvas;
+  // מסובבים ברבע סיבוב (לכרטיס שמונח על הדף לרוחב)
+  const c2 = document.createElement('canvas');
+  c2.width = canvas.height; c2.height = canvas.width;
+  const x2 = c2.getContext('2d');
+  x2.translate(c2.width / 2, c2.height / 2);
+  x2.rotate((deg * Math.PI) / 180);
+  x2.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
+  canvas.width = canvas.height = 0;
+  return c2;
+}
+async function sideBlob(d, s, scale = 3, bleed = bleedOf(d), round = true) {
+  const canvas = await sideCanvas(d, s, scale, bleed, round);
   return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
 }
 const sidePng = async (d, s, scale) => URL.createObjectURL(await sideBlob(d, s, scale));
@@ -1163,95 +1176,51 @@ function buildPrintLayout() {
   document.querySelector('.bleed-opt').onclick = () => { state.bleed = !state.bleed; changed(); };
 }
 
-// תמונה מסובבת ברבע סיבוב (לכרטיס שמונח על הדף לרוחב)
-async function rotatedPng(blob, deg) {
-  const img = new Image();
-  img.src = URL.createObjectURL(blob);
-  await img.decode();
-  const c = document.createElement('canvas');
-  c.width = img.height; c.height = img.width;
-  const ctx = c.getContext('2d');
-  ctx.translate(c.width / 2, c.height / 2);
-  ctx.rotate((deg * Math.PI) / 180);
-  ctx.drawImage(img, -img.width / 2, -img.height / 2);
-  return new Promise(r => c.toBlob(b => r(URL.createObjectURL(b)), 'image/png'));
-}
-
-// איכות ההדפסה: כ-330 נקודות לאינץ'. יותר מזה רק מכביד, ובטלפון תמונות גדולות מדי נעלמות מההדפסה.
-const PRINT_SCALE = 1.3;
-async function printCard() {
-  const bm = bleedOf(state) / 10; // מ"מ
-  const mm = sizeOf(state).mm.map(v => v + 2 * bm);
-  let done = 0;
-  const area = document.getElementById('printArea');
-  area.innerHTML = '';
+// ---------- הדפסה: תכנון הדפים ----------
+// כל דף = { w, h (מ"מ), items: [{ s, x, y, w, h, deg, bleed, round }], marks }
+function printPlan() {
+  const bm = bleedOf(state) / 10;
   const opt = printOptions(state).find(o => o.id === state.printMode) || { id: 'single' };
-  const addImg = async (parent, url, css) => {
-    const img = document.createElement('img');
-    img.src = url;
-    await img.decode();
-    Object.assign(img.style, css);
-    parent.appendChild(img);
-  };
-
+  const pages = [];
   if (opt.id === 'single') {
-    for (const c of state.cards) {
-      for (const key of sideIsEmpty(c.sides.back) ? ['front'] : ['front', 'back']) {
-        progress(++done, facesOf(state));
-        await addImg(area, await sidePng(state, c.sides[key], PRINT_SCALE), { width: mm[0] + 'mm', height: mm[1] + 'mm' });
-      }
-    }
-    document.getElementById('pageSize').textContent = `@page { size: ${mm[0]}mm ${mm[1]}mm; margin: 0; }`;
-  } else {
-    // כמה כרטיסים בדף. הגב מודפס בעמוד הבא, בסדר הפוך של העמודות, כך שבהדפסה דו-צדדית כל גב נופל מאחורי הפנים שלו.
-    const L = opt.layout;
-    // כרטיס זהה בסדרה של כרטיס אחד: ממלאים את כל הדף בעותקים
-    const list = state.cards.length === 1 ? Array(L.count).fill(state.cards[0]) : state.cards;
-    const total = list.reduce((t, c) => t + (sideIsEmpty(c.sides.back) ? 1 : 2), 0);
-    // כרטיסים זהים: מכינים כל תמונה פעם אחת (לכל כיוון)
-    const cache = new Map(), blobs = new Map();
-    for (let i = 0; i < list.length; i += L.count) {
-      const chunk = list.slice(i, i + L.count);
-      const withBack = chunk.some(c => !sideIsEmpty(c.sides.back));
-      for (const key of withBack ? ['front', 'back'] : ['front']) {
-        const sheet = document.createElement('div');
-        sheet.className = 'sheet';
-        for (let j = 0; j < chunk.length; j++) {
-          const s = chunk[j].sides[key];
-          if (key === 'back' && sideIsEmpty(s)) continue;
-          // הגב בתמונת מראה של הדף, כך שבהדפסה דו-צדדית (היפוך לאורך הצד הארוך) כל גב נופל מאחורי הפנים שלו
-          const slot = L.slots[j];
-          const x = key === 'front' ? slot.x : A4[0] - slot.x - slot.w;
-          const deg = slot.rot ? (key === 'front' ? 90 : -90) : 0;
-          progress(++done, total);
-          // בדף עם כמה כרטיסים מציירים פינות ישרות, וקו החיתוך המעוגל מסומן מעליהן
-          if (!blobs.has(s)) blobs.set(s, await sideBlob(state, s, PRINT_SCALE, L.bleed * 10, false));
-          if (!cache.has(s)) cache.set(s, {});
-          const byDeg = cache.get(s);
-          if (!byDeg[deg]) byDeg[deg] = deg ? await rotatedPng(blobs.get(s), deg) : URL.createObjectURL(blobs.get(s));
-          await addImg(sheet, byDeg[deg], { position: 'absolute', left: x + 'mm', top: slot.y + 'mm', width: slot.w + 'mm', height: slot.h + 'mm' });
-        }
-        sheet.insertAdjacentHTML('beforeend', cropMarks(L, key === 'back', cornerRadius(state) / 10));
-        area.appendChild(sheet);
-      }
-    }
-    document.getElementById('pageSize').textContent = '@page { size: 210mm 297mm; margin: 0; }';
+    const [w, h] = sizeOf(state).mm.map(v => v + 2 * bm);
+    for (const c of state.cards) for (const key of sideIsEmpty(c.sides.back) ? ['front'] : ['front', 'back'])
+      pages.push({ w, h, items: [{ s: c.sides[key], x: 0, y: 0, w, h, deg: 0, bleed: bm, round: true }], marks: null });
+    return pages;
   }
-  window.print();
+  // כמה כרטיסים בדף. הגב מודפס בעמוד הבא בתמונת מראה, כך שבהדפסה דו-צדדית (היפוך לאורך הצד הארוך) כל גב נופל מאחורי הפנים שלו.
+  const L = opt.layout;
+  // כרטיס יחיד: ממלאים את כל הדף בעותקים
+  const list = state.cards.length === 1 ? Array(L.count).fill(state.cards[0]) : state.cards;
+  for (let i = 0; i < list.length; i += L.count) {
+    const chunk = list.slice(i, i + L.count);
+    const withBack = chunk.some(c => !sideIsEmpty(c.sides.back));
+    for (const key of withBack ? ['front', 'back'] : ['front']) {
+      const items = [];
+      chunk.forEach((c, j) => {
+        const s = c.sides[key];
+        if (key === 'back' && sideIsEmpty(s)) return;
+        const slot = L.slots[j];
+        items.push({ s, x: key === 'front' ? slot.x : A4[0] - slot.x - slot.w, y: slot.y, w: slot.w, h: slot.h,
+          deg: slot.rot ? (key === 'front' ? 90 : -90) : 0, bleed: L.bleed, round: false });
+      });
+      // בדף עם כמה כרטיסים הפינות מצוירות ישרות, וקו החיתוך המעוגל מסומן מעליהן
+      pages.push({ w: A4[0], h: A4[1], items, marks: cropMarkData({ ...L, slots: L.slots.slice(0, chunk.length) }, key === 'back', cornerRadius(state) / 10) });
+    }
+  }
+  return pages;
 }
 
 // סימני חיתוך: בכל פינה של כל כרטיס, קווים קצרים שיוצאים החוצה מקו החיתוך.
 // הם מצוירים רק במקום שאין בו כרטיס אחר (בשוליים הלבנים של הדף או בשוליים לחיתוך, שנחתכים בכל מקרה).
-// כרטיסים צמודים בלי שוליים לחיתוך מקבלים קו דק בגבול שלהם.
-function cropMarks(L, mirror, radius = 0) {
+// כרטיסים צמודים, או עם פינות מעוגלות, מקבלים גם קו דק בגבול שלהם.
+function cropMarkData(L, mirror, radius = 0) {
   const b = L.bleed || 0, len = 4, gapFromTrim = b ? 0.5 : 1;
   const rects = L.slots.map(s => ({ x: mirror ? A4[0] - s.x - s.w : s.x, y: s.y, w: s.w, h: s.h }));
-  // קו החיתוך של כל כרטיס
   const trims = rects.map(r => ({ x1: r.x + b, y1: r.y + b, x2: r.x + r.w - b, y2: r.y + r.h - b }));
-  // נקודה שנמצאת בתוך אזור החיתוך הנקי של כרטיס כלשהו: שם לא מציירים
   const insideCard = (x, y) => trims.some(t => x > t.x1 + 0.05 && x < t.x2 - 0.05 && y > t.y1 + 0.05 && y < t.y2 - 0.05);
   const onPage = (x, y) => x >= 0 && x <= A4[0] && y >= 0 && y <= A4[1];
-  let svg = `<svg class="marks" viewBox="0 0 210 297" width="210mm" height="297mm">`;
+  const lines = [], outlines = [];
   const ln = (x1, y1, x2, y2) => {
     // מקצרים את הקו עד שכולו מחוץ לכרטיסים ובתוך הדף
     for (let k = 0; k < 8; k++) {
@@ -1260,17 +1229,138 @@ function cropMarks(L, mirror, radius = 0) {
       x2 = x1 + (x2 - x1) * 0.6; y2 = y1 + (y2 - y1) * 0.6;
       if (Math.hypot(x2 - x1, y2 - y1) < 1) return;
     }
-    if (Math.hypot(x2 - x1, y2 - y1) >= 1) svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#777" stroke-width="0.2"/>`;
+    if (Math.hypot(x2 - x1, y2 - y1) >= 1) lines.push([x1, y1, x2, y2]);
   };
   for (const t of trims) {
     for (const [cx, sx] of [[t.x1, -1], [t.x2, 1]]) for (const [cy, sy] of [[t.y1, -1], [t.y2, 1]]) {
-      ln(cx, cy + sy * gapFromTrim, cx, cy + sy * (gapFromTrim + len)); // אנכי, ממשיך את קו החיתוך הצדדי
-      ln(cx + sx * gapFromTrim, cy, cx + sx * (gapFromTrim + len), cy); // אופקי
+      ln(cx, cy + sy * gapFromTrim, cx, cy + sy * (gapFromTrim + len));
+      ln(cx + sx * gapFromTrim, cy, cx + sx * (gapFromTrim + len), cy);
     }
-    // קו חיתוך דק: כשהכרטיסים צמודים, או כשהפינות מעוגלות (כדי לדעת איפה לעגל)
-    if (!b || radius) svg += `<rect x="${t.x1}" y="${t.y1}" width="${t.x2 - t.x1}" height="${t.y2 - t.y1}" rx="${radius}" fill="none" stroke="#aaa" stroke-width="0.15"/>`;
+    if (!b || radius) outlines.push({ x: t.x1, y: t.y1, w: t.x2 - t.x1, h: t.y2 - t.y1, r: radius });
   }
+  return { lines, outlines };
+}
+function cropMarksSvg(m) {
+  let svg = `<svg class="marks" viewBox="0 0 210 297" width="210mm" height="297mm">`;
+  for (const [x1, y1, x2, y2] of m.lines) svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#777" stroke-width="0.2"/>`;
+  for (const o of m.outlines) svg += `<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" rx="${o.r}" fill="none" stroke="#aaa" stroke-width="0.15"/>`;
   return svg + '</svg>';
+}
+
+// תמונות הדפסה: JPEG (מהיר לקידוד וקטן), וכרטיסים זהים מוכנים פעם אחת בלבד
+async function printImages(pages) {
+  const cache = new Map();
+  const total = new Set(pages.flatMap(p => p.items.map(it => JSON.stringify(it.s) + it.deg + it.bleed + it.round))).size;
+  for (const p of pages) for (const it of p.items) {
+    const key = JSON.stringify(it.s) + it.deg + it.bleed + it.round;
+    if (!cache.has(key)) {
+      progress(cache.size + 1, total);
+      const canvas = await sideCanvas(state, it.s, PRINT_SCALE, it.bleed * 10, it.round, it.deg);
+      const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.92));
+      canvas.width = canvas.height = 0; // משחררים זיכרון
+      cache.set(key, { blob, w: Math.round(it.deg ? it.h : it.w), id: cache.size });
+      await new Promise(r => setTimeout(r)); // נותנים למסך להתעדכן
+    }
+    it.img = cache.get(key);
+  }
+}
+
+// ---------- קובץ PDF פשוט: תמונות JPEG וקווים ----------
+async function makePdf(pages) {
+  const enc = new TextEncoder();
+  const parts = [], offsets = [];
+  let size = 0;
+  const push = p => { const b = typeof p === 'string' ? enc.encode(p) : p; parts.push(b); size += b.length; };
+  const imgs = [...new Set(pages.flatMap(p => p.items.map(it => it.img)))];
+  // מספרי עצמים: 1 קטלוג, 2 רשימת דפים, אחריהם התמונות, ואחריהן לכל דף: דף ותוכן
+  const imgObj = new Map(imgs.map((im, i) => [im, 3 + i]));
+  const firstPage = 3 + imgs.length;
+  const obj = (n, body) => { offsets[n] = size; push(`${n} 0 obj\n`); for (const b of [].concat(body)) push(b); push('\nendobj\n'); };
+  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${firstPage + i * 2} 0 R`).join(' ')}] >>`);
+  for (const im of imgs) {
+    const bytes = new Uint8Array(await im.blob.arrayBuffer());
+    const bmp = await createImageBitmap(im.blob);
+    obj(imgObj.get(im), [`<< /Type /XObject /Subtype /Image /Width ${bmp.width} /Height ${bmp.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>\nstream\n`, bytes, '\nendstream']);
+    bmp.close();
+  }
+  const k = 72 / 25.4, f = v => (Math.round(v * k * 100) / 100).toString();
+  pages.forEach((p, i) => {
+    const H = p.h;
+    let c = '';
+    for (const it of p.items) c += `q ${f(it.w)} 0 0 ${f(it.h)} ${f(it.x)} ${f(H - it.y - it.h)} cm /Im${imgObj.get(it.img)} Do Q\n`;
+    if (p.marks) {
+      c += `0.57 w 0.47 G\n`;
+      for (const [x1, y1, x2, y2] of p.marks.lines) c += `${f(x1)} ${f(H - y1)} m ${f(x2)} ${f(H - y2)} l S\n`;
+      c += `0.43 w 0.67 G\n`;
+      for (const o of p.marks.outlines) c += roundRectPath(o.x, H - o.y - o.h, o.w, o.h, o.r, f) + ' S\n';
+    }
+    const xo = [...new Set(p.items.map(it => imgObj.get(it.img)))].map(n => `/Im${n} ${n} 0 R`).join(' ');
+    obj(firstPage + i * 2, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(p.w)} ${f(p.h)}] /Resources << /XObject << ${xo} >> >> /Contents ${firstPage + i * 2 + 1} 0 R >>`);
+    const cb = enc.encode(c);
+    obj(firstPage + i * 2 + 1, [`<< /Length ${cb.length} >>\nstream\n`, cb, '\nendstream']);
+  });
+  const count = firstPage + pages.length * 2;
+  const xref = size;
+  let x = `xref\n0 ${count}\n0000000000 65535 f \n`;
+  for (let n = 1; n < count; n++) x += String(offsets[n]).padStart(10, '0') + ' 00000 n \n';
+  push(x + `trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+function roundRectPath(x, y, w, h, r, f) {
+  if (!r) return `${f(x)} ${f(y)} ${f(w)} ${f(h)} re`;
+  r = Math.min(r, w / 2, h / 2);
+  const c = r * 0.5523;
+  return `${f(x + r)} ${f(y)} m ${f(x + w - r)} ${f(y)} l ${f(x + w - r + c)} ${f(y)} ${f(x + w)} ${f(y + r - c)} ${f(x + w)} ${f(y + r)} c ` +
+    `${f(x + w)} ${f(y + h - r)} l ${f(x + w)} ${f(y + h - r + c)} ${f(x + w - r + c)} ${f(y + h)} ${f(x + w - r)} ${f(y + h)} c ` +
+    `${f(x + r)} ${f(y + h)} l ${f(x + r - c)} ${f(y + h)} ${f(x)} ${f(y + h - r + c)} ${f(x)} ${f(y + h - r)} c ` +
+    `${f(x)} ${f(y + r)} l ${f(x)} ${f(y + r - c)} ${f(x + r - c)} ${f(y)} ${f(x + r)} ${f(y)} c h`;
+}
+
+// איכות ההדפסה: כ-330 נקודות לאינץ'. יותר מזה רק מכביד.
+const PRINT_SCALE = 1.3;
+// הדפסה מהדפדפן. בעבודה גדולה (הרבה תמונות) מכינים במקום זה קובץ PDF, כי הדפדפן נתקע עם הרבה תמונות.
+const BIG_JOB = 16;
+async function printCard() {
+  const pages = printPlan();
+  await printImages(pages);
+  const distinct = new Set(pages.flatMap(p => p.items.map(it => it.img))).size;
+  const imagesOnPaper = pages.reduce((t, p) => t + p.items.length, 0);
+  if (imagesOnPaper > BIG_JOB && distinct > 4) {
+    toast('עבודה גדולה: מכין קובץ PDF להדפסה, שעובד מהר יותר', 5000);
+    return downloadPdf(pages);
+  }
+  const area = document.getElementById('printArea');
+  area.innerHTML = '';
+  const urls = new Map();
+  for (const p of pages) {
+    const sheet = document.createElement('div');
+    sheet.className = 'sheet';
+    sheet.style.width = p.w + 'mm';
+    sheet.style.height = p.h + 'mm';
+    for (const it of p.items) {
+      if (!urls.has(it.img)) urls.set(it.img, URL.createObjectURL(it.img.blob));
+      const img = document.createElement('img');
+      img.src = urls.get(it.img);
+      Object.assign(img.style, { position: 'absolute', left: it.x + 'mm', top: it.y + 'mm', width: it.w + 'mm', height: it.h + 'mm' });
+      sheet.appendChild(img);
+    }
+    if (p.marks) sheet.insertAdjacentHTML('beforeend', cropMarksSvg(p.marks));
+    area.appendChild(sheet);
+  }
+  await Promise.all([...area.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
+  document.getElementById('pageSize').textContent = `@page { size: ${pages[0].w}mm ${pages[0].h}mm; margin: 0; }`;
+  window.print();
+}
+
+async function downloadPdf(pages) {
+  if (!pages) { pages = printPlan(); await printImages(pages); }
+  const el = busyBtn && busyBtn.querySelector('.busy-label');
+  if (el) el.textContent = 'יוצר PDF...';
+  const pdf = await makePdf(pages);
+  saveFile(pdf, `cards-${state.size}-${Date.now() % 100000}.pdf`);
+  toast('קובץ ה-PDF ירד. פותחים אותו ומדפיסים משם', 5000);
 }
 
 // ---------- שליחה (וואטסאפ, מייל וכו') ----------
@@ -1534,6 +1624,7 @@ async function init() {
   setupStackSwipe();
   document.getElementById('download').onclick = e => withBusy(e.currentTarget, 'מכין להורדה...', downloadAll);
   document.getElementById('print').onclick = e => withBusy(e.currentTarget, 'מכין להדפסה...', printCard);
+  document.getElementById('pdfBtn').onclick = e => withBusy(e.currentTarget, 'מכין PDF...', () => downloadPdf());
   document.getElementById('saveBtn').onclick = saveNow;
   document.getElementById('designName').oninput = e => { state.name = e.target.value; touch(); };
   document.getElementById('addCard').onclick = addCard;
