@@ -943,7 +943,7 @@ function toast(msg, ms = 2500) {
 // הצורות מצוירות מתוך ה-SVG, והטקסט נכתב ישירות על הקנבס כדי שהגופנים (גם אלה שנטענו) ייצאו נכון.
 const BLEED = 30; // 3 מ"מ, הדרישה הרגילה של בתי דפוס
 const bleedOf = d => (d.bleed ? BLEED : 0);
-async function sideBlob(d, s, scale = 3, bleed = bleedOf(d)) {
+async function sideBlob(d, s, scale = 3, bleed = bleedOf(d), round = true) {
   await fontsReady([d]);
   const { w: W, h: H } = sizeOf(d);
   const b = bleed;
@@ -956,7 +956,7 @@ async function sideBlob(d, s, scale = 3, bleed = bleedOf(d)) {
   const ctx = canvas.getContext('2d');
   ctx.scale(scale, scale);
   ctx.translate(b, b);
-  const r = b ? 0 : cornerRadius(d); // עם שוליים לחיתוך הפינות נחתכות בבית הדפוס
+  const r = b || !round ? 0 : cornerRadius(d); // עם שוליים לחיתוך הפינות נחתכות בבית הדפוס
   if (r) {
     ctx.beginPath();
     ctx.roundRect(0, 0, W, H, r);
@@ -1177,6 +1177,8 @@ async function rotatedPng(blob, deg) {
   return new Promise(r => c.toBlob(b => r(URL.createObjectURL(b)), 'image/png'));
 }
 
+// איכות ההדפסה: כ-330 נקודות לאינץ'. יותר מזה רק מכביד, ובטלפון תמונות גדולות מדי נעלמות מההדפסה.
+const PRINT_SCALE = 1.3;
 async function printCard() {
   const bm = bleedOf(state) / 10; // מ"מ
   const mm = sizeOf(state).mm.map(v => v + 2 * bm);
@@ -1196,7 +1198,7 @@ async function printCard() {
     for (const c of state.cards) {
       for (const key of sideIsEmpty(c.sides.back) ? ['front'] : ['front', 'back']) {
         progress(++done, facesOf(state));
-        await addImg(area, await sidePng(state, c.sides[key]), { width: mm[0] + 'mm', height: mm[1] + 'mm' });
+        await addImg(area, await sidePng(state, c.sides[key], PRINT_SCALE), { width: mm[0] + 'mm', height: mm[1] + 'mm' });
       }
     }
     document.getElementById('pageSize').textContent = `@page { size: ${mm[0]}mm ${mm[1]}mm; margin: 0; }`;
@@ -1222,13 +1224,14 @@ async function printCard() {
           const x = key === 'front' ? slot.x : A4[0] - slot.x - slot.w;
           const deg = slot.rot ? (key === 'front' ? 90 : -90) : 0;
           progress(++done, total);
-          if (!blobs.has(s)) blobs.set(s, await sideBlob(state, s, 3, L.bleed * 10));
+          // בדף עם כמה כרטיסים מציירים פינות ישרות, וקו החיתוך המעוגל מסומן מעליהן
+          if (!blobs.has(s)) blobs.set(s, await sideBlob(state, s, PRINT_SCALE, L.bleed * 10, false));
           if (!cache.has(s)) cache.set(s, {});
           const byDeg = cache.get(s);
           if (!byDeg[deg]) byDeg[deg] = deg ? await rotatedPng(blobs.get(s), deg) : URL.createObjectURL(blobs.get(s));
           await addImg(sheet, byDeg[deg], { position: 'absolute', left: x + 'mm', top: slot.y + 'mm', width: slot.w + 'mm', height: slot.h + 'mm' });
         }
-        sheet.insertAdjacentHTML('beforeend', cropMarks(L, key === 'back'));
+        sheet.insertAdjacentHTML('beforeend', cropMarks(L, key === 'back', cornerRadius(state) / 10));
         area.appendChild(sheet);
       }
     }
@@ -1240,7 +1243,7 @@ async function printCard() {
 // סימני חיתוך: בכל פינה של כל כרטיס, קווים קצרים שיוצאים החוצה מקו החיתוך.
 // הם מצוירים רק במקום שאין בו כרטיס אחר (בשוליים הלבנים של הדף או בשוליים לחיתוך, שנחתכים בכל מקרה).
 // כרטיסים צמודים בלי שוליים לחיתוך מקבלים קו דק בגבול שלהם.
-function cropMarks(L, mirror) {
+function cropMarks(L, mirror, radius = 0) {
   const b = L.bleed || 0, len = 4, gapFromTrim = b ? 0.5 : 1;
   const rects = L.slots.map(s => ({ x: mirror ? A4[0] - s.x - s.w : s.x, y: s.y, w: s.w, h: s.h }));
   // קו החיתוך של כל כרטיס
@@ -1264,7 +1267,8 @@ function cropMarks(L, mirror) {
       ln(cx, cy + sy * gapFromTrim, cx, cy + sy * (gapFromTrim + len)); // אנכי, ממשיך את קו החיתוך הצדדי
       ln(cx + sx * gapFromTrim, cy, cx + sx * (gapFromTrim + len), cy); // אופקי
     }
-    if (!b) svg += `<rect x="${t.x1}" y="${t.y1}" width="${t.x2 - t.x1}" height="${t.y2 - t.y1}" fill="none" stroke="#bbb" stroke-width="0.1"/>`;
+    // קו חיתוך דק: כשהכרטיסים צמודים, או כשהפינות מעוגלות (כדי לדעת איפה לעגל)
+    if (!b || radius) svg += `<rect x="${t.x1}" y="${t.y1}" width="${t.x2 - t.x1}" height="${t.y2 - t.y1}" rx="${radius}" fill="none" stroke="#aaa" stroke-width="0.15"/>`;
   }
   return svg + '</svg>';
 }
