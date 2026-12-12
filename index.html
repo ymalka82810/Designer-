@@ -65,8 +65,12 @@
       <div class="step">
         <h2><span class="num">4</span><span>הדפסה והורדה</span></h2>
         <div class="actions">
-          <button id="print" class="btn btn-main">הדפסה</button>
+          <button id="print" class="btn btn-main">הדפסת הכרטיס</button>
           <button id="download" class="btn btn-main">הורדת ה<span class="side-name">פנים</span> כתמונה</button>
+        </div>
+        <div id="seriesActions" class="actions series-actions" hidden>
+          <button id="printSeries" class="btn btn-dark">הדפסת כל הסדרה</button>
+          <button id="downloadSeries" class="btn btn-dark">הורדת כל הסדרה (ZIP)</button>
         </div>
         <p class="hint-small">בהדפסה יוצאים שני עמודים, פנים וגב, להדפסה דו-צדדית. אם הגב ריק, יוצא רק הפנים.</p>
         <button id="newDesign" class="btn btn-link">+ עיצוב חדש</button>
@@ -74,12 +78,24 @@
     </section>
 
     <section class="stage">
+      <div class="save-bar">
+        <input id="designName" class="name-input" type="text" placeholder="שם לעיצוב (לא חובה)">
+        <button id="saveBtn" class="btn btn-main btn-inline">שמירה</button>
+      </div>
       <div id="savedNote" class="saved-note">נשמר אוטומטית ✓</div>
       <div class="side-switch stage-switch">
         <button class="side-btn active" data-side="front">פנים</button>
         <button class="side-btn" data-side="back">גב</button>
       </div>
       <div id="card" class="card"></div>
+      <div class="series-bar">
+        <button id="prevCard" class="round-btn" title="לכרטיס הקודם">›</button>
+        <span id="seriesPos" class="series-pos">כרטיס יחיד</span>
+        <button id="nextCard" class="round-btn" title="לכרטיס הבא">‹</button>
+        <button id="addCard" class="btn btn-light">+ כרטיס נוסף לסדרה</button>
+        <button id="removeCard" class="btn btn-danger btn-small-plain" hidden>הסרת הכרטיס</button>
+      </div>
+      <div id="seriesStrip" class="series-strip" hidden></div>
       <button id="otherSide" class="other-side" title="מעבר לצד השני"></button>
     </section>
   </main>

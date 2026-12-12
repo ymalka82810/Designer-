@@ -407,6 +407,66 @@ button { font-family: inherit; }
 .other-side svg { max-width: 100%; max-height: 100%; width: auto; height: auto; box-shadow: 0 1px 4px rgba(0,0,0,.15); border-radius: 3px; }
 .other-side:hover { background: var(--paper); }
 
+/* ====== שמירה וסדרות ====== */
+.save-bar { display: flex; gap: 8px; width: min(100%, 560px); }
+.name-input {
+  flex: 1;
+  font: inherit;
+  font-size: 16px;
+  padding: 8px 14px;
+  border: 2px solid var(--sand);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--dark);
+  min-width: 0;
+}
+.name-input:focus { outline: none; border-color: var(--orange); }
+.btn-dark { background: var(--dark); color: #fff; font-weight: 700; flex: 1; font-size: 16px; }
+.btn-dark:hover { background: var(--brown); }
+.series-actions { margin-top: 10px; }
+.series-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.series-pos { font-weight: 700; color: var(--brown); min-width: 110px; text-align: center; }
+.round-btn {
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  border: 2px solid var(--peach);
+  background: var(--paper);
+  color: var(--brown);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+.round-btn:hover:not(:disabled) { background: var(--orange); border-color: var(--orange); color: #fff; }
+.round-btn:disabled { opacity: .35; cursor: default; }
+.btn-small-plain { padding: 8px 14px; font-size: 15px; }
+.series-strip { display: flex; gap: 8px; overflow-x: auto; max-width: min(100%, 680px); padding: 4px 2px 8px; }
+.strip-item {
+  position: relative;
+  flex: none;
+  width: 64px; height: 80px;
+  display: flex; align-items: center; justify-content: center;
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background: var(--paper);
+  padding: 3px;
+  cursor: pointer;
+}
+.strip-item svg { max-width: 100%; max-height: 100%; width: auto; height: auto; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.strip-item span {
+  position: absolute; bottom: -4px; left: -4px;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--sand); color: var(--dark); font-size: 12px; font-weight: 700;
+  display: grid; place-items: center;
+}
+.strip-item.active { border-color: var(--orange); }
+.strip-item.active span { background: var(--orange); color: #fff; }
+.gthumb { position: relative; }
+.series-badge {
+  position: absolute; top: 8px; right: 8px;
+  background: var(--dark); color: #fff; font-size: 13px;
+  padding: 2px 10px; border-radius: 999px;
+}
+
 /* ====== העיצובים שלי ופח ====== */
 .gallery-view { max-width: 1200px; margin: 0 auto; padding: 18px 24px 40px; }
 .gallery-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

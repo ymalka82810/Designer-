@@ -26,20 +26,31 @@ function newSide(layers, texts) {
   return { layers, seed: 0, color: null, fields };
 }
 
+// עיצוב = { id, name, created, updated, deleted, saved, kind, size, corners, cards: [כרטיס] }
+// עיצוב עם יותר מכרטיס אחד הוא "סדרה". כל הכרטיסים בסדרה חולקים סוג, גודל ופינות.
+// כרטיס = { sides: { front, back } }
+function newCard(kind) {
+  return { sides: { front: newSide(['ripples'], kind.texts), back: newSide(['speckle'], []) } };
+}
+
 function newDesign(kindId = 'greeting') {
   const kind = KINDS.find(k => k.id === kindId) || KINDS[0];
   return {
-    id: newId(), created: Date.now(), updated: Date.now(), deleted: null, saved: false,
-    kind: kind.id, size: kind.size, corners: 0,
-    sides: { front: newSide(['ripples'], kind.texts), back: newSide(['speckle'], []) },
+    id: newId(), name: '', created: Date.now(), updated: Date.now(), deleted: null, saved: false,
+    kind: kind.id, size: kind.size, corners: 0, cards: [newCard(kind)],
   };
 }
 
-// עיצובים מגרסאות קודמות של האתר עוברים למבנה החדש (פנים וגב)
+// עיצובים מגרסאות קודמות של האתר עוברים למבנה החדש
 function upgrade(d) {
-  if (d.sides) return d;
+  if (d.cards) return d;
+  if (d.sides) {
+    d.cards = [{ sides: d.sides }];
+    delete d.sides;
+    return d;
+  }
   const fresh = newDesign(d.kind);
-  fresh.sides.front = { layers: [d.tpl || 'ripples'], seed: d.seed || 0, color: d.color || null, fields: d.fields || fresh.sides.front.fields };
+  fresh.cards[0].sides.front = { layers: [d.tpl || 'ripples'], seed: d.seed || 0, color: d.color || null, fields: d.fields || fresh.cards[0].sides.front.fields };
   return Object.assign(fresh, { id: d.id || fresh.id, created: d.created || Date.now(), updated: d.updated || Date.now(),
     deleted: d.deleted || null, saved: true, kind: d.kind || 'greeting', size: d.size || 'a6' });
 }
@@ -62,7 +73,9 @@ let designs = loadDesigns()
 
 let state = designs.find(d => d.id === localStorage.getItem(CURRENT_KEY) && !d.deleted) || newDesign();
 let sideKey = 'front'; // הצד שעורכים עכשיו
-const side = () => state.sides[sideKey];
+let cardIdx = 0; // הכרטיס שעורכים עכשיו (בסדרה)
+const curCard = () => state.cards[Math.min(cardIdx, state.cards.length - 1)];
+const side = () => curCard().sides[sideKey];
 const uploadedFonts = [];
 
 function persist() {
@@ -238,7 +251,7 @@ const sideIsEmpty = s => !s.layers.length && FIELD_KEYS.every(k => !s.fields[k].
 
 async function fontsReady(list = [state]) {
   const names = new Set();
-  for (const d of list) for (const s of Object.values(d.sides)) for (const key of FIELD_KEYS) names.add(fieldStyle(d, s, key).font);
+  for (const d of list) for (const c of d.cards) for (const s of Object.values(c.sides)) for (const key of FIELD_KEYS) names.add(fieldStyle(d, s, key).font);
   await Promise.all([...names].map(nm => document.fonts.load(cssFont(nm, 40), 'אבג abc').catch(() => {})));
 }
 
@@ -264,9 +277,12 @@ async function render() {
   // תצוגה קטנה של הצד השני
   const otherKey = sideKey === 'front' ? 'back' : 'front';
   const other = document.getElementById('otherSide');
-  other.innerHTML = `<span>מעבר ל${SIDES[otherKey]}</span><div class="mini">${cardSvg(state, state.sides[otherKey])}</div>`;
+  other.innerHTML = `<span>מעבר ל${SIDES[otherKey]}</span><div class="mini">${cardSvg(state, curCard().sides[otherKey])}</div>`;
 
   buildSizePicker();
+  renderSeries();
+  const nameEl = document.getElementById('designName');
+  if (document.activeElement !== nameEl) nameEl.value = state.name || '';
   document.querySelectorAll('.kind-chip').forEach(b => b.classList.toggle('active', b.dataset.id === state.kind));
   document.querySelectorAll('.corner-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.c) === (state.corners || 0)));
   document.querySelectorAll('.side-btn').forEach(b => b.classList.toggle('active', b.dataset.side === sideKey));
@@ -313,7 +329,8 @@ function updateCounts() {
 }
 
 function designName(d) {
-  const f = d.sides.front.fields;
+  if (d.name && d.name.trim()) return d.name.trim();
+  const f = d.cards[0].sides.front.fields;
   const first = (f.title.text || f.body.text || '').split('\n')[0].trim();
   return first || 'ללא שם';
 }
@@ -335,11 +352,15 @@ async function renderGallery(which) {
     const item = document.createElement('div');
     item.className = 'gitem' + (mine && d.id === state.id ? ' current' : '');
     const daysLeft = d.deleted ? Math.max(1, Math.ceil(TRASH_DAYS - (Date.now() - d.deleted) / 864e5)) : 0;
-    const hasBack = !sideIsEmpty(d.sides.back);
+    const c0 = d.cards[0];
+    const hasBack = !sideIsEmpty(c0.sides.back);
+    const count = d.cards.length;
     item.innerHTML = `
       <div class="gthumb">
-        <div class="gface">${cardSvg(d, d.sides.front)}</div>
-        ${hasBack ? `<div class="gface gback">${cardSvg(d, d.sides.back)}</div>` : ''}
+        <div class="gface">${cardSvg(d, c0.sides.front)}</div>
+        ${count > 1 ? `<div class="gface gback">${cardSvg(d, d.cards[1].sides.front)}</div>` :
+          hasBack ? `<div class="gface gback">${cardSvg(d, c0.sides.back)}</div>` : ''}
+        ${count > 1 ? `<span class="series-badge">סדרה · ${count} כרטיסים</span>` : ''}
       </div>
       <div class="gname">${escapeXml(designName(d))}</div>
       <div class="gmeta">${escapeXml(kindOf(d).name)} · ${escapeXml(sizeOf(d).name)}${hasBack ? ' · פנים וגב' : ''}</div>
@@ -375,6 +396,7 @@ function refreshGallery(which) {
 function openDesign(id) {
   state = designs.find(x => x.id === id) || state;
   sideKey = 'front';
+  cardIdx = 0;
   persist();
   buildEditor();
   showView('edit');
@@ -466,10 +488,12 @@ function buildSelects() {
     const oldKind = kindOf(state);
     const kind = KINDS.find(k => k.id === b.dataset.id);
     // טקסט בפנים שלא שונה מהדוגמה מתחלף בדוגמה של הסוג החדש
-    const front = state.sides.front.fields;
-    FIELD_KEYS.forEach((key, i) => {
-      if (front[key].text === oldKind.texts[i]) front[key].text = kind.texts[i];
-    });
+    for (const c of state.cards) {
+      const front = c.sides.front.fields;
+      FIELD_KEYS.forEach((key, i) => {
+        if (front[key].text === oldKind.texts[i]) front[key].text = kind.texts[i];
+      });
+    }
     state.kind = kind.id;
     state.size = kind.size;
     buildFields();
@@ -586,6 +610,63 @@ function buildEditor() {
   render();
 }
 
+// ---------- סדרות ----------
+// כרטיס חדש בסדרה מתחיל כהעתק של הכרטיס הנוכחי, כך שהסגנון נשמר
+function addCard() {
+  state.cards.splice(cardIdx + 1, 0, structuredClone(curCard()));
+  cardIdx++;
+  sideKey = 'front';
+  buildFields();
+  buildColors();
+  changed();
+  toast(`נוסף כרטיס ${cardIdx + 1} לסדרה`);
+}
+function removeCard() {
+  if (state.cards.length < 2) return;
+  state.cards.splice(cardIdx, 1);
+  cardIdx = Math.max(0, cardIdx - 1);
+  buildFields();
+  buildColors();
+  changed();
+  toast('הכרטיס הוסר מהסדרה');
+}
+function goCard(i) {
+  if (i < 0 || i >= state.cards.length || i === cardIdx) return;
+  cardIdx = i;
+  buildFields();
+  buildColors();
+  render();
+}
+
+function renderSeries() {
+  const many = state.cards.length > 1;
+  document.getElementById('seriesPos').textContent = many ? `כרטיס ${cardIdx + 1} מתוך ${state.cards.length}` : 'כרטיס יחיד';
+  document.getElementById('prevCard').disabled = cardIdx === 0;
+  document.getElementById('nextCard').disabled = cardIdx >= state.cards.length - 1;
+  document.getElementById('removeCard').hidden = !many;
+  document.getElementById('seriesActions').hidden = !many;
+  const strip = document.getElementById('seriesStrip');
+  strip.hidden = !many;
+  strip.innerHTML = '';
+  if (!many) return;
+  state.cards.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.className = 'strip-item' + (i === cardIdx ? ' active' : '');
+    b.title = `כרטיס ${i + 1}`;
+    b.innerHTML = `${cardSvg(state, c.sides.front)}<span>${i + 1}</span>`;
+    b.onclick = () => goCard(i);
+    strip.appendChild(b);
+  });
+}
+
+// ---------- שמירה ----------
+// הכל נשמר אוטומטית. הכפתור שומר מיד ונותן לדעת שזה נשמר.
+function saveNow() {
+  state.name = document.getElementById('designName').value;
+  touch();
+  toast('נשמר ב"העיצובים שלי" ✓');
+}
+
 // ---------- הפתעה: הגרלת עיצוב לצד הנוכחי ----------
 // מגריל תבנית, לפעמים גם טקסטורה, סידור צבעים ומיקום, וצירוף גופנים. הטקסט נשאר.
 function surprise() {
@@ -629,7 +710,7 @@ function toast(msg) {
 
 // ---------- יצוא לתמונה ----------
 // הצורות מצוירות מתוך ה-SVG, והטקסט נכתב ישירות על הקנבס כדי שהגופנים (גם אלה שנטענו) ייצאו נכון.
-async function sidePng(d, s, scale = 3) {
+async function sideBlob(d, s, scale = 3) {
   await fontsReady([d]);
   const { w: W, h: H } = sizeOf(d);
   const img = new Image();
@@ -658,34 +739,96 @@ async function sidePng(d, s, scale = 3) {
       if (ln.text) ctx.fillText(ln.text, st.x, ln.y);
     }
   }
-  return new Promise(resolve => canvas.toBlob(blob => resolve(URL.createObjectURL(blob)), 'image/png'));
+  return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
 }
+const sidePng = async (d, s, scale) => URL.createObjectURL(await sideBlob(d, s, scale));
 
-async function downloadPng() {
-  const url = await sidePng(state, side());
+function saveFile(blob, name) {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `card-${state.size}-${sideKey}-${Date.now() % 100000}.png`;
+  a.download = name;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+// ---------- קובץ ZIP פשוט (בלי דחיסה) להורדת סדרה ----------
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function makeZip(files) { // files: [{ name, bytes: Uint8Array }]
+  const parts = [], central = [];
+  let offset = 0;
+  for (const f of files) {
+    const name = new TextEncoder().encode(f.name);
+    const crc = crc32(f.bytes), size = f.bytes.length;
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034b50, true); local.setUint16(4, 20, true);
+    local.setUint32(14, crc, true); local.setUint32(18, size, true); local.setUint32(22, size, true);
+    local.setUint16(26, name.length, true);
+    parts.push(local, name, f.bytes);
+    const cd = new DataView(new ArrayBuffer(46));
+    cd.setUint32(0, 0x02014b50, true); cd.setUint16(4, 20, true); cd.setUint16(6, 20, true);
+    cd.setUint32(16, crc, true); cd.setUint32(20, size, true); cd.setUint32(24, size, true);
+    cd.setUint16(28, name.length, true); cd.setUint32(42, offset, true);
+    central.push(cd, name);
+    offset += 30 + name.length + size;
+  }
+  const cdSize = central.reduce((t, p) => t + p.byteLength, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, end], { type: 'application/zip' });
+}
+
+// הורדת כל הכרטיסים בסדרה, כל צד כתמונה, בקובץ ZIP אחד
+async function downloadSeries() {
+  toast('מכין את הסדרה להורדה...');
+  const files = [];
+  for (let i = 0; i < state.cards.length; i++) {
+    const c = state.cards[i];
+    for (const key of sideIsEmpty(c.sides.back) ? ['front'] : ['front', 'back']) {
+      const blob = await sideBlob(state, c.sides[key]);
+      files.push({ name: `card-${String(i + 1).padStart(2, '0')}-${key}.png`, bytes: new Uint8Array(await blob.arrayBuffer()) });
+    }
+  }
+  saveFile(makeZip(files), `series-${state.size}-${Date.now() % 100000}.zip`);
+  toast(`הסדרה ירדה למחשב (${state.cards.length} כרטיסים)`);
+}
+
+async function downloadPng() {
+  saveFile(await sideBlob(state, side()), `card-${state.size}-${cardIdx + 1}-${sideKey}-${Date.now() % 100000}.png`);
   toast(`ה${SIDES[sideKey]} ירד למחשב כתמונה`);
 }
 
 // הדפסה: עמוד לפנים ועמוד לגב (אם יש בגב משהו), להדפסה דו-צדדית
-async function printCard() {
+let printAll = false;
+const cardsToPrint = () => (printAll ? state.cards : [curCard()]);
+async function printCard(all = false) {
+  printAll = all;
   const { mm } = sizeOf(state);
   const area = document.getElementById('printArea');
   area.innerHTML = '';
-  const keys = sideIsEmpty(state.sides.back) ? ['front'] : ['front', 'back'];
-  for (const key of keys) {
-    const img = document.createElement('img');
-    img.src = await sidePng(state, state.sides[key]);
-    await img.decode();
-    img.style.width = mm[0] + 'mm';
-    img.style.height = mm[1] + 'mm';
-    area.appendChild(img);
+  for (const c of cardsToPrint()) {
+    const keys = sideIsEmpty(c.sides.back) ? ['front'] : ['front', 'back'];
+    for (const key of keys) {
+      const img = document.createElement('img');
+      img.src = await sidePng(state, c.sides[key]);
+      await img.decode();
+      img.style.width = mm[0] + 'mm';
+      img.style.height = mm[1] + 'mm';
+      area.appendChild(img);
+    }
   }
   document.getElementById('pageSize').textContent = `@page { size: ${mm[0]}mm ${mm[1]}mm; margin: 0; }`;
   window.print();
@@ -741,13 +884,22 @@ async function init() {
   };
   setupSwipe();
   document.getElementById('download').onclick = downloadPng;
-  document.getElementById('print').onclick = printCard;
+  document.getElementById('print').onclick = () => printCard(false);
+  document.getElementById('printSeries').onclick = () => printCard(true);
+  document.getElementById('downloadSeries').onclick = downloadSeries;
+  document.getElementById('saveBtn').onclick = saveNow;
+  document.getElementById('designName').oninput = e => { state.name = e.target.value; touch(); };
+  document.getElementById('addCard').onclick = addCard;
+  document.getElementById('prevCard').onclick = () => goCard(cardIdx - 1);
+  document.getElementById('nextCard').onclick = () => goCard(cardIdx + 1);
+  document.getElementById('removeCard').onclick = e => confirmClick(e.currentTarget, removeCard);
   document.getElementById('surprise').onclick = surprise;
   document.getElementById('shuffle').onclick = shuffle;
   document.getElementById('clearSide').onclick = clearSide;
   const startNew = () => {
     state = newDesign();
     sideKey = 'front';
+    cardIdx = 0;
     persist();
     buildEditor();
     showView('edit');
