@@ -10,22 +10,36 @@
 <body>
   <header class="top">
     <h1>סטודיו לכרטיסים</h1>
-    <p>בוחרים תבנית, כותבים טקסט, ומדפיסים.</p>
+    <nav class="tabs">
+      <button class="tab active" data-view="edit">✏️ עיצוב</button>
+      <button class="tab" data-view="mine">📁 העיצובים שלי <span class="count" id="countMine">0</span></button>
+      <button class="tab" data-view="trash">🗑️ פח <span class="count" id="countTrash">0</span></button>
+    </nav>
   </header>
 
-  <main class="layout">
+  <!-- אזור 1: עיצוב -->
+  <main id="view-edit" class="view layout">
     <section class="panel">
       <div class="step">
-        <h2><span class="num">1</span> בחירת תבנית</h2>
-        <div class="row size-row">
-          <label class="label" for="sizeSelect">גודל הכרטיס</label>
-          <select id="sizeSelect"></select>
+        <h2><span class="num">1</span> מה מעצבים?</h2>
+        <div class="row">
+          <label class="label" for="kindSelect">סוג</label>
+          <select id="kindSelect" class="big-select"></select>
         </div>
+        <div class="row">
+          <label class="label" for="sizeSelect">גודל</label>
+          <select id="sizeSelect" class="big-select"></select>
+        </div>
+      </div>
+
+      <div class="step">
+        <h2><span class="num">2</span> בחירת תבנית</h2>
+        <button id="surprise" class="btn btn-surprise">🎲 הפתעה! עיצוב אקראי</button>
         <div id="templates" class="templates"></div>
       </div>
 
       <div class="step">
-        <h2><span class="num">2</span> כתיבת הטקסט</h2>
+        <h2><span class="num">3</span> כתיבת הטקסט</h2>
         <div id="fields"></div>
         <div class="row">
           <span class="label">צבע הטקסט</span>
@@ -40,18 +54,41 @@
       </div>
 
       <div class="step">
-        <h2><span class="num">3</span> שמירה והדפסה</h2>
+        <h2><span class="num">4</span> הדפסה והורדה</h2>
         <div class="actions">
           <button id="print" class="btn btn-main">🖨️ הדפסה</button>
           <button id="download" class="btn btn-main">⬇️ הורדה כתמונה</button>
         </div>
-        <button id="reset" class="btn btn-link">להתחיל מחדש</button>
+        <button id="newDesign" class="btn btn-link">+ עיצוב חדש</button>
       </div>
     </section>
 
     <section class="stage">
+      <div id="savedNote" class="saved-note">נשמר אוטומטית ✓</div>
       <div id="card" class="card"></div>
     </section>
+  </main>
+
+  <!-- אזור 2: העיצובים שלי -->
+  <main id="view-mine" class="view gallery-view" hidden>
+    <div class="gallery-head">
+      <h2>העיצובים שלי</h2>
+      <button id="newDesign2" class="btn btn-main btn-inline">+ עיצוב חדש</button>
+    </div>
+    <p class="hint">כל עיצוב נשמר כאן אוטומטית. לחיצה על כרטיס פותחת אותו לעריכה.</p>
+    <p id="mineEmpty" class="empty" hidden>עוד אין עיצובים שמורים. כל שינוי בעיצוב נשמר כאן מעצמו.</p>
+    <div id="mineList" class="gallery"></div>
+  </main>
+
+  <!-- אזור 3: פח -->
+  <main id="view-trash" class="view gallery-view" hidden>
+    <div class="gallery-head">
+      <h2>פח</h2>
+      <button id="emptyTrash" class="btn btn-danger btn-inline" hidden>ריקון הפח</button>
+    </div>
+    <p class="hint">עיצובים שנמחקו נשארים כאן 30 יום, ואפשר לשחזר אותם.</p>
+    <p id="trashEmpty" class="empty" hidden>הפח ריק.</p>
+    <div id="trashList" class="gallery"></div>
   </main>
 
   <div id="toast" class="toast" hidden></div>
