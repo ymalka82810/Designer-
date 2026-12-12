@@ -255,13 +255,37 @@ async function fontsReady(list = [state]) {
   await Promise.all([...names].map(nm => document.fonts.load(cssFont(nm, 40), 'אבג abc').catch(() => {})));
 }
 
-function styleCard(el, d) {
+// גודל הערימה לפי צורת הכרטיס. לכרטיס לרוחב משאירים מקום למעלה לכרטיסים שמציצים, ולכרטיס לאורך משאירים מקום משמאל.
+const isWide = d => { const sz = sizeOf(d); return sz.w > sz.h * 1.05; };
+function styleStack(el, d) {
   const sz = sizeOf(d);
   const ratio = sz.w / sz.h;
   const r = cornerRadius(d);
   el.style.aspectRatio = `${sz.w} / ${sz.h}`;
-  el.style.width = ratio > 1.05 ? 'min(100%, 680px)' : ratio > 0.9 ? 'min(100%, 560px)' : ratio > 0.5 ? 'min(100%, 520px)' : 'min(100%, 280px)';
-  el.style.borderRadius = `${(r / sz.w) * 100}% / ${(r / sz.h) * 100}%`;
+  el.style.width = ratio > 1.05 ? 'min(92%, 640px)' : ratio > 0.9 ? 'min(88%, 540px)' : ratio > 0.5 ? 'min(86%, 500px)' : 'min(80%, 270px)';
+  el.style.setProperty('--r', `${(r / sz.w) * 100}% / ${(r / sz.h) * 100}%`);
+  el.classList.toggle('wide', isWide(d));
+  el.classList.toggle('many', d.cards.length > 1);
+}
+
+// הכרטיסים הבאים בסדרה מציצים מאחורי הכרטיס הנוכחי, באותו צד
+function renderStack() {
+  const stack = document.getElementById('stack');
+  styleStack(stack, state);
+  stack.querySelectorAll('.behind').forEach(el => el.remove());
+  const top = document.getElementById('card');
+  const wide = isWide(state);
+  for (let i = 2; i >= 1; i--) {
+    const c = state.cards[cardIdx + i];
+    if (!c) continue;
+    const el = document.createElement('div');
+    el.className = 'card behind';
+    el.innerHTML = cardSvg(state, c.sides[sideKey]);
+    el.style.transform = wide ? `translateY(${-i * 16}px) scale(${1 - i * 0.04})` : `translateX(${-i * 18}px) scale(${1 - i * 0.04})`;
+    el.style.opacity = 1 - i * 0.18;
+    stack.insertBefore(el, top);
+  }
+  top.innerHTML = cardSvg(state, side());
 }
 
 let renderToken = 0;
@@ -270,14 +294,7 @@ async function render() {
   await fontsReady();
   if (token !== renderToken) return;
   const s = side();
-  const card = document.getElementById('card');
-  styleCard(card, state);
-  card.innerHTML = cardSvg(state, s);
-
-  // תצוגה קטנה של הצד השני
-  const otherKey = sideKey === 'front' ? 'back' : 'front';
-  const other = document.getElementById('otherSide');
-  other.innerHTML = `<span>מעבר ל${SIDES[otherKey]}</span><div class="mini">${cardSvg(state, curCard().sides[otherKey])}</div>`;
+  renderStack();
 
   buildSizePicker();
   renderSeries();
@@ -506,7 +523,6 @@ function buildSelects() {
   cbox.querySelectorAll('.corner-btn').forEach(b => (b.onclick = () => { state.corners = Number(b.dataset.c); changed(); }));
 
   document.querySelectorAll('.side-btn').forEach(b => (b.onclick = () => switchSide(b.dataset.side)));
-  document.getElementById('otherSide').onclick = () => switchSide(sideKey === 'front' ? 'back' : 'front');
 }
 
 function switchSide(key) {
@@ -639,24 +655,21 @@ function goCard(i) {
 }
 
 function renderSeries() {
-  const many = state.cards.length > 1;
-  document.getElementById('seriesPos').textContent = many ? `כרטיס ${cardIdx + 1} מתוך ${state.cards.length}` : 'כרטיס יחיד';
+  const n = state.cards.length, many = n > 1;
+  document.getElementById('seriesPos').textContent = many ? `כרטיס ${cardIdx + 1} מתוך ${n}` : 'כרטיס יחיד';
+  document.getElementById('prevCard').hidden = !many;
+  document.getElementById('nextCard').hidden = !many;
   document.getElementById('prevCard').disabled = cardIdx === 0;
-  document.getElementById('nextCard').disabled = cardIdx >= state.cards.length - 1;
+  document.getElementById('nextCard').disabled = cardIdx >= n - 1;
   document.getElementById('removeCard').hidden = !many;
-  document.getElementById('seriesActions').hidden = !many;
-  const strip = document.getElementById('seriesStrip');
-  strip.hidden = !many;
-  strip.innerHTML = '';
-  if (!many) return;
-  state.cards.forEach((c, i) => {
-    const b = document.createElement('button');
-    b.className = 'strip-item' + (i === cardIdx ? ' active' : '');
-    b.title = `כרטיס ${i + 1}`;
-    b.innerHTML = `${cardSvg(state, c.sides.front)}<span>${i + 1}</span>`;
-    b.onclick = () => goCard(i);
-    strip.appendChild(b);
-  });
+  document.getElementById('swipeHint').textContent = !many
+    ? 'החלקה על הכרטיס הופכת בין פנים לגב'
+    : isWide(state) ? 'החלקה למעלה לכרטיס הבא, ולמטה לקודם' : 'החלקה ימינה לכרטיס הבא, ושמאלה לקודם';
+  const pages = state.cards.reduce((t, c) => t + (sideIsEmpty(c.sides.back) ? 1 : 2), 0);
+  document.getElementById('outputHint').textContent = many
+    ? `ההדפסה וההורדה כוללות את כל ${n} הכרטיסים בסדרה (${pages} עמודים, פנים וגב). ההורדה היא קובץ ZIP.`
+    : pages > 1 ? 'ההדפסה וההורדה כוללות פנים וגב (להדפסה דו-צדדית). ההורדה היא קובץ ZIP עם שתי תמונות.'
+    : 'הגב ריק, ולכן יוצא רק הפנים. ההורדה היא תמונה אחת.';
 }
 
 // ---------- שמירה ----------
@@ -791,31 +804,33 @@ function makeZip(files) { // files: [{ name, bytes: Uint8Array }]
   return new Blob([...parts, ...central, end], { type: 'application/zip' });
 }
 
-// הורדת כל הכרטיסים בסדרה, כל צד כתמונה, בקובץ ZIP אחד
-async function downloadSeries() {
-  toast('מכין את הסדרה להורדה...');
+// הורדה: כל הכרטיסים, כל צד שאינו ריק. תמונה אחת יורדת כ-PNG, יותר מאחת יורדות כקובץ ZIP.
+async function downloadAll() {
+  toast('מכין להורדה...');
   const files = [];
+  const many = state.cards.length > 1;
   for (let i = 0; i < state.cards.length; i++) {
     const c = state.cards[i];
     for (const key of sideIsEmpty(c.sides.back) ? ['front'] : ['front', 'back']) {
       const blob = await sideBlob(state, c.sides[key]);
-      files.push({ name: `card-${String(i + 1).padStart(2, '0')}-${key}.png`, bytes: new Uint8Array(await blob.arrayBuffer()) });
+      const name = many ? `card-${String(i + 1).padStart(2, '0')}-${key}.png` : `card-${key}.png`;
+      files.push({ name, blob });
     }
   }
-  saveFile(makeZip(files), `series-${state.size}-${Date.now() % 100000}.zip`);
-  toast(`הסדרה ירדה למחשב (${state.cards.length} כרטיסים)`);
+  const stamp = Date.now() % 100000;
+  if (files.length === 1) {
+    saveFile(files[0].blob, `card-${state.size}-${stamp}.png`);
+    toast('התמונה ירדה למחשב');
+    return;
+  }
+  for (const f of files) f.bytes = new Uint8Array(await f.blob.arrayBuffer());
+  saveFile(makeZip(files), `${many ? 'series' : 'card'}-${state.size}-${stamp}.zip`);
+  toast(`ירד קובץ ZIP עם ${files.length} תמונות`);
 }
 
-async function downloadPng() {
-  saveFile(await sideBlob(state, side()), `card-${state.size}-${cardIdx + 1}-${sideKey}-${Date.now() % 100000}.png`);
-  toast(`ה${SIDES[sideKey]} ירד למחשב כתמונה`);
-}
-
-// הדפסה: עמוד לפנים ועמוד לגב (אם יש בגב משהו), להדפסה דו-צדדית
-let printAll = false;
-const cardsToPrint = () => (printAll ? state.cards : [curCard()]);
-async function printCard(all = false) {
-  printAll = all;
+// הדפסה: כל הכרטיסים בסדרה, עמוד לכל צד שאינו ריק (להדפסה דו-צדדית)
+const cardsToPrint = () => state.cards;
+async function printCard() {
   const { mm } = sizeOf(state);
   const area = document.getElementById('printArea');
   area.innerHTML = '';
@@ -836,20 +851,19 @@ async function printCard(all = false) {
 
 // ---------- החלקה בין האזורים (בטלפון ובטאבלט) ----------
 // החלקה ימינה עוברת לאזור הבא (משמאל), החלקה שמאלה חוזרת לאזור הקודם, כמו בכיוון הכתיבה בעברית.
-// החלקה על הכרטיס עצמו מחליפה בין פנים לגב.
+// החלקה על ערימת הכרטיסים מטופלת בנפרד (setupStackSwipe).
 const VIEW_ORDER = ['edit', 'mine', 'trash'];
 let currentView = 'edit';
 
 function setupSwipe() {
-  let x0 = null, y0 = null, t0 = 0, onCard = false;
+  let x0 = null, y0 = null, t0 = 0;
   document.addEventListener('touchstart', e => {
     const t = e.target;
-    // לא מפריעים לכתיבה, לרשימות נפתחות או לגלילה
-    if (e.touches.length !== 1 || t.closest('textarea, input, .dd-menu, .dd.open')) { x0 = null; return; }
+    // לא מפריעים לכתיבה, לרשימות נפתחות ולערימת הכרטיסים
+    if (e.touches.length !== 1 || t.closest('textarea, input, .dd-menu, .dd.open, #stack')) { x0 = null; return; }
     x0 = e.touches[0].clientX;
     y0 = e.touches[0].clientY;
     t0 = Date.now();
-    onCard = !!t.closest('#card');
   }, { passive: true });
   document.addEventListener('touchend', e => {
     if (x0 === null) return;
@@ -857,17 +871,80 @@ function setupSwipe() {
     const dy = e.changedTouches[0].clientY - y0;
     x0 = null;
     if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5 || Date.now() - t0 > 800) return;
-    if (onCard && currentView === 'edit') {
-      switchSide(sideKey === 'front' ? 'back' : 'front');
-      const card = document.getElementById('card');
-      card.classList.remove('flip');
-      void card.offsetWidth;
-      card.classList.add('flip');
-      return;
-    }
     const i = VIEW_ORDER.indexOf(currentView) + (dx > 0 ? 1 : -1);
     if (i >= 0 && i < VIEW_ORDER.length) showView(VIEW_ORDER[i], dx > 0 ? 'from-left' : 'from-right');
   }, { passive: true });
+}
+
+// ---------- החלקה על ערימת הכרטיסים ----------
+// כרטיס יחיד: החלקה לצדדים הופכת בין פנים לגב.
+// סדרה: עוברים בין הכרטיסים, באותו צד שמוצג (פנים או גב).
+//   כרטיס לאורך: החלקה ימינה לכרטיס הבא, שמאלה לקודם.
+//   כרטיס לרוחב: החלקה למעלה לכרטיס הבא, למטה לקודם.
+function flipAnim() {
+  const card = document.getElementById('card');
+  card.classList.remove('flip', 'come-next', 'come-prev');
+  void card.offsetWidth;
+  card.classList.add('flip');
+}
+
+async function moveCard(dir, axis, sign) {
+  const to = cardIdx + dir;
+  const card = document.getElementById('card');
+  if (to < 0 || to >= state.cards.length) { card.style.transform = ''; return; }
+  // הכרטיס העליון עף החוצה בכיוון ההחלקה, ואז הבא עולה מהערימה
+  card.style.transition = 'transform .22s ease-in, opacity .22s ease-in';
+  card.style.transform = axis === 'x' ? `translateX(${sign * 120}%) rotate(${sign * 8}deg)` : `translateY(${sign * 120}%)`;
+  card.style.opacity = '0';
+  await new Promise(r => setTimeout(r, 220));
+  card.style.transition = 'none';
+  card.style.transform = '';
+  card.style.opacity = '';
+  goCard(to);
+  card.classList.remove('flip', 'come-next', 'come-prev');
+  void card.offsetWidth;
+  card.classList.add(dir > 0 ? 'come-next' : 'come-prev');
+}
+
+function setupStackSwipe() {
+  const stack = document.getElementById('stack');
+  let x0 = null, y0 = 0, t0 = 0, axis = 'x';
+  stack.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    x0 = e.clientX; y0 = e.clientY; t0 = Date.now();
+    axis = state.cards.length > 1 && isWide(state) ? 'y' : 'x';
+    stack.setPointerCapture(e.pointerId);
+    document.getElementById('card').style.transition = 'none';
+  });
+  stack.addEventListener('pointermove', e => {
+    if (x0 === null || state.cards.length < 2) return;
+    const d = axis === 'x' ? e.clientX - x0 : e.clientY - y0;
+    const card = document.getElementById('card');
+    card.style.transform = axis === 'x' ? `translateX(${d}px) rotate(${d / 40}deg)` : `translateY(${d}px)`;
+  });
+  const end = e => {
+    if (x0 === null) return;
+    const dx = e.clientX - x0, dy = e.clientY - y0;
+    x0 = null;
+    const card = document.getElementById('card');
+    const d = axis === 'x' ? dx : dy, other = axis === 'x' ? dy : dx;
+    const swiped = Math.abs(d) > 50 && Math.abs(d) > Math.abs(other);
+    if (state.cards.length < 2) {
+      if (swiped && axis === 'x') { switchSide(sideKey === 'front' ? 'back' : 'front'); flipAnim(); }
+      return;
+    }
+    if (!swiped) {
+      card.style.transition = 'transform .2s ease-out';
+      card.style.transform = '';
+      return;
+    }
+    const sign = Math.sign(d);
+    // לאורך: ימינה (+) = הבא. לרוחב: למעלה (-) = הבא.
+    const dir = axis === 'x' ? (sign > 0 ? 1 : -1) : (sign < 0 ? 1 : -1);
+    moveCard(dir, axis, sign);
+  };
+  stack.addEventListener('pointerup', end);
+  stack.addEventListener('pointercancel', e => { x0 = null; document.getElementById('card').style.transform = ''; });
 }
 
 // ---------- הפעלה ----------
@@ -883,15 +960,19 @@ async function init() {
     showView(t.dataset.view, to > from ? 'from-left' : to < from ? 'from-right' : null);
   };
   setupSwipe();
-  document.getElementById('download').onclick = downloadPng;
-  document.getElementById('print').onclick = () => printCard(false);
-  document.getElementById('printSeries').onclick = () => printCard(true);
-  document.getElementById('downloadSeries').onclick = downloadSeries;
+  setupStackSwipe();
+  document.getElementById('download').onclick = downloadAll;
+  document.getElementById('print').onclick = printCard;
   document.getElementById('saveBtn').onclick = saveNow;
   document.getElementById('designName').oninput = e => { state.name = e.target.value; touch(); };
   document.getElementById('addCard').onclick = addCard;
-  document.getElementById('prevCard').onclick = () => goCard(cardIdx - 1);
-  document.getElementById('nextCard').onclick = () => goCard(cardIdx + 1);
+  // החיצים עושים את אותה תנועה כמו ההחלקה
+  const arrowMove = dir => {
+    const wide = isWide(state);
+    moveCard(dir, wide ? 'y' : 'x', wide ? -dir : dir);
+  };
+  document.getElementById('prevCard').onclick = () => arrowMove(-1);
+  document.getElementById('nextCard').onclick = () => arrowMove(1);
   document.getElementById('removeCard').onclick = e => confirmClick(e.currentTarget, removeCard);
   document.getElementById('surprise').onclick = surprise;
   document.getElementById('shuffle').onclick = shuffle;
@@ -905,7 +986,6 @@ async function init() {
     showView('edit');
     toast('עיצוב חדש. הקודמים שמורים ב"העיצובים שלי"');
   };
-  document.getElementById('newDesign').onclick = startNew;
   document.getElementById('newDesign2').onclick = startNew;
   document.getElementById('emptyTrash').onclick = e => confirmClick(e.currentTarget, () => {
     designs = designs.filter(d => !d.deleted);

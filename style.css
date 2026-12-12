@@ -381,31 +381,37 @@ button { font-family: inherit; }
   position: sticky;
   top: 16px;
 }
-.card {
-  width: min(100%, 520px);
+/* ערימת כרטיסים */
+.stack {
+  position: relative;
+  width: min(86%, 500px);
   aspect-ratio: 105 / 148;
+  touch-action: pan-y; /* החלקה לצדדים שייכת לערימה, גלילה למעלה ולמטה לדף */
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.stack.many { margin-left: 40px; }
+.stack.many.wide { margin-left: 0; margin-top: 36px; touch-action: pan-x; }
+.stack:active { cursor: grabbing; }
+.card {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r, 0);
   box-shadow: 0 12px 34px rgba(78, 50, 35, 0.25);
   background: #fff;
   overflow: hidden;
+  will-change: transform;
 }
+.card.behind { box-shadow: 0 6px 18px rgba(78, 50, 35, 0.18); pointer-events: none; transform-origin: center; }
+@keyframes come-next { from { transform: scale(.93); opacity: .6; } to { transform: none; opacity: 1; } }
+@keyframes come-prev { from { transform: scale(1.06); opacity: 0; } to { transform: none; opacity: 1; } }
+.card.come-next { animation: come-next .25s ease-out; }
+.card.come-prev { animation: come-prev .25s ease-out; }
+.stack-hint { margin: 0; text-align: center; }
 .card svg { width: 100%; height: 100%; display: block; }
 .saved-note { color: var(--brown); font-size: 15px; opacity: 0; transition: opacity .3s; height: 0; overflow: visible; align-self: flex-start; }
 .saved-note.on { opacity: 1; }
-.other-side {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  border: 2px dashed var(--peach);
-  background: transparent;
-  border-radius: 14px;
-  padding: 8px 14px;
-  cursor: pointer;
-  color: var(--brown);
-  font-size: 15px;
-}
-.other-side .mini { width: 60px; height: 60px; display: flex; align-items: center; justify-content: center; }
-.other-side svg { max-width: 100%; max-height: 100%; width: auto; height: auto; box-shadow: 0 1px 4px rgba(0,0,0,.15); border-radius: 3px; }
-.other-side:hover { background: var(--paper); }
 
 /* ====== שמירה וסדרות ====== */
 .save-bar { display: flex; gap: 8px; width: min(100%, 560px); }
@@ -423,7 +429,6 @@ button { font-family: inherit; }
 .name-input:focus { outline: none; border-color: var(--orange); }
 .btn-dark { background: var(--dark); color: #fff; font-weight: 700; flex: 1; font-size: 16px; }
 .btn-dark:hover { background: var(--brown); }
-.series-actions { margin-top: 10px; }
 .series-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
 .series-pos { font-weight: 700; color: var(--brown); min-width: 110px; text-align: center; }
 .round-btn {
@@ -439,27 +444,6 @@ button { font-family: inherit; }
 .round-btn:hover:not(:disabled) { background: var(--orange); border-color: var(--orange); color: #fff; }
 .round-btn:disabled { opacity: .35; cursor: default; }
 .btn-small-plain { padding: 8px 14px; font-size: 15px; }
-.series-strip { display: flex; gap: 8px; overflow-x: auto; max-width: min(100%, 680px); padding: 4px 2px 8px; }
-.strip-item {
-  position: relative;
-  flex: none;
-  width: 64px; height: 80px;
-  display: flex; align-items: center; justify-content: center;
-  border: 3px solid transparent;
-  border-radius: 10px;
-  background: var(--paper);
-  padding: 3px;
-  cursor: pointer;
-}
-.strip-item svg { max-width: 100%; max-height: 100%; width: auto; height: auto; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
-.strip-item span {
-  position: absolute; bottom: -4px; left: -4px;
-  width: 22px; height: 22px; border-radius: 50%;
-  background: var(--sand); color: var(--dark); font-size: 12px; font-weight: 700;
-  display: grid; place-items: center;
-}
-.strip-item.active { border-color: var(--orange); }
-.strip-item.active span { background: var(--orange); color: #fff; }
 .gthumb { position: relative; }
 .series-badge {
   position: absolute; top: 8px; right: 8px;
