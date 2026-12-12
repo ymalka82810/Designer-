@@ -260,14 +260,20 @@ function rotated(layer, W, H, s) {
 
 let clipCounter = 0;
 const ANCHOR = { center: 'middle', right: 'start', left: 'end' }; // הכיוון הוא מימין לשמאל, ולכן "start" הוא ימין
-function cardSvg(d, s, { withText = true, rounded = true, focus = null } = {}) {
+// bleed = שוליים לחיתוך (ביחידות של 0.1 מ"מ). הצורות מצוירות לגודל הכרטיס יחד עם השוליים, כך שמה שנוגע בקצה ממשיך אל מעבר לקו החיתוך.
+// הטקסט נשאר במקומו ביחס לקו החיתוך.
+function cardSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 0, guide = false } = {}) {
   const { w: W, h: H } = sizeOf(d);
-  const r = rounded ? cornerRadius(d) : 0;
+  const b = bleed;
+  const r = rounded && !b ? cornerRadius(d) : 0;
   const clip = 'c' + ++clipCounter;
-  let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-b} ${-b} ${W + 2 * b} ${H + 2 * b}" width="${W + 2 * b}" height="${H + 2 * b}">`;
   if (r) svg += `<defs><clipPath id="${clip}"><rect width="${W}" height="${H}" rx="${n(r)}"/></clipPath></defs><g clip-path="url(#${clip})">`;
-  svg += `<rect width="${W}" height="${H}" fill="${bgOf(s)}"/>`;
-  for (const layer of layersOf(s)) svg += recolor(rotated(layer, W, H, s), s.seed);
+  svg += `<rect x="${-b}" y="${-b}" width="${W + 2 * b}" height="${H + 2 * b}" fill="${bgOf(s)}"/>`;
+  for (const layer of layersOf(s)) {
+    const shapes = recolor(rotated(layer, W + 2 * b, H + 2 * b, s), s.seed);
+    svg += b ? `<g transform="translate(${-b} ${-b})">${shapes}</g>` : shapes;
+  }
   if (withText) {
     for (const key of FIELD_KEYS) {
       const st = fieldStyle(d, s, key);
@@ -280,6 +286,12 @@ function cardSvg(d, s, { withText = true, rounded = true, focus = null } = {}) {
   }
   if (r) svg += '</g>';
   svg = applyPalette(d, svg);
+  // קו מקווקו: האזור הבטוח לטקסט כשמכינים קובץ לבית דפוס (רק במסך)
+  if (guide) {
+    const g = BLEED * 1.5, k = scaleOf(W, H);
+    svg += `<rect x="${g}" y="${g}" width="${W - 2 * g}" height="${H - 2 * g}" fill="none" stroke="#2A7FBF" stroke-opacity="0.55" ` +
+      `stroke-width="${n(3 * k)}" stroke-dasharray="${n(10 * k)} ${n(8 * k)}"/>`;
+  }
   // סימון הטקסט שעורכים עכשיו (רק במסך, לא בהדפסה)
   if (focus && withText) {
     const b = fieldBox(d, s, focus);
@@ -330,7 +342,7 @@ function renderStack() {
     el.style.opacity = 1 - i * 0.18;
     stack.insertBefore(el, top);
   }
-  top.innerHTML = cardSvg(state, side(), { focus: focusField });
+  top.innerHTML = cardSvg(state, side(), { focus: focusField, guide: !!state.bleed });
 }
 
 let renderToken = 0;
@@ -872,7 +884,8 @@ function renderSeries() {
     (many ? `כוללים את כל ${n} הכרטיסים בסדרה. ` : '') +
     (mode === 'single' ? '' : many ? 'הכרטיסים מסודרים יחד על הדף. ' : 'הדף מתמלא בעותקים של הכרטיס. ') +
     (hasBack ? 'יש גב, ולכן כדאי להדפיס דו-צדדי (היפוך לאורך הצד הארוך).' : 'הגב ריק, ולכן מודפס רק הפנים.') +
-    (mode === 'tight' ? ' בהדפסה עד הקצה המדפסת עלולה לחתוך מעט מהשוליים החיצוניים.' : '');
+    (mode === 'tight' ? ' בהדפסה עד הקצה המדפסת עלולה לחתוך מעט מהשוליים החיצוניים.' : '') +
+    (state.bleed ? ' עם שוליים לחיתוך: הרקע ממשיך 3 מ"מ מעבר לקו החיתוך מכל צד, וההורדה מוכנה לבית דפוס. הקו הכחול בכרטיס מסמן את האזור הבטוח לטקסט.' : '');
 }
 
 // ---------- שמירה ----------
@@ -926,24 +939,28 @@ function toast(msg, ms = 2500) {
 
 // ---------- יצוא לתמונה ----------
 // הצורות מצוירות מתוך ה-SVG, והטקסט נכתב ישירות על הקנבס כדי שהגופנים (גם אלה שנטענו) ייצאו נכון.
-async function sideBlob(d, s, scale = 3) {
+const BLEED = 30; // 3 מ"מ, הדרישה הרגילה של בתי דפוס
+const bleedOf = d => (d.bleed ? BLEED : 0);
+async function sideBlob(d, s, scale = 3, bleed = bleedOf(d)) {
   await fontsReady([d]);
   const { w: W, h: H } = sizeOf(d);
+  const b = bleed;
   const img = new Image();
-  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(cardSvg(d, s, { withText: false, rounded: false }));
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(cardSvg(d, s, { withText: false, rounded: false, bleed: b }));
   await img.decode();
   const canvas = document.createElement('canvas');
-  canvas.width = W * scale;
-  canvas.height = H * scale;
+  canvas.width = Math.round((W + 2 * b) * scale);
+  canvas.height = Math.round((H + 2 * b) * scale);
   const ctx = canvas.getContext('2d');
   ctx.scale(scale, scale);
-  const r = cornerRadius(d);
+  ctx.translate(b, b);
+  const r = b ? 0 : cornerRadius(d); // עם שוליים לחיתוך הפינות נחתכות בבית הדפוס
   if (r) {
     ctx.beginPath();
     ctx.roundRect(0, 0, W, H, r);
     ctx.clip();
   }
-  ctx.drawImage(img, 0, 0, W, H);
+  ctx.drawImage(img, -b, -b, W + 2 * b, H + 2 * b);
   ctx.textBaseline = 'alphabetic';
   ctx.direction = 'rtl';
   for (const key of FIELD_KEYS) {
@@ -958,6 +975,33 @@ async function sideBlob(d, s, scale = 3) {
   return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
 }
 const sidePng = async (d, s, scale) => URL.createObjectURL(await sideBlob(d, s, scale));
+
+// ---------- כפתורים שעובדים כמה שניות: מראים מיד שמשהו קורה ----------
+let busyBtn = null;
+async function withBusy(btn, label, fn) {
+  if (!btn || btn.classList.contains('busy')) return;
+  const old = btn.innerHTML;
+  btn.classList.add('busy');
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spin"></span><span class="busy-label">${label}</span>`;
+  busyBtn = btn;
+  document.body.classList.add('working');
+  // נותנים לדפדפן לצייר את המצב החדש לפני העבודה הכבדה
+  await new Promise(r => requestAnimationFrame(() => setTimeout(r, 20)));
+  try { return await fn(); }
+  finally {
+    btn.innerHTML = old;
+    btn.disabled = false;
+    btn.classList.remove('busy');
+    busyBtn = null;
+    document.body.classList.remove('working');
+  }
+}
+// "מכין 2 מתוך 6" על הכפתור שעובד עכשיו
+function progress(i, total) {
+  const el = busyBtn && busyBtn.querySelector('.busy-label');
+  if (el && total > 1) el.textContent = `מכין ${i} מתוך ${total}...`;
+}
 
 function saveFile(blob, name) {
   const url = URL.createObjectURL(blob);
@@ -1008,13 +1052,15 @@ function makeZip(files) { // files: [{ name, bytes: Uint8Array }]
 }
 
 // הורדה: כל הכרטיסים, כל צד שאינו ריק. תמונה אחת יורדת כ-PNG, יותר מאחת יורדות כקובץ ZIP.
+const facesOf = d => d.cards.reduce((t, c) => t + (sideIsEmpty(c.sides.back) ? 1 : 2), 0);
 async function downloadAll() {
-  toast('מכין להורדה...');
   const files = [];
   const many = state.cards.length > 1;
+  const total = facesOf(state);
   for (let i = 0; i < state.cards.length; i++) {
     const c = state.cards[i];
     for (const key of sideIsEmpty(c.sides.back) ? ['front'] : ['front', 'back']) {
+      progress(files.length + 1, total);
       const blob = await sideBlob(state, c.sides[key]);
       const name = many ? `card-${String(i + 1).padStart(2, '0')}-${key}.png` : `card-${key}.png`;
       files.push({ name, blob });
@@ -1048,7 +1094,8 @@ function sheetLayout(mm, margin) {
   return best;
 }
 function printOptions(d) {
-  const { mm } = sizeOf(d);
+  const bm = bleedOf(d) / 10;
+  const mm = sizeOf(d).mm.map(v => v + 2 * bm);
   const opts = [{ id: 'single', label: 'כרטיס בכל דף', hint: 'הדף בגודל הכרטיס' }];
   const safe = sheetLayout(mm, SAFE_MARGIN), tight = sheetLayout(mm, 0);
   if (safe && safe.count > 1) opts.push({ id: 'safe', label: `${safe.count} על דף A4`, layout: safe, margin: SAFE_MARGIN });
@@ -1061,7 +1108,9 @@ function buildPrintLayout() {
   if (!opts.some(o => o.id === state.printMode)) state.printMode = opts.length > 1 ? opts[1].id : 'single';
   const box = document.getElementById('printLayout');
   box.innerHTML = opts.map(o => `<button class="chip print-opt${o.id === state.printMode ? ' active' : ''}" data-id="${o.id}">${o.label}</button>`).join('');
+  box.insertAdjacentHTML('beforeend', `<button class="chip bleed-opt${state.bleed ? ' active' : ''}">שוליים לחיתוך (3 מ"מ)</button>`);
   box.querySelectorAll('.print-opt').forEach(b => (b.onclick = () => { state.printMode = b.dataset.id; touch(); buildPrintLayout(); renderSeries(); }));
+  box.querySelector('.bleed-opt').onclick = () => { state.bleed = !state.bleed; changed(); };
 }
 
 // תמונה מסובבת ברבע סיבוב (לכרטיס שמונח על הדף לרוחב)
@@ -1079,8 +1128,9 @@ async function rotatedPng(blob, deg) {
 }
 
 async function printCard() {
-  toast('מכין להדפסה...');
-  const { mm } = sizeOf(state);
+  const bm = bleedOf(state) / 10; // מ"מ
+  const mm = sizeOf(state).mm.map(v => v + 2 * bm);
+  let done = 0;
   const area = document.getElementById('printArea');
   area.innerHTML = '';
   const opt = printOptions(state).find(o => o.id === state.printMode) || { id: 'single' };
@@ -1095,6 +1145,7 @@ async function printCard() {
   if (opt.id === 'single') {
     for (const c of state.cards) {
       for (const key of sideIsEmpty(c.sides.back) ? ['front'] : ['front', 'back']) {
+        progress(++done, facesOf(state));
         await addImg(area, await sidePng(state, c.sides[key]), { width: mm[0] + 'mm', height: mm[1] + 'mm' });
       }
     }
@@ -1105,6 +1156,9 @@ async function printCard() {
     const offX = (A4[0] - L.cols * L.w) / 2, offY = (A4[1] - L.rows * L.h) / 2;
     // כרטיס זהה בסדרה של כרטיס אחד: ממלאים את כל הדף בעותקים
     const list = state.cards.length === 1 ? Array(L.count).fill(state.cards[0]) : state.cards;
+    const total = list.reduce((t, c) => t + (sideIsEmpty(c.sides.back) ? 1 : 2), 0);
+    // כרטיסים זהים: מכינים כל תמונה פעם אחת
+    const cache = new Map();
     for (let i = 0; i < list.length; i += L.count) {
       const chunk = list.slice(i, i + L.count);
       const withBack = chunk.some(c => !sideIsEmpty(c.sides.back));
@@ -1117,11 +1171,15 @@ async function printCard() {
           const row = Math.floor(j / L.cols), col = j % L.cols;
           // הפנים מסודרים מימין לשמאל, והגב בתמונת מראה
           const x = offX + (key === 'front' ? L.cols - 1 - col : col) * L.w, y = offY + row * L.h;
-          const blob = await sideBlob(state, s);
-          const url = L.rot ? await rotatedPng(blob, key === 'front' ? 90 : -90) : URL.createObjectURL(blob);
+          progress(++done, total);
+          if (!cache.has(s)) {
+            const blob = await sideBlob(state, s);
+            cache.set(s, L.rot ? await rotatedPng(blob, key === 'front' ? 90 : -90) : URL.createObjectURL(blob));
+          }
+          const url = cache.get(s);
           await addImg(sheet, url, { position: 'absolute', left: x + 'mm', top: y + 'mm', width: L.w + 'mm', height: L.h + 'mm' });
         }
-        if (opt.margin) sheet.insertAdjacentHTML('beforeend', cropMarks(L, offX, offY));
+        if (opt.margin) sheet.insertAdjacentHTML('beforeend', cropMarks(L, offX, offY, bm));
         area.appendChild(sheet);
       }
     }
@@ -1130,12 +1188,15 @@ async function printCard() {
   window.print();
 }
 
-// סימני חיתוך קטנים בשוליים, בהמשך לכל קו חיתוך
-function cropMarks(L, offX, offY) {
+// סימני חיתוך קטנים בשוליים, בהמשך לכל קו חיתוך. עם שוליים לחיתוך, הקו הוא בגבול הכרטיס עצמו (b מ"מ פנימה).
+function cropMarks(L, offX, offY, b = 0) {
   const len = Math.min(offX, offY, 5) - 1;
   if (len < 1.5) return '';
-  const xs = Array.from({ length: L.cols + 1 }, (_, i) => offX + i * L.w);
-  const ys = Array.from({ length: L.rows + 1 }, (_, i) => offY + i * L.h);
+  const trims = (off, cell, count) => {
+    if (!b) return Array.from({ length: count + 1 }, (_, i) => off + i * cell);
+    return Array.from({ length: count }, (_, i) => [off + i * cell + b, off + (i + 1) * cell - b]).flat();
+  };
+  const xs = trims(offX, L.w, L.cols), ys = trims(offY, L.h, L.rows);
   const right = offX + L.cols * L.w, bottom = offY + L.rows * L.h;
   let svg = `<svg class="marks" viewBox="0 0 210 297" width="210mm" height="297mm">`;
   const ln = (x1, y1, x2, y2) => (svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#888" stroke-width="0.2"/>`);
@@ -1153,7 +1214,8 @@ async function shareFiles() {
   for (let i = 0; i < state.cards.length; i++) {
     const c = state.cards[i];
     for (const key of sideIsEmpty(c.sides.back) ? ['front'] : ['front', 'back']) {
-      const blob = await sideBlob(state, c.sides[key], 2);
+      progress(files.length + 1, facesOf(state));
+      const blob = await sideBlob(state, c.sides[key], 2, 0); // לשליחה בטלפון: בלי שוליים לחיתוך
       const name = (many ? `כרטיס-${i + 1}` : 'כרטיס') + (key === 'back' ? '-גב' : '') + '.png';
       files.push(new File([blob], name, { type: 'image/png' }));
     }
@@ -1164,7 +1226,6 @@ async function share() {
   const key = snap();
   try {
     if (!preparedShare || preparedShare.key !== key) {
-      toast('מכין את הכרטיס...');
       preparedShare = { key, files: await shareFiles() };
     }
     const data = { files: preparedShare.files, title: designName(state) };
@@ -1387,9 +1448,9 @@ async function init() {
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
     else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
   });
-  document.getElementById('share').onclick = share;
+  document.getElementById('share').onclick = e => withBusy(e.currentTarget, 'מכין לשליחה...', share);
   document.getElementById('saveBtn2').onclick = saveNow;
-  document.getElementById('backupBtn').onclick = backup;
+  document.getElementById('backupBtn').onclick = e => withBusy(e.currentTarget, 'שומר...', backup);
   document.getElementById('restoreFile').onchange = e => { if (e.target.files[0]) restoreBackup(e.target.files[0]); e.target.value = ''; };
   // בטלפון: כשהמקלדת פתוחה הכרטיס קטן יותר, כדי שיישאר מקום לכתוב
   document.addEventListener('focusin', e => { if (e.target.matches('textarea, input[type=text]')) document.body.classList.add('typing'); });
@@ -1403,8 +1464,8 @@ async function init() {
   };
   setupSwipe();
   setupStackSwipe();
-  document.getElementById('download').onclick = downloadAll;
-  document.getElementById('print').onclick = printCard;
+  document.getElementById('download').onclick = e => withBusy(e.currentTarget, 'מכין להורדה...', downloadAll);
+  document.getElementById('print').onclick = e => withBusy(e.currentTarget, 'מכין להדפסה...', printCard);
   document.getElementById('saveBtn').onclick = saveNow;
   document.getElementById('designName').oninput = e => { state.name = e.target.value; touch(); };
   document.getElementById('addCard').onclick = addCard;

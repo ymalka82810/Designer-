@@ -634,3 +634,25 @@ button { font-family: inherit; }
   .print-area > img { display: block; page-break-after: always; break-after: page; }
   .print-area > img:last-child { page-break-after: auto; break-after: auto; }
 }
+
+/* ====== תגובה מיידית בלחיצה ====== */
+button, .btn { -webkit-tap-highlight-color: transparent; }
+.btn, .chip, .round-btn, .step-tab, .tab, .palette, .tpl, .aa-btn, .size-btn, .swatch, .side-btn {
+  transition: transform .08s ease-out, background .15s, border-color .15s;
+}
+.btn:active:not(:disabled), .chip:active, .round-btn:active:not(:disabled), .step-tab:active, .tab:active,
+.palette:active, .tpl:active, .aa-btn:active, .size-btn:active, .swatch:active, .side-btn:active { transform: scale(.95); }
+.btn.busy { display: inline-flex; align-items: center; justify-content: center; gap: 10px; cursor: progress; opacity: .9; }
+.btn:disabled { cursor: default; }
+.spin {
+  width: 18px; height: 18px; flex: none;
+  border-radius: 50%;
+  border: 3px solid currentColor;
+  border-top-color: transparent;
+  animation: spin .7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+body.working { cursor: progress; }
+.chip.bleed-opt::before { display: none; }
+.chip.bleed-opt { border-style: dashed; }
+.chip.bleed-opt.active { border-style: solid; }
