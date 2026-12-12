@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>סטודיו לכרטיסים</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>סטודיו לכרטיסים</h1>
+    <p>בוחרים תבנית, כותבים טקסט, ומדפיסים.</p>
+  </header>
+
+  <main class="layout">
+    <section class="panel">
+      <div class="step">
+        <h2><span class="num">1</span> בחירת תבנית</h2>
+        <div id="templates" class="templates"></div>
+      </div>
+
+      <div class="step">
+        <h2><span class="num">2</span> כתיבת הטקסט</h2>
+        <div id="fields"></div>
+        <div class="row">
+          <span class="label">צבע הטקסט</span>
+          <div id="colors" class="colors"></div>
+        </div>
+        <div class="row">
+          <label class="btn btn-light">
+            הוספת גופן מהמחשב
+            <input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2" hidden>
+          </label>
+        </div>
+      </div>
+
+      <div class="step">
+        <h2><span class="num">3</span> שמירה והדפסה</h2>
+        <div class="actions">
+          <button id="print" class="btn btn-main">🖨️ הדפסה</button>
+          <button id="download" class="btn btn-main">⬇️ הורדה כתמונה</button>
+        </div>
+        <button id="reset" class="btn btn-link">להתחיל מחדש</button>
+      </div>
+    </section>
+
+    <section class="stage">
+      <div id="card" class="card"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+  <div id="printArea" class="print-area"><img id="printImg" alt=""></div>
+
+  <script src="fonts.js"></script>
+  <script src="templates.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
