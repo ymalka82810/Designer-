@@ -111,9 +111,10 @@ button { font-family: inherit; }
   max-width: 1320px;
   margin: 0 auto;
 }
-.panel { flex: 0 0 440px; display: flex; flex-direction: column; gap: 16px; }
+.panel { flex: 0 0 440px; min-width: 0; max-width: 100%; display: flex; flex-direction: column; gap: 16px; }
 
 .step {
+  min-width: 0;
   position: relative;
   background: var(--paper);
   border-radius: 22px;
@@ -265,7 +266,31 @@ button { font-family: inherit; }
 
 /* ====== תבניות וטקסטורות ====== */
 .tools { display: flex; flex-wrap: wrap; gap: 8px; }
-.templates { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; align-items: start; }
+.layer-row {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  padding: 4px 2px 12px;
+  margin: 10px -4px 0;
+  align-items: stretch;
+  overscroll-behavior-x: contain;
+}
+.layer-row::-webkit-scrollbar { height: 10px; }
+.layer-row::-webkit-scrollbar-thumb { background: var(--sand); border-radius: 10px; border: 3px solid var(--paper); }
+.layer-row .tpl { flex: 0 0 118px; scroll-snap-align: start; }
+.row-tag {
+  flex: none;
+  scroll-snap-align: start;
+  writing-mode: vertical-rl;
+  display: flex; align-items: center; justify-content: center;
+  padding: 8px 4px;
+  border-radius: 999px;
+  background: var(--sand);
+  color: var(--brown);
+  font-size: 14px;
+  font-weight: 700;
+}
 .tpl {
   position: relative;
   border: 3px solid transparent;

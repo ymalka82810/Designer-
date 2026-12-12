@@ -304,6 +304,60 @@ TEMPLATES.push({
   },
 });
 
+// ---------- קווים אנכיים ואופקיים שלא נחתכים ----------
+// כל קבוצת קווים יושבת באזור משלה, ולכן אף קו לא חוצה קו אחר.
+const LINE_COLS = [P.dark, P.brown, P.orange, P.rust];
+
+// קבוצת קווים מקבילים בתוך מלבן. dir: 'h' אופקיים או 'v' אנכיים.
+// align: לאיזה צד הקווים צמודים ('start' או 'end'), והאורכים יורדים בהדרגה.
+function lineGroup(x, y, gw, gh, dir, count, k, align = 'start', ci = 0) {
+  let s = '';
+  for (let i = 0; i < count; i++) {
+    const t = count === 1 ? 0.5 : i / (count - 1);
+    const sw = (3 + ((i * 7 + ci * 3) % 5) * 2.2) * k;
+    const frac = 1 - 0.55 * Math.pow((i % 4) / 3, 1.2) * (i % 2 ? 0.7 : 1);
+    const col = LINE_COLS[(i + ci) % LINE_COLS.length];
+    if (dir === 'h') {
+      const yy = y + t * gh, len = gw * frac;
+      const x1 = align === 'end' ? x + gw - len : x;
+      s += line(x1, yy, x1 + len, yy, col, sw);
+    } else {
+      const xx = x + t * gw, len = gh * frac;
+      const y1 = align === 'end' ? y + gh - len : y;
+      s += line(xx, y1, xx, y1 + len, col, sw);
+    }
+  }
+  return s;
+}
+
+// ארבע קבוצות סביב נקודה, כמו גלגל: אופקי, אנכי, אופקי, אנכי. האזורים לא חופפים, עם חור קטן במרכז.
+function pinwheel(cx, cy, size, k) {
+  const box = (x1, y1, x2, y2, dir, count, align, ci) =>
+    lineGroup(cx + x1 * size, cy + y1 * size, (x2 - x1) * size, (y2 - y1) * size, dir, count, k, align, ci);
+  return box(-0.5, -0.5, 0.1, -0.1, 'h', 6, 'start', 0)   // למעלה משמאל: אופקיים
+    + box(0.18, -0.5, 0.5, 0.1, 'v', 5, 'start', 1)        // למעלה מימין: אנכיים
+    + box(-0.1, 0.18, 0.5, 0.5, 'h', 6, 'end', 2)          // למטה מימין: אופקיים
+    + box(-0.5, -0.02, -0.18, 0.5, 'v', 5, 'end', 3);      // למטה משמאל: אנכיים
+}
+
+TEMPLATES.push({
+  id: 'pinwheel',
+  name: 'קווים במרכז',
+  bg: P.cream,
+  shapes(w, h) {
+    const k = scaleOf(w, h);
+    if (isLandscape(w, h)) return pinwheel(w * 0.28, h / 2, Math.min(h * 0.62, w * 0.42), k);
+    if (isSquare(w, h)) return pinwheel(w / 2, h * 0.3, Math.min(w, h) * 0.42, k);
+    return pinwheel(w / 2, h * 0.3, w * 0.6, k);
+  },
+  text(w, h) {
+    const k = scaleOf(w, h);
+    if (isLandscape(w, h)) return textBlock(w * 0.72, h / 2, w * 0.44, k * 0.8, FONTS_A, COLORS_A);
+    if (isSquare(w, h)) return textBlock(w / 2, h * 0.76, w * 0.78, k * 0.75, FONTS_A, COLORS_A);
+    return textBlock(w / 2, h * 0.7, w * 0.76, k * 0.95, FONTS_A, COLORS_A);
+  },
+});
+
 const TEXTURES = [
   {
     id: 'speckle',
@@ -411,6 +465,19 @@ const TEXTURES = [
           s += line(x - len / 2, y, x + len / 2, y, col, sw);
         }
       }
+      return s;
+    },
+  },
+  {
+    id: 'cornerlines',
+    name: 'קווים בפינה',
+    shapes(w, h) {
+      // שלושה אזורים צמודים לפינה: אופקיים בפינה עצמה, אנכיים משמאלם, ואנכיים קצרים מתחתם
+      const k = scaleOf(w, h), m = 50 * k, u = Math.min(w, h) / 1050;
+      let s = '';
+      s += lineGroup(w - m - 290 * u, m, 290 * u, 260 * u, 'h', 7, k, 'end', 0);
+      s += lineGroup(w - m - 620 * u, m, 280 * u, 330 * u, 'v', 7, k, 'start', 1);
+      s += lineGroup(w - m - 290 * u, m + 310 * u, 290 * u, 190 * u, 'v', 6, k, 'start', 2);
       return s;
     },
   },

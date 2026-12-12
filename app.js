@@ -533,9 +533,13 @@ function switchSide(key) {
 }
 
 function buildLayers() {
-  for (const [group, boxId] of [['tpl', 'templates'], ['tex', 'textures']]) {
-    const box = document.getElementById(boxId);
-    box.innerHTML = '';
+  const row = document.getElementById('layerRow');
+  row.innerHTML = '';
+  for (const [group, label] of [['tpl', 'תבניות'], ['tex', 'טקסטורות']]) {
+    const tag = document.createElement('div');
+    tag.className = 'row-tag';
+    tag.textContent = label;
+    row.appendChild(tag);
     for (const layer of LAYERS.filter(l => l.group === group)) {
       const b = document.createElement('button');
       b.className = 'tpl';
@@ -544,7 +548,7 @@ function buildLayers() {
         <span class="rot-btn" role="button" title="סיבוב העיצוב">⟳</span>`;
       b.onclick = () => toggleLayer(layer.id);
       b.querySelector('.rot-btn').onclick = e => { e.stopPropagation(); rotateLayer(layer.id); };
-      box.appendChild(b);
+      row.appendChild(b);
     }
   }
 }
@@ -860,7 +864,7 @@ function setupSwipe() {
   document.addEventListener('touchstart', e => {
     const t = e.target;
     // לא מפריעים לכתיבה, לרשימות נפתחות ולערימת הכרטיסים
-    if (e.touches.length !== 1 || t.closest('textarea, input, .dd-menu, .dd.open, #stack')) { x0 = null; return; }
+    if (e.touches.length !== 1 || t.closest('textarea, input, .dd-menu, .dd.open, #stack, .layer-row')) { x0 = null; return; }
     x0 = e.touches[0].clientX;
     y0 = e.touches[0].clientY;
     t0 = Date.now();

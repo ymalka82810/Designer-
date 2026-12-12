@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=202612121722">
+  <link rel="stylesheet" href="style.css?v=202612121746">
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
 </head>
 <body>
@@ -39,10 +39,8 @@
           <button id="shuffle" class="btn btn-light">ערבוב צבעים</button>
           <button id="clearSide" class="btn btn-light">הסרת כל העיצובים</button>
         </div>
-        <div class="label-line">תבניות</div>
-        <div id="templates" class="templates"></div>
-        <div class="label-line">טקסטורות א-סימטריות</div>
-        <div id="textures" class="templates"></div>
+        <!-- כל העיצובים בשורה אחת שגוללים לצדדים -->
+        <div id="layerRow" class="layer-row"></div>
       </div>
 
       <div class="step">
@@ -118,8 +116,8 @@
   <div id="toast" class="toast" hidden></div>
   <div id="printArea" class="print-area"></div>
 
-  <script src="fonts.js?v=202612121722"></script>
-  <script src="templates.js?v=202612121722"></script>
-  <script src="app.js?v=202612121722"></script>
+  <script src="fonts.js?v=202612121746"></script>
+  <script src="templates.js?v=202612121746"></script>
+  <script src="app.js?v=202612121746"></script>
 </body>
 </html>
