@@ -270,7 +270,6 @@ button { font-family: inherit; }
   display: flex;
   gap: 10px;
   overflow-x: auto;
-  scroll-snap-type: x proximity;
   padding: 4px 2px 12px;
   margin: 10px -4px 0;
   align-items: stretch;
@@ -278,10 +277,8 @@ button { font-family: inherit; }
 }
 .layer-row::-webkit-scrollbar { height: 10px; }
 .layer-row::-webkit-scrollbar-thumb { background: var(--sand); border-radius: 10px; border: 3px solid var(--paper); }
-.layer-row .tpl { flex: 0 0 118px; scroll-snap-align: start; }
 .row-tag {
   flex: none;
-  scroll-snap-align: start;
   writing-mode: vertical-rl;
   display: flex; align-items: center; justify-content: center;
   padding: 8px 4px;
