@@ -280,8 +280,13 @@ function changed() {
 }
 
 // ---------- אזורים (לשוניות) ----------
-function showView(name) {
-  for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== 'view-' + name;
+function showView(name, anim) {
+  currentView = name;
+  for (const v of document.querySelectorAll('.view')) {
+    v.hidden = v.id !== 'view-' + name;
+    v.classList.remove('from-left', 'from-right');
+    if (!v.hidden && anim) { void v.offsetWidth; v.classList.add(anim); }
+  }
   for (const t of document.querySelectorAll('.tab')) t.classList.toggle('active', t.dataset.view === name);
   if (name === 'mine' || name === 'trash') renderGallery(name);
   if (name === 'edit') render();
@@ -661,6 +666,42 @@ async function printCard() {
   window.print();
 }
 
+// ---------- החלקה בין האזורים (בטלפון ובטאבלט) ----------
+// החלקה ימינה עוברת לאזור הבא (משמאל), החלקה שמאלה חוזרת לאזור הקודם, כמו בכיוון הכתיבה בעברית.
+// החלקה על הכרטיס עצמו מחליפה בין פנים לגב.
+const VIEW_ORDER = ['edit', 'mine', 'trash'];
+let currentView = 'edit';
+
+function setupSwipe() {
+  let x0 = null, y0 = null, t0 = 0, onCard = false;
+  document.addEventListener('touchstart', e => {
+    const t = e.target;
+    // לא מפריעים לכתיבה, לרשימות נפתחות או לגלילה
+    if (e.touches.length !== 1 || t.closest('textarea, input, .dd-menu, .dd.open')) { x0 = null; return; }
+    x0 = e.touches[0].clientX;
+    y0 = e.touches[0].clientY;
+    t0 = Date.now();
+    onCard = !!t.closest('#card');
+  }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0;
+    const dy = e.changedTouches[0].clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5 || Date.now() - t0 > 800) return;
+    if (onCard && currentView === 'edit') {
+      switchSide(sideKey === 'front' ? 'back' : 'front');
+      const card = document.getElementById('card');
+      card.classList.remove('flip');
+      void card.offsetWidth;
+      card.classList.add('flip');
+      return;
+    }
+    const i = VIEW_ORDER.indexOf(currentView) + (dx > 0 ? 1 : -1);
+    if (i >= 0 && i < VIEW_ORDER.length) showView(VIEW_ORDER[i], dx > 0 ? 'from-left' : 'from-right');
+  }, { passive: true });
+}
+
 // ---------- הפעלה ----------
 async function init() {
   for (const d of designs) if (!SIZES.some(s => s.id === d.size)) d.size = 'a6';
@@ -669,7 +710,11 @@ async function init() {
   buildEditor();
   updateCounts();
 
-  for (const t of document.querySelectorAll('.tab')) t.onclick = () => showView(t.dataset.view);
+  for (const t of document.querySelectorAll('.tab')) t.onclick = () => {
+    const from = VIEW_ORDER.indexOf(currentView), to = VIEW_ORDER.indexOf(t.dataset.view);
+    showView(t.dataset.view, to > from ? 'from-left' : to < from ? 'from-right' : null);
+  };
+  setupSwipe();
   document.getElementById('download').onclick = downloadPng;
   document.getElementById('print').onclick = printCard;
   document.getElementById('surprise').onclick = surprise;
