@@ -11,7 +11,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="כרטיסים">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=20261213082000">
+  <link rel="stylesheet" href="style.css?v=20261213120000">
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
 </head>
 <body>
@@ -22,6 +22,9 @@
 
   <header class="top">
     <button id="accountBtn" class="account-btn" hidden></button>
+    <button id="settingsBtn" class="settings-btn" title="הגדרות תצוגה" aria-label="הגדרות תצוגה">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>
+    </button>
     <div id="accountMenu" class="account-menu" hidden>
       <div id="menuWho" class="menu-who"></div>
       <p id="menuNote" class="hint-small"></p>
@@ -59,10 +62,11 @@
 
       <div class="step" data-step="design">
         <div class="tools">
-          <button id="surprise" class="btn btn-surprise">הפתעה! עיצוב אקראי</button>
+          <button id="suggestBtn" class="btn btn-surprise" hidden>ליצור עבורך עיצוב?</button>
           <button id="shuffle" class="btn btn-light">ערבוב צבעים</button>
           <button id="clearSide" class="btn btn-light">הסרת הכל</button>
         </div>
+        <p class="hint-small"><b>ערבוב צבעים</b> מחליף בין הצבעים של הצורות בצד הזה. הצורות והטקסט נשארים כמו שהם.</p>
         <p class="hint-small">לחיצה מוסיפה או מסירה עיצוב. ⟳ מסובב אותו.</p>
         <!-- כל העיצובים בשורה אחת שגוללים לצדדים -->
         <div id="layerRow" class="layer-row"></div>
@@ -74,14 +78,7 @@
         <p class="hint-small">אפשר גם ללחוץ על טקסט בכרטיס כדי לערוך אותו.</p>
         <div id="fields"></div>
         <div class="label-line">מיקום הטקסט</div>
-        <div class="text-pos">
-          <div class="chips" id="alignBtns"></div>
-          <div class="chips">
-            <button class="chip move-btn" data-dy="-1" title="להזיז למעלה">▲ למעלה</button>
-            <button class="chip move-btn" data-dy="1" title="להזיז למטה">▼ למטה</button>
-            <button class="chip move-btn" data-dy="0" title="חזרה למקום המקורי">למקום</button>
-          </div>
-        </div>
+        <div class="chips" id="alignBtns"></div>
         <div class="label-line">צבע הטקסט</div>
         <div id="colors" class="colors"></div>
         <div class="row">
@@ -131,6 +128,9 @@
         <div id="card" class="card"></div>
         <button id="zoomReset" class="zoom-reset" title="חזרה לגודל רגיל" hidden></button>
       </div>
+      <!-- תצוגה של שורה נגללת: כל הכרטיסים בסדרה זה לצד זה -->
+      <div id="cardRow" class="card-row"></div>
+      <div id="suggest" class="suggest" hidden></div>
       <p id="swipeHint" class="hint-small stack-hint"></p>
       <div class="series-bar">
         <button id="prevCard" class="round-btn" title="לכרטיס הקודם">›</button>
@@ -195,13 +195,37 @@
     </div>
   </div>
 
+  <!-- חלון אישור לפעולות שמוחקות או משנות הרבה -->
+  <div id="dialog" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+    <div class="modal-card dlg">
+      <div class="dlg-art" aria-hidden="true"><span></span><span></span></div>
+      <h3 id="dlgTitle" class="dlg-title"></h3>
+      <p class="dlg-text"></p>
+      <div class="dlg-btns">
+        <button class="btn dlg-ok"></button>
+        <button class="btn btn-light btn-big-light dlg-cancel"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- הגדרות תצוגה -->
+  <div id="settings" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="setTitle">
+    <div class="modal-card settings-card">
+      <button class="modal-x" id="settingsClose" aria-label="סגירה">×</button>
+      <h3 id="setTitle" class="dlg-title">הגדרות תצוגה</h3>
+      <div id="settingsBody"></div>
+      <p id="settingsNote" class="hint-small"></p>
+      <button id="settingsDone" class="btn btn-main">סיום</button>
+    </div>
+  </div>
+
   <div id="toast" class="toast" hidden></div>
   <div id="printArea" class="print-area"></div>
 
-  <script src="firebase-config.js?v=20261213082000"></script>
-  <script src="cloud.js?v=20261213082000"></script>
-  <script src="fonts.js?v=20261213082000"></script>
-  <script src="templates.js?v=20261213082000"></script>
-  <script src="app.js?v=20261213082000"></script>
+  <script src="firebase-config.js?v=20261213120000"></script>
+  <script src="cloud.js?v=20261213120000"></script>
+  <script src="fonts.js?v=20261213120000"></script>
+  <script src="templates.js?v=20261213120000"></script>
+  <script src="app.js?v=20261213120000"></script>
 </body>
 </html>
