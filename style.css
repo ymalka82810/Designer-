@@ -658,15 +658,19 @@ button { font-family: inherit; }
 .print-area { display: none; }
 
 /* אנימציית מעבר בין אזורים והיפוך כרטיס */
-@keyframes from-left { from { transform: translateX(-60px); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes from-right { from { transform: translateX(60px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* תנועה הרמונית: מתחילה מהר ונרגעת לאט, בלי קפיצה */
+@keyframes from-left { from { transform: translateX(-46px) scale(.985); opacity: 0; } 60% { opacity: 1; } to { transform: none; opacity: 1; } }
+@keyframes from-right { from { transform: translateX(46px) scale(.985); opacity: 0; } 60% { opacity: 1; } to { transform: none; opacity: 1; } }
+@keyframes rise { from { transform: translateY(28px) scale(.98); opacity: 0; } 60% { opacity: 1; } to { transform: none; opacity: 1; } }
 @keyframes flip { 0% { transform: rotateY(90deg); } 100% { transform: none; } }
-.view.from-left { animation: from-left .28s ease-out; }
-.view.from-right { animation: from-right .28s ease-out; }
+.from-left { animation: from-left .45s cubic-bezier(.22, .8, .28, 1); }
+.from-right { animation: from-right .45s cubic-bezier(.22, .8, .28, 1); }
+.rise { animation: rise .45s cubic-bezier(.22, .8, .28, 1); }
+.step.from-left, .step.from-right, .set-body.from-left, .set-body.from-right { animation-duration: .38s; }
 .card.flip { animation: flip .35s ease-out; }
 .swipe-hint { display: none; text-align: center; font-size: 14px; color: var(--brown); margin: 8px 0 0; }
 @media (hover: none) { .swipe-hint { display: block; } }
-@media (prefers-reduced-motion: reduce) { .view.from-left, .view.from-right, .card.flip { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .from-left, .from-right, .rise, .card.flip { animation: none !important; } }
 
 /* ====== אזור פרסומות עליון ====== */
 .ad-top { display: flex; justify-content: center; padding: 10px 12px 0; }

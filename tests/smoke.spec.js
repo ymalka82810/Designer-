@@ -121,3 +121,34 @@ test('תצוגת שורה מציגה את כל הכרטיסים בסדרה', asy
   await expect(page.locator('#cardRow .row-card')).toHaveCount(3);
   expect(errors).toEqual([]);
 });
+
+test('מעבר חלק בין אזורים, שלבים ולשוניות הגדרות', async ({ page }) => {
+  const errors = await open(page);
+  // רושמים כל אנימציה שמתחילה, כדי לוודא שהמעבר לא קופץ בבת אחת
+  await page.evaluate(() => { window._anims = []; document.addEventListener('animationstart', e => window._anims.push(e.animationName + ':' + (e.target.id || e.target.className))); });
+  for (const sel of ['.tab[data-view=mine]', '.tab[data-view=edit]', '.step-tab[data-step=text]', '#accountBtn', '.set-tab[data-s=colors]']) {
+    await page.click(sel);
+    await page.waitForTimeout(150);
+  }
+  const anims = await page.evaluate(() => window._anims);
+  expect(anims).toContain('from-left:view-mine');
+  expect(anims).toContain('from-right:view-edit');
+  expect(anims.some(a => a.startsWith('from-left:') && a.includes('step'))).toBe(true);
+  expect(anims).toContain('rise:view-settings');
+  expect(anims).toContain('from-left:setBody');
+  // בסוף האנימציה לא נשאר מחלקה תלויה
+  await expect(page.locator('#view-settings')).not.toHaveClass(/rise/);
+  expect(errors).toEqual([]);
+});
+
+test('כשהמכשיר מבקש פחות תנועה, אין אנימציית מעבר', async ({ browser }) => {
+  const ctx = await browser.newContext({ reducedMotion: 'reduce' });
+  const page = await ctx.newPage();
+  const errors = await open(page);
+  await page.evaluate(() => { window._anims = []; document.addEventListener('animationstart', e => window._anims.push(e.animationName)); });
+  await page.click('.tab[data-view=mine]');
+  await expect(page.locator('#view-mine')).toBeVisible();
+  expect(await page.evaluate(() => window._anims.filter(a => /from-|rise/.test(a)))).toEqual([]);
+  expect(errors).toEqual([]);
+  await ctx.close();
+});
