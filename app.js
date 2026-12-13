@@ -2283,6 +2283,72 @@ function hscroll(el) {
   new ResizeObserver(update).observe(el);
   new MutationObserver(() => requestAnimationFrame(update)).observe(el, { childList: true });
   requestAnimationFrame(update);
+  rubberBand(el);
+}
+
+// ---------- מתיחה בקצוות של שורה נגללת ----------
+// כשמגיעים להתחלה או לסוף וממשיכים למשוך, הפריטים נמתחים עם התנגדות, ובעזיבה קופצים חזרה בקפיץ רך.
+// במחשב: גלגלת או חץ בקצה עושים קפיצה קטנה, כדי שיהיה ברור שזה הסוף.
+function rubberBand(el) {
+  const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const edge = () => {
+    const max = el.scrollWidth - el.clientWidth, pos = Math.abs(el.scrollLeft);
+    return { atStart: pos <= 1, atEnd: pos >= max - 1 };
+  };
+  // ב-RTL ההתחלה בימין: משיכה שמאלה בהתחלה, או ימינה בסוף, היא משיכה "מעבר לקצה"
+  const outward = dx => { const e = edge(); return (e.atStart && dx < 0) || (e.atEnd && dx > 0); };
+  const set = (px, spring) => {
+    el.classList.toggle('hs-spring', !!spring);
+    el.style.setProperty('--ob', px.toFixed(1) + 'px');
+  };
+  const stretch = d => Math.sign(d) * 90 * (1 - Math.exp(-Math.abs(d) / 170));
+  let x0 = null, y0 = 0, mode = null, base = 0;
+  el.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1 || reduce()) { x0 = null; return; }
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; mode = null; base = 0;
+    set(0);
+  }, { passive: true });
+  el.addEventListener('touchmove', e => {
+    if (x0 === null) return;
+    const x = e.touches[0].clientX, dx = x - x0, dy = e.touches[0].clientY - y0;
+    if (!mode) {
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      mode = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    }
+    if (mode !== 'x') return;
+    // מתחילים למתוח רק מהרגע שהשורה הגיעה לקצה
+    if (!base && outward(dx)) base = x;
+    if (base) {
+      const d = x - base;
+      if (outward(d) || d === 0) set(stretch(d)); else { base = 0; set(0); }
+    }
+  }, { passive: true });
+  const release = () => {
+    if (x0 === null) return;
+    x0 = null;
+    if (base) set(0, true);
+    base = 0;
+  };
+  el.addEventListener('touchend', release, { passive: true });
+  el.addEventListener('touchcancel', release, { passive: true });
+  const bump = dir => {
+    if (reduce() || el.classList.contains('hs-bump')) return;
+    set(dir * 26, true);
+    el.classList.add('hs-bump');
+    setTimeout(() => { set(0, true); setTimeout(() => el.classList.remove('hs-bump'), 450); }, 160);
+  };
+  el.addEventListener('wheel', e => {
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
+    if (!d) return;
+    // גלגלת "קדימה" (ערך חיובי) מזיזה לכיוון הסוף, כלומר שמאלה
+    const e2 = edge();
+    if (d > 0 && e2.atEnd) bump(1); else if (d < 0 && e2.atStart) bump(-1);
+  }, { passive: true });
+  el.parentElement.querySelectorAll(':scope > .hs-arrow').forEach(a => a.addEventListener('click', () => {
+    const e2 = edge();
+    if (a.classList.contains('hs-end') && e2.atEnd) bump(1);
+    if (a.classList.contains('hs-start') && e2.atStart) bump(-1);
+  }));
 }
 function setupScrollRows() {
   for (const id of ['kindPicker', 'corners', 'palettes', 'alignBtns', 'colors', 'printLayout', 'layerRow', 'imageRow', 'cardRow'])

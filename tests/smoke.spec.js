@@ -223,3 +223,26 @@ test('בטלפון צר (360px) שום דבר לא בורח מהמסך, גם ב�
   expect(errors).toEqual([]);
   await ctx.close();
 });
+
+test('שורה נגללת נמתחת בקצה וחוזרת בקפיץ', async ({ page }) => {
+  const errors = await open(page);
+  await page.click('.step-tab[data-step=design]');
+  const r = await page.evaluate(async () => {
+    const el = document.querySelector('#layerRow');
+    el.scrollLeft = 0; // ההתחלה (בימין)
+    const rect = el.getBoundingClientRect();
+    const y = rect.top + rect.height / 2, x = rect.left + rect.width / 2;
+    const t = cx => new Touch({ identifier: 1, target: el, clientX: cx, clientY: y });
+    const fire = (type, cx) => el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [t(cx)], changedTouches: [t(cx)] }));
+    fire('touchstart', x);
+    for (let i = 1; i <= 6; i++) fire('touchmove', x - i * 25); // משיכה שמאלה בהתחלה = מעבר לקצה
+    const during = parseFloat(el.style.getPropertyValue('--ob'));
+    fire('touchend', x - 150);
+    const after = parseFloat(el.style.getPropertyValue('--ob'));
+    return { during, after, spring: el.classList.contains('hs-spring') };
+  });
+  expect(r.during).toBeLessThan(-30);
+  expect(r.after).toBe(0);
+  expect(r.spring).toBe(true);
+  expect(errors).toEqual([]);
+});

@@ -824,14 +824,14 @@ body.working { cursor: progress; }
 .chip.bleed-opt.active { border-style: solid; }
 
 /* ====== שורות שגוללים לצדדים ====== */
-.hs { position: relative; min-width: 0; }
+.hs { position: relative; min-width: 0; overflow-x: clip; overflow-clip-margin: 6px; }
 .hs-track {
   --fs: 0px; --fe: 0px;
   display: flex;
   flex-wrap: nowrap !important;
   overflow-x: auto;
   overflow-y: hidden;
-  overscroll-behavior-x: contain;
+  overscroll-behavior-x: none;
   scrollbar-width: none;
   padding: 4px 2px 6px;
   margin: -4px -2px -6px;
@@ -841,7 +841,9 @@ body.working { cursor: progress; }
   mask-image: linear-gradient(to left, transparent 0, #000 var(--fs), #000 calc(100% - var(--fe)), transparent 100%);
 }
 .hs-track::-webkit-scrollbar { display: none; }
-.hs-track > * { flex-shrink: 0; }
+.hs-track > * { flex-shrink: 0; translate: var(--ob, 0px) 0; }
+/* קפיצה חזרה אחרי מתיחה בקצה: קפיץ רך שעובר קצת את המקום וחוזר */
+.hs-track.hs-spring > * { transition: translate .5s cubic-bezier(.25, 1.55, .45, 1); }
 .hs.can-start > .hs-track { --fs: 44px; }
 .hs.can-end > .hs-track { --fe: 44px; }
 .layer-row.hs-track { padding: 4px 2px 12px; margin: 10px -4px 0; }
