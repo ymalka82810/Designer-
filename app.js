@@ -845,9 +845,7 @@ function rotateLayer(id) {
 async function toggleLayer(id) {
   const s = side();
   if (s.layers.includes(id)) {
-    const layer = LAYERS.find(l => l.id === id);
-    const ok = await ask({ title: 'להסיר את העיצוב?', text: `"${layer.name}" יוסר מה${SIDES[sideKey]} של הכרטיס. אפשר להחזיר אותו בלחיצה עליו, או עם ↶.`, ok: 'להסיר', danger: true });
-    if (!ok) return;
+    // הסרת עיצוב בודד בלי שאלה: אפשר להחזיר בלחיצה נוספת או עם ↶. רק "הסרת הכל" שואלת
     const i = s.layers.indexOf(id);
     if (i >= 0) s.layers.splice(i, 1);
   } else s.layers.push(id);
@@ -967,6 +965,10 @@ function buildTextPos() {
 
 // לחיצה על הכרטיס: אם לחצו על טקסט, פותחים אותו לעריכה
 function onCardTap(e) {
+  if (!editMode) {
+    if (!onCardTap.hinted) { onCardTap.hinted = true; toast('כדי לשנות או להזיז טקסט, לוחצים על "✎ עריכה" למעלה', 4000); }
+    return;
+  }
   // לפי המיקום של הציור עצמו, כך שהקשה עובדת גם כשהכרטיס מוגדל
   const el = settings.view === 'row' ? document.querySelector('.row-card.current svg')
     : document.querySelector('#card svg') || document.getElementById('card');
@@ -1340,44 +1342,7 @@ function saveFile(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-// ---------- קובץ ZIP פשוט (בלי דחיסה) להורדת סדרה ----------
-const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
-  return c >>> 0;
-});
-function crc32(bytes) {
-  let c = 0xFFFFFFFF;
-  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
-  return (c ^ 0xFFFFFFFF) >>> 0;
-}
-function makeZip(files) { // files: [{ name, bytes: Uint8Array }]
-  const parts = [], central = [];
-  let offset = 0;
-  for (const f of files) {
-    const name = new TextEncoder().encode(f.name);
-    const crc = crc32(f.bytes), size = f.bytes.length;
-    const local = new DataView(new ArrayBuffer(30));
-    local.setUint32(0, 0x04034b50, true); local.setUint16(4, 20, true);
-    local.setUint32(14, crc, true); local.setUint32(18, size, true); local.setUint32(22, size, true);
-    local.setUint16(26, name.length, true);
-    parts.push(local, name, f.bytes);
-    const cd = new DataView(new ArrayBuffer(46));
-    cd.setUint32(0, 0x02014b50, true); cd.setUint16(4, 20, true); cd.setUint16(6, 20, true);
-    cd.setUint32(16, crc, true); cd.setUint32(20, size, true); cd.setUint32(24, size, true);
-    cd.setUint16(28, name.length, true); cd.setUint32(42, offset, true);
-    central.push(cd, name);
-    offset += 30 + name.length + size;
-  }
-  const cdSize = central.reduce((t, p) => t + p.byteLength, 0);
-  const end = new DataView(new ArrayBuffer(22));
-  end.setUint32(0, 0x06054b50, true);
-  end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
-  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
-  return new Blob([...parts, ...central, end], { type: 'application/zip' });
-}
-
-// הורדה: כל הכרטיסים, כל צד שאינו ריק. תמונה אחת יורדת כ-PNG, יותר מאחת יורדות כקובץ ZIP.
+// הורדה: כל הכרטיסים, כל צד שאינו ריק. כל תמונה יורדת כקובץ נפרד (בלי קובץ דחוס).
 const facesOf = d => d.cards.reduce((t, c) => t + (sideIsEmpty(c.sides.back) ? 1 : 2), 0);
 async function downloadAll() {
   const files = [];
@@ -1398,10 +1363,14 @@ async function downloadAll() {
     toast('התמונה ירדה למחשב');
     return;
   }
-  for (const f of files) f.bytes = new Uint8Array(await f.blob.arrayBuffer());
-  checkCancel();
-  saveFile(makeZip(files), `${many ? 'series' : 'card'}-${state.size}-${stamp}.zip`);
-  toast(`ירד קובץ ZIP עם ${files.length} תמונות`);
+  // כמה הורדות זו אחר זו, עם הפסקה קטנה כדי שהדפדפן לא יבלע אף אחת
+  for (let i = 0; i < files.length; i++) {
+    checkCancel();
+    setJob('מוריד תמונות', `תמונה ${i + 1} מתוך ${files.length}`, (i + 1) / files.length);
+    saveFile(files[i].blob, `${stamp}-${files[i].name}`);
+    await new Promise(r => setTimeout(r, 450));
+  }
+  toast(`ירדו ${files.length} תמונות. אם הדפדפן שואל, מאשרים הורדה של כמה קבצים`, 5000);
 }
 
 // ---------- הדפסה ----------
@@ -1666,6 +1635,19 @@ async function printCard() {
   await Promise.all([...area.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
   checkCancel();
   document.getElementById('pageSize').textContent = `@page { size: ${pages[0].w}mm ${pages[0].h}mm; margin: 0; }`;
+  // ההדפסה נפתחת אחרי שחלון "מכין להדפסה" נסגר, כדי שהוא לא ייכנס לדף המודפס
+  return 'print';
+}
+async function startPrint() {
+  const r = await runJob('מכין להדפסה', printCard);
+  if (r !== 'print') return;
+  await new Promise(r => requestAnimationFrame(() => setTimeout(r, 50)));
+  // אחרי הכנה ארוכה הטלפון כבר לא מרשה לפתוח הדפסה בלי לחיצה, אז מבקשים לחיצה אחת
+  const ua = navigator.userActivation;
+  if (ua && !ua.isActive) {
+    const go = await ask({ title: 'מוכן להדפסה ✓', text: 'בחלון שייפתח בוחרים מדפסה, או שמירה כ-PDF.', ok: 'הדפסה' });
+    if (!go) return;
+  }
   window.print();
 }
 
@@ -1689,7 +1671,8 @@ async function cardImageFiles(c, idx) {
     const canvas = await sideCanvas(state, c.sides[key], 2, 0);
     const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.92));
     canvas.width = canvas.height = 0;
-    const name = (state.cards.length > 1 ? `כרטיס-${idx + 1}` : 'כרטיס') + (key === 'back' ? '-גב' : '') + '.jpg';
+    // שם קובץ באנגלית: חלק מהטלפונים ומהאפליקציות נכשלים בשליחה של קובץ עם שם בעברית
+    const name = (state.cards.length > 1 ? `card-${idx + 1}` : 'card') + (key === 'back' ? '-back' : '') + '.jpg';
     files.push(new File([blob], name, { type: 'image/jpeg' }));
   }
   return files;
@@ -1698,7 +1681,7 @@ async function seriesPdfFile() {
   const pages = printPlan('single');
   await printImages(pages);
   const pdf = await makePdf(pages);
-  const name = (designName(state) === 'ללא שם' ? 'כרטיסים' : designName(state)).replace(/[\\/:*?"<>|]/g, '') + '.pdf';
+  const name = `cards-${state.cards.length}.pdf`;
   return [new File([pdf], name, { type: 'application/pdf' })];
 }
 async function share() {
@@ -1955,8 +1938,7 @@ const SECTION_HTML = {
       <p class="hint-small">ציור על רקע שקוף (קובץ PNG) משתלב הכי יפה עם העיצוב.</p>`);
   },
   text() {
-    return setBlock('הזזה בגרירה', 'כשזה פועל, אפשר לגרור טקסט ותמונות על הכרטיס עם האצבע או העכבר. לחיצה קצרה על טקסט עדיין פותחת אותו לעריכה.',
-        optRow('drag', [[true, 'פועל'], [false, 'כבוי']])) +
+    return setBlock('הזזת טקסט ותמונות', 'מעל הכרטיס יש כפתור "✎ עריכה". רק כשהוא דלוק אפשר לגרור טקסט ותמונות ולגעת בטקסט כדי לשנות אותו. כך שום דבר לא זז בטעות.', '') +
       setBlock('איפוס מיקום הטקסט', 'מחזיר את כל הטקסטים בצד הנוכחי של הכרטיס הנוכחי למקום המקורי שלהם.',
         '<button class="btn btn-light set-wide" id="resetText">איפוס מיקום הטקסט</button>');
   },
@@ -2113,9 +2095,11 @@ function placeImage(id) {
   const list = sideImages();
   const w = Math.min(W * 0.45, H * 0.45 * im.ar);
   list.push({ id, x: W / 2, y: H / 2, w, ar: im.ar, rot: 0 });
-  selImg = list.length - 1;
   changed();
-  if (settings.drag) toast('אפשר לגרור את התמונה על הכרטיס');
+  setEditMode(true);
+  selImg = list.length - 1;
+  renderStack(); buildItemTools();
+  toast('מצב עריכה: אפשר לגרור את התמונה על הכרטיס. בסיום לוחצים "✓ סיום עריכה"', 4500);
 }
 
 function buildImageRow() {
@@ -2203,8 +2187,21 @@ function cardPoint(e) {
   const { w: W, h: H } = sizeOf(state);
   return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H, k: W / r.width };
 }
+// מצב עריכה: רק בו אפשר לגרור טקסט ותמונות ולגעת בטקסט כדי לשנות אותו. ברירת המחדל היא צפייה
+let editMode = false;
+function setEditMode(on) {
+  editMode = !!on;
+  const b = document.getElementById('modeBtn');
+  b.classList.toggle('active', editMode);
+  b.setAttribute('aria-pressed', editMode);
+  b.textContent = editMode ? '✓ סיום עריכה' : '✎ עריכה';
+  b.title = editMode ? 'חזרה למצב צפייה' : 'מעבר למצב עריכה על הכרטיס';
+  document.body.classList.toggle('edit-mode', editMode);
+  if (!editMode) { focusField = null; selImg = -1; }
+  renderStack();
+}
 function hitItem(e) {
-  if (!settings.drag || settings.view === 'row') return null;
+  if (!editMode || settings.view === 'row') return null;
   const p = cardPoint(e);
   if (!p) return null;
   const s = side();
@@ -2451,8 +2448,11 @@ function setupSwipe() {
   document.addEventListener('touchstart', e => {
     const t = e.target;
     // לא מפריעים לכתיבה, לרשימות נפתחות ולערימת הכרטיסים
-    if (e.touches.length !== 1 || t.closest('textarea, input, .dd-menu, .dd.open, #stack, .layer-row, .hs-track, .modal')) { x0 = null; return; }
-    x0 = e.touches[0].clientX;
+    // לא מהקצוות (שם הטלפון עושה "חזור"), ולא על הכרטיס או סביבו, כדי לא להתבלבל עם הפיכת הכרטיס
+    const cx = e.touches[0].clientX;
+    if (e.touches.length !== 1 || cx < 28 || cx > innerWidth - 28 || editMode
+      || t.closest('textarea, input, button, .dd-menu, .dd.open, .stage, .layer-row, .hs, .hs-track, .modal, .card-row')) { x0 = null; return; }
+    x0 = cx;
     y0 = e.touches[0].clientY;
     t0 = Date.now();
   }, { passive: true });
@@ -2461,7 +2461,8 @@ function setupSwipe() {
     const dx = e.changedTouches[0].clientX - x0;
     const dy = e.changedTouches[0].clientY - y0;
     x0 = null;
-    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5 || Date.now() - t0 > 800 || currentView === 'settings') return;
+    // רק החלקה ארוכה, אופקית בבירור ומהירה מחליפה אזור
+    if (Math.abs(dx) < Math.max(120, innerWidth * 0.35) || Math.abs(dx) < Math.abs(dy) * 2.5 || Date.now() - t0 > 600 || currentView === 'settings') return;
     const i = VIEW_ORDER.indexOf(currentView) + (dx > 0 ? 1 : -1);
     if (i >= 0 && i < VIEW_ORDER.length) showView(VIEW_ORDER[i], dx > 0 ? 'from-left' : 'from-right');
   }, { passive: true });
@@ -2539,7 +2540,7 @@ function setupStackSwipe() {
       applyZoom();
       return;
     }
-    if (state.cards.length < 2) return;
+    if (state.cards.length < 2 || editMode) return;
     const d = axis === 'x' ? e.clientX - x0 : e.clientY - y0;
     const card = document.getElementById('card');
     card.style.transform = axis === 'x' ? `translateX(${d}px) rotate(${d / 40}deg)` : `translateY(${d}px)`;
@@ -2566,6 +2567,8 @@ function setupStackSwipe() {
       return;
     }
     if (panning) return;
+    // במצב עריכה החלקה על הכרטיס לא הופכת ולא מחליפה כרטיס, כדי שגרירה לא תעשה משהו אחר בטעות
+    if (editMode) { card.style.transform = ''; return; }
     if (state.cards.length < 2) {
       if (swiped && axis === 'x') { switchSide(sideKey === 'front' ? 'back' : 'front'); flipAnim(); }
       return;
@@ -2877,6 +2880,7 @@ async function init() {
     else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
   });
   document.getElementById('share').onclick = () => share();
+  document.getElementById('modeBtn').onclick = () => setEditMode(!editMode);
   document.getElementById('saveBtn2').onclick = saveNow;
   document.getElementById('backupBtn').onclick = e => withBusy(e.currentTarget, 'שומר...', backup);
   document.getElementById('restoreFile').onchange = e => { if (e.target.files[0]) restoreBackup(e.target.files[0]); e.target.value = ''; };
@@ -2893,7 +2897,7 @@ async function init() {
   setupSwipe();
   setupStackSwipe();
   document.getElementById('download').onclick = () => runJob('מכין להורדה', downloadAll);
-  document.getElementById('print').onclick = () => runJob('מכין להדפסה', printCard);
+  document.getElementById('print').onclick = () => startPrint();
   document.getElementById('pdfBtn').onclick = () => runJob('מכין קובץ PDF', () => downloadPdf());
   document.getElementById('saveBtn').onclick = saveNow;
   document.getElementById('designName').oninput = e => { state.name = e.target.value; touch(); };

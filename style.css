@@ -322,6 +322,14 @@ button { font-family: inherit; }
   font-size: 17px;
   cursor: pointer;
 }
+.mode-btn {
+  border: 2px solid var(--sand); background: var(--paper); color: var(--brown); font: inherit; font-size: 15px; font-weight: 700;
+  padding: 7px 14px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  transition: background .2s, color .2s, border-color .2s;
+}
+.mode-btn.active { background: var(--orange); border-color: var(--orange); color: #fff; }
+/* במצב עריכה הכרטיס מסומן במסגרת מקווקוות, כדי שיהיה ברור שאפשר להזיז */
+body.edit-mode #stack #card { outline: 2px dashed color-mix(in srgb, var(--orange) 70%, transparent); outline-offset: 6px; }
 .side-btn.active { background: var(--strong); color: var(--on-strong); font-weight: 700; }
 
 /* ====== תבניות וטקסטורות ====== */
@@ -779,8 +787,9 @@ body.is-guest .account-btn .avatar { background: var(--sand); color: var(--brown
 @media print {
   body { background: #fff; }
   body::before, body::after, .bg-motion { display: none !important; }
-  .top, .view, .toast, .ad-top, .welcome { display: none !important; }
-  .print-area { display: block; direction: ltr; }
+  /* בהדפסה רק הכרטיסים: שום חלון, הודעה או כפתור לא נכנסים לדף */
+  body > *:not(.print-area), .top, .view, .toast, .ad-top, .welcome { display: none !important; }
+  .print-area { display: block !important; direction: ltr; }
   .sheet { position: relative; width: 210mm; height: 297mm; overflow: hidden; page-break-after: always; break-after: page; }
   .sheet:last-child { page-break-after: auto; break-after: auto; }
   .sheet img { display: block; }

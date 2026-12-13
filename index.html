@@ -11,7 +11,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="כרטיסים">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=20261213121106">
+  <link rel="stylesheet" href="style.css?v=20261213123303">
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
 </head>
 <body>
@@ -118,6 +118,8 @@
           <button class="side-btn" data-side="back">גב</button>
         </div>
         <button id="saveBtn2" class="round-btn tool-btn" title="שמירה">✓</button>
+        <!-- מצב צפייה (ברירת מחדל): אי אפשר להזיז כלום בטעות. מצב עריכה: גוררים טקסט ותמונות ונוגעים בטקסט כדי לשנות -->
+        <button id="modeBtn" class="mode-btn" aria-pressed="false" title="מעבר למצב עריכה על הכרטיס">✎ עריכה</button>
         <div id="savedNote" class="saved-note">נשמר ✓</div>
       </div>
       <!-- ערימת הכרטיסים: הכרטיס הנוכחי למעלה, הבאים מציצים מאחוריו -->
@@ -252,10 +254,10 @@
       });
     })();
   </script>
-  <script src="firebase-config.js?v=20261213121106"></script>
-  <script src="cloud.js?v=20261213121106"></script>
-  <script src="fonts.js?v=20261213121106"></script>
-  <script src="templates.js?v=20261213121106"></script>
-  <script src="app.js?v=20261213121106"></script>
+  <script src="firebase-config.js?v=20261213123303"></script>
+  <script src="cloud.js?v=20261213123303"></script>
+  <script src="fonts.js?v=20261213123303"></script>
+  <script src="templates.js?v=20261213123303"></script>
+  <script src="app.js?v=20261213123303"></script>
 </body>
 </html>
