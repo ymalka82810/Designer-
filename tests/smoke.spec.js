@@ -202,3 +202,24 @@ test('הסרת עיצוב בודד בלי שאלה, הסרת הכל עם שאל�
   expect(await page.evaluate(() => side().layers.length)).toBe(n - 1);
   expect(errors).toEqual([]);
 });
+
+test('בטלפון צר (360px) שום דבר לא בורח מהמסך, גם במצב עריכה', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  const page = await ctx.newPage();
+  const errors = await open(page);
+  const overflow = () => page.evaluate(() => {
+    const bad = [];
+    for (const el of document.querySelectorAll('.stage-bar > *, .top *, .tabs *')) {
+      const r = el.getBoundingClientRect();
+      if (r.width && (r.left < -1 || r.right > innerWidth + 1)) bad.push((el.id || el.className) + ' ' + Math.round(r.left) + '..' + Math.round(r.right));
+    }
+    return bad;
+  });
+  expect(await overflow()).toEqual([]);
+  await page.click('#modeBtn');
+  await expect(page.locator('#modeBtn')).toHaveClass(/active/);
+  expect(await overflow()).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+  await ctx.close();
+});

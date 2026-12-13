@@ -966,7 +966,7 @@ function buildTextPos() {
 // לחיצה על הכרטיס: אם לחצו על טקסט, פותחים אותו לעריכה
 function onCardTap(e) {
   if (!editMode) {
-    if (!onCardTap.hinted) { onCardTap.hinted = true; toast('כדי לשנות או להזיז טקסט, לוחצים על "✎ עריכה" למעלה', 4000); }
+    if (!onCardTap.hinted) { onCardTap.hinted = true; toast('כדי לשנות או להזיז טקסט, לוחצים על כפתור העט (עריכה) מעל הכרטיס', 4000); }
     return;
   }
   // לפי המיקום של הציור עצמו, כך שהקשה עובדת גם כשהכרטיס מוגדל
@@ -1938,7 +1938,7 @@ const SECTION_HTML = {
       <p class="hint-small">ציור על רקע שקוף (קובץ PNG) משתלב הכי יפה עם העיצוב.</p>`);
   },
   text() {
-    return setBlock('הזזת טקסט ותמונות', 'מעל הכרטיס יש כפתור "✎ עריכה". רק כשהוא דלוק אפשר לגרור טקסט ותמונות ולגעת בטקסט כדי לשנות אותו. כך שום דבר לא זז בטעות.', '') +
+    return setBlock('הזזת טקסט ותמונות', 'מעל הכרטיס יש כפתור עט (עריכה). רק כשהוא דלוק אפשר לגרור טקסט ותמונות ולגעת בטקסט כדי לשנות אותו. כך שום דבר לא זז בטעות.', '') +
       setBlock('איפוס מיקום הטקסט', 'מחזיר את כל הטקסטים בצד הנוכחי של הכרטיס הנוכחי למקום המקורי שלהם.',
         '<button class="btn btn-light set-wide" id="resetText">איפוס מיקום הטקסט</button>');
   },
@@ -2099,7 +2099,7 @@ function placeImage(id) {
   setEditMode(true);
   selImg = list.length - 1;
   renderStack(); buildItemTools();
-  toast('מצב עריכה: אפשר לגרור את התמונה על הכרטיס. בסיום לוחצים "✓ סיום עריכה"', 4500);
+  toast('מצב עריכה: אפשר לגרור את התמונה על הכרטיס. בסיום לוחצים שוב על כפתור העט', 4500);
 }
 
 function buildImageRow() {
@@ -2194,8 +2194,9 @@ function setEditMode(on) {
   const b = document.getElementById('modeBtn');
   b.classList.toggle('active', editMode);
   b.setAttribute('aria-pressed', editMode);
-  b.textContent = editMode ? '✓ סיום עריכה' : '✎ עריכה';
-  b.title = editMode ? 'חזרה למצב צפייה' : 'מעבר למצב עריכה על הכרטיס';
+  b.querySelector('.mode-label').textContent = editMode ? 'סיום עריכה' : 'עריכה';
+  b.title = editMode ? 'סיום עריכה, חזרה למצב צפייה' : 'מעבר למצב עריכה על הכרטיס';
+  b.setAttribute('aria-label', b.title);
   document.body.classList.toggle('edit-mode', editMode);
   if (!editMode) { focusField = null; selImg = -1; }
   renderStack();

@@ -327,7 +327,10 @@ button { font-family: inherit; }
   padding: 7px 14px; border-radius: 999px; cursor: pointer; white-space: nowrap;
   transition: background .2s, color .2s, border-color .2s;
 }
+.mode-btn { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.mode-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; flex: none; }
 .mode-btn.active { background: var(--orange); border-color: var(--orange); color: #fff; }
+
 /* במצב עריכה הכרטיס מסומן במסגרת מקווקוות, כדי שיהיה ברור שאפשר להזיז */
 body.edit-mode #stack #card { outline: 2px dashed color-mix(in srgb, var(--orange) 70%, transparent); outline-offset: 6px; }
 .side-btn.active { background: var(--strong); color: var(--on-strong); font-weight: 700; }
@@ -1123,3 +1126,13 @@ body.in-settings .top .tabs, body.in-settings .install-btn { display: none; }
   .top { padding-left: 16px; padding-right: 16px; }
 }
 .toast { width: max-content; max-width: min(92vw, 460px); border-radius: 18px; text-align: center; line-height: 1.4; }
+
+/* בטלפון: כפתור עגול עם עט בלבד, כדי שכל השורה שמעל הכרטיס תיכנס ברוחב המסך */
+@media (max-width: 900px) {
+  .stage-bar { gap: 6px; justify-content: center; max-width: 100%; }
+  .stage-bar > * { flex-shrink: 0; }
+  .mode-btn { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 50%; }
+  .mode-btn .mode-label { display: none; }
+  .stage-bar .side-btn { padding: 4px 14px; }
+  .saved-note { right: auto; left: 50%; top: calc(100% + 2px); transform: translateX(-50%); font-size: 13px; z-index: 2; }
+}
