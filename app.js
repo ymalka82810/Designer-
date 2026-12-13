@@ -27,7 +27,8 @@ function newSide(layers, texts) {
 // עיצוב עם יותר מכרטיס אחד הוא "סדרה". כל הכרטיסים בסדרה חולקים סוג, גודל ופינות.
 // כרטיס = { sides: { front, back } }
 function newCard(kind) {
-  return { sides: { front: newSide(['ripples'], kind.texts), back: newSide(['speckle'], []) } };
+  // כרטיס חדש מתחיל בלי עיצוב, ואז האתר מציע ליצור עיצוב מתאים
+  return { sides: { front: newSide([], kind.texts), back: newSide([], []) } };
 }
 
 function newDesign(kindId = 'greeting') {
@@ -320,17 +321,21 @@ function styleStack(el, d) {
   el.style.width = `min(${cap}, calc(var(--maxh) * ${ratio.toFixed(4)}))`;
   el.style.setProperty('--r', `${(r / sz.w) * 100}% / ${(r / sz.h) * 100}%`);
   el.classList.toggle('wide', isWide(d));
-  el.classList.toggle('many', d.cards.length > 1);
+  el.classList.toggle('many', d.cards.length > 1 && settings.peek);
 }
 
 // הכרטיסים הבאים בסדרה מציצים מאחורי הכרטיס הנוכחי, באותו צד
 function renderStack() {
   const stack = document.getElementById('stack');
+  const rowMode = settings.view === 'row';
+  stack.hidden = rowMode;
+  document.getElementById('cardRow').closest('.hs').hidden = !rowMode;
+  if (rowMode) { renderRow(); return; }
   styleStack(stack, state);
   stack.querySelectorAll('.behind').forEach(el => el.remove());
   const top = document.getElementById('card');
   const wide = isWide(state);
-  for (let i = 2; i >= 1; i--) {
+  for (let i = settings.peek ? 2 : 0; i >= 1; i--) {
     const c = state.cards[cardIdx + i];
     if (!c) continue;
     const el = document.createElement('div');
@@ -401,6 +406,7 @@ async function render() {
   buildSizePicker();
   buildPrintLayout();
   renderSeries();
+  renderSuggest();
   const nameEl = document.getElementById('designName');
   if (document.activeElement !== nameEl) nameEl.value = state.name || '';
   document.querySelectorAll('.kind-chip').forEach(b => b.classList.toggle('active', b.dataset.id === state.kind));
@@ -425,6 +431,7 @@ async function render() {
 
 // כל שינוי בעיצוב עובר כאן: שומר צעד לביטול, מצייר ושומר
 function changed() {
+  if (!keepSuggestion) suggestion = null;
   recordHistory();
   render();
   touch();
@@ -563,10 +570,14 @@ async function renderGallery(which) {
       item.querySelector('.gthumb').onclick = () => openDesign(d.id);
       add('פתיחה', '', () => openDesign(d.id));
       add('שכפול', 'btn-light', () => duplicateDesign(d.id));
-      add('לפח', 'btn-danger', () => trashDesign(d.id));
+      add('לפח', 'btn-danger', () => confirmThen({
+        title: 'להעביר את העיצוב לפח?', text: `"${designName(d)}" יעבור לפח, ואפשר לשחזר אותו משם במשך ${TRASH_DAYS} יום.`, ok: 'להעביר לפח', danger: true,
+      }, () => trashDesign(d.id)));
     } else {
       add('שחזור', '', () => restoreDesign(d.id));
-      add('מחיקה לצמיתות', 'btn-danger', b => confirmClick(b, () => deleteForever(d.id)));
+      add('מחיקה לצמיתות', 'btn-danger', () => confirmThen({
+        title: 'למחוק לצמיתות?', text: `"${designName(d)}" יימחק לגמרי, ולא יהיה אפשר להחזיר אותו.`, ok: 'למחוק לצמיתות', danger: true,
+      }, () => deleteForever(d.id)));
     }
     box.appendChild(item);
   }
@@ -617,13 +628,38 @@ function deleteForever(id) {
   toast('נמחק לצמיתות');
 }
 
-// פעולה שאי אפשר לבטל: לוחצים פעמיים כדי לא למחוק בטעות
-function confirmClick(btn, fn) {
-  if (btn.dataset.armed) return fn();
-  btn.dataset.armed = '1';
-  const old = btn.textContent;
-  btn.textContent = 'בטוח? ללחוץ שוב';
-  setTimeout(() => { delete btn.dataset.armed; btn.textContent = old; }, 3000);
+// ---------- חלון אישור ----------
+// לפני פעולה שמוחקת או משנה הרבה: חלון בעיצוב האתר עם "אישור" ו"ביטול". מחזיר true אם אישרו.
+function ask({ title, text = '', ok = 'אישור', cancel = 'ביטול', danger = false }) {
+  return new Promise(resolve => {
+    const el = document.getElementById('dialog');
+    el.querySelector('.dlg-title').textContent = title;
+    el.querySelector('.dlg-text').textContent = text;
+    el.querySelector('.dlg-text').hidden = !text;
+    const okB = el.querySelector('.dlg-ok'), noB = el.querySelector('.dlg-cancel');
+    okB.textContent = ok;
+    noB.textContent = cancel;
+    okB.className = 'btn btn-big-light dlg-ok ' + (danger ? 'btn-danger-strong' : 'btn-main');
+    el.classList.toggle('danger', danger);
+    const back = document.activeElement;
+    el.hidden = false;
+    okB.focus({ preventScroll: true });
+    const key = e => { if (e.key === 'Escape') done(false); };
+    const done = v => {
+      el.hidden = true;
+      document.removeEventListener('keydown', key);
+      okB.onclick = noB.onclick = el.onclick = null;
+      if (back && back.focus) back.focus({ preventScroll: true });
+      resolve(v);
+    };
+    document.addEventListener('keydown', key);
+    okB.onclick = () => done(true);
+    noB.onclick = () => done(false);
+    el.onclick = e => { if (e.target === el) done(false); };
+  });
+}
+async function confirmThen(opts, fn) {
+  if (await ask(opts)) fn();
 }
 
 // ---------- בניית העורך ----------
@@ -734,11 +770,15 @@ function rotateLayer(id) {
 }
 
 // לחיצה על עיצוב מוסיפה אותו לצד הנוכחי, ולחיצה נוספת מסירה אותו
-function toggleLayer(id) {
+async function toggleLayer(id) {
   const s = side();
-  const i = s.layers.indexOf(id);
-  if (i >= 0) s.layers.splice(i, 1);
-  else s.layers.push(id);
+  if (s.layers.includes(id)) {
+    const layer = LAYERS.find(l => l.id === id);
+    const ok = await ask({ title: 'להסיר את העיצוב?', text: `"${layer.name}" יוסר מה${SIDES[sideKey]} של הכרטיס. אפשר להחזיר אותו בלחיצה עליו, או עם ↶.`, ok: 'להסיר', danger: true });
+    if (!ok) return;
+    const i = s.layers.indexOf(id);
+    if (i >= 0) s.layers.splice(i, 1);
+  } else s.layers.push(id);
   changed();
 }
 
@@ -835,7 +875,11 @@ function buildPalettes() {
 function buildTextPos() {
   const box = document.getElementById('alignBtns');
   box.innerHTML = [['right', 'לימין'], ['center', 'באמצע'], ['left', 'לשמאל']]
-    .map(([a, l]) => `<button class="chip align-btn" data-a="${a}"><span class="align-ico a-${a}"><i></i><i></i><i></i></span>${l}</button>`).join('');
+    .map(([a, l]) => `<button class="chip align-btn" data-a="${a}"><span class="align-ico a-${a}"><i></i><i></i><i></i></span>${l}</button>`).join('') +
+    `<span class="chip-sep"></span>
+    <button class="chip move-btn" data-dy="-1" title="להזיז למעלה">▲ למעלה</button>
+    <button class="chip move-btn" data-dy="1" title="להזיז למטה">▼ למטה</button>
+    <button class="chip move-btn" data-dy="0" title="חזרה למקום המקורי">למקום</button>`;
   box.querySelectorAll('.align-btn').forEach(b => (b.onclick = () => { side().align = b.dataset.a; changed(); }));
   document.querySelectorAll('.move-btn').forEach(b => (b.onclick = () => {
     const d = Number(b.dataset.dy), s = side();
@@ -848,7 +892,9 @@ function buildTextPos() {
 // לחיצה על הכרטיס: אם לחצו על טקסט, פותחים אותו לעריכה
 function onCardTap(e) {
   // לפי המיקום של הציור עצמו, כך שהקשה עובדת גם כשהכרטיס מוגדל
-  const el = document.querySelector('#card svg') || document.getElementById('card');
+  const el = settings.view === 'row' ? document.querySelector('.row-card.current svg')
+    : document.querySelector('#card svg') || document.getElementById('card');
+  if (!el) return;
   const rect = el.getBoundingClientRect();
   const { w: W, h: H } = sizeOf(state);
   const x = ((e.clientX - rect.left) / rect.width) * W, y = ((e.clientY - rect.top) / rect.height) * H;
@@ -924,7 +970,9 @@ function renderSeries() {
   document.getElementById('prevCard').disabled = cardIdx === 0;
   document.getElementById('nextCard').disabled = cardIdx >= n - 1;
   document.getElementById('removeCard').hidden = !many;
-  document.getElementById('swipeHint').textContent = !many
+  document.getElementById('swipeHint').textContent = settings.view === 'row'
+    ? (many ? 'גוללים לצדדים כדי לעבור בין הכרטיסים' : '')
+    : !many
     ? 'החלקה על הכרטיס הופכת בין פנים לגב'
     : isWide(state) ? 'החלקה למעלה לכרטיס הבא, ולמטה לקודם' : 'החלקה ימינה לכרטיס הבא, ושמאלה לקודם';
   const hasBack = state.cards.some(c => !sideIsEmpty(c.sides.back));
@@ -947,37 +995,124 @@ function saveNow() {
   toast('נשמר ב"העיצובים שלי" ✓');
 }
 
-// ---------- הפתעה: הגרלת עיצוב לצד הנוכחי ----------
-// מגריל תבנית, לפעמים גם טקסטורה, סידור צבעים ומיקום, וצירוף גופנים. הטקסט נשאר.
-function surprise() {
+// ---------- הצעת עיצוב (רק כשאין עיצוב בצד) ----------
+// צירופים שנבחרו ביד: תבנית, טקסטורה שמתאימה לה וגופנים שהולכים יחד. בלי צירופים מקריים שמתנגשים.
+const SERIF = ['Frank Ruhl Libre', 'Heebo', 'Frank Ruhl Libre'];
+const BOLD = ['Suez One', 'Heebo', 'Frank Ruhl Libre'];
+const CLEAN = ['Frank Ruhl Libre', 'Heebo', 'Heebo'];
+const HAND = ['Amatic SC', 'Heebo', 'Amatic SC'];
+const RECIPES = [
+  { layers: ['ripples', 'speckle'], fonts: BOLD },
+  { layers: ['ripples', 'fadegrid'], fonts: SERIF },
+  { layers: ['ripples'], fonts: CLEAN },
+  { layers: ['arches', 'speckle'], fonts: BOLD },
+  { layers: ['arches'], fonts: SERIF },
+  { layers: ['sunrise'], fonts: ['Suez One', 'Frank Ruhl Libre', 'Heebo'] },
+  { layers: ['frame', 'speckle'], fonts: SERIF },
+  { layers: ['frame'], fonts: ['Frank Ruhl Libre', 'Frank Ruhl Libre', 'Amatic SC'] },
+  { layers: ['floating', 'speckle'], fonts: HAND },
+  { layers: ['hanging'], fonts: HAND },
+  { layers: ['hanging', 'speckle'], fonts: BOLD },
+  { layers: ['grid'], fonts: CLEAN },
+  { layers: ['grid', 'fadelines'], fonts: CLEAN },
+  { layers: ['pinwheel'], fonts: CLEAN },
+  { layers: ['sketch', 'fadelines'], fonts: CLEAN },
+  { layers: ['sketch-center', 'cornerlines'], fonts: SERIF },
+  { layers: ['scatter'], fonts: HAND },
+];
+// לגב: טקסטורה שקטה מאותה "משפחה" של הפנים (עיגולים או קווים)
+const FAMILY = { ripples: 'round', sunrise: 'round', arches: 'round', floating: 'round', hanging: 'round', frame: 'round',
+  grid: 'line', pinwheel: 'line', sketch: 'line', 'sketch-center': 'line', scatter: 'line' };
+const BACKS = { round: [['speckle'], ['cluster'], ['fadegrid']], line: [['fadelines'], ['cornerlines'], ['stripes']] };
+const familyOf = s => s.layers.map(id => FAMILY[id]).find(Boolean) || null;
+
+let suggestion = null; // ההצעה האחרונה, כדי לאפשר "הצעה אחרת"
+let keepSuggestion = false;
+const dismissed = new Set(); // צדדים שבהם בחרו "אבחר בעצמי"
+const dismissKey = () => `${state.id}|${sideKey}`;
+const suggestKey = () => `${state.id}|${cardIdx}|${sideKey}`;
+
+function suggestionPool() {
   const s = side();
-  const tpls = LAYERS.filter(l => l.group === 'tpl' && !s.layers.includes(l.id));
-  const texs = LAYERS.filter(l => l.group === 'tex');
-  const layers = [tpls[Math.floor(Math.random() * tpls.length)].id];
-  if (Math.random() < 0.6) layers.push(texs[Math.floor(Math.random() * texs.length)].id);
-  s.layers = layers;
+  const same = l => l.join() === s.layers.join();
+  if (sideKey === 'back') {
+    const front = curCard().sides.front;
+    const fam = familyOf(front);
+    const fonts = FIELD_KEYS.map(k => front.fields[k].font);
+    return (fam ? BACKS[fam] : [...BACKS.round, ...BACKS.line]).filter(l => !same(l)).map(layers => ({ layers, fonts }));
+  }
+  // אם בגב כבר יש עיצוב, מציעים לפנים עיצוב מאותה משפחה
+  const fam = familyOf(curCard().sides.back);
+  let pool = RECIPES.filter(r => !same(r.layers));
+  if (fam && sideKey === 'front') {
+    const near = pool.filter(r => FAMILY[r.layers[0]] === fam);
+    if (near.length) pool = near;
+  }
+  return pool;
+}
+
+function suggestDesign() {
+  const s = side();
+  const pool = suggestionPool();
+  const r = pool[Math.floor(Math.random() * pool.length)];
+  s.layers = r.layers.slice();
   s.rot = {};
-  s.seed = 1 + Math.floor(Math.random() * 1e6);
-  const combos = FONT_COMBOS.slice();
-  // אם יש גופנים שלכם, הם נכנסים להגרלה של הכותרת
-  for (const name of [...MY_FONTS.map(f => f.name), ...uploadedFonts]) combos.push([name, 'Heebo', name]);
-  const combo = combos[Math.floor(Math.random() * combos.length)];
-  FIELD_KEYS.forEach((key, i) => (s.fields[key].font = combo[i]));
+  s.seed = 0; // הצבעים כפי שתוכננו בתבנית
   s.color = null;
+  FIELD_KEYS.forEach((key, i) => (s.fields[key].font = r.fonts[i] || null));
+  suggestion = { key: suggestKey() };
+  keepSuggestion = true;
   buildFields();
   buildColors();
   changed();
+  keepSuggestion = false;
 }
 
-// משנה רק את סידור הצבעים (ואת הפיזור הפנימי של הטקסטורות)
+// הפס שמתחת לכרטיס: "ליצור עבורך עיצוב?" כשהצד ריק, ו"הצעה אחרת" מיד אחרי הצעה
+function renderSuggest() {
+  const el = document.getElementById('suggest');
+  const s = side();
+  const empty = !s.layers.length;
+  document.getElementById('suggestBtn').hidden = !empty;
+  let mode = '';
+  if (suggestion && suggestion.key === suggestKey() && !empty) mode = 'made';
+  else if (empty && !dismissed.has(dismissKey())) mode = 'offer-' + sideKey;
+  el.hidden = !mode;
+  if (el.dataset.mode === mode) return;
+  el.dataset.mode = mode;
+  if (!mode) { el.innerHTML = ''; return; }
+  el.innerHTML = mode === 'made'
+    ? `<span class="sg-text"><b>איך זה?</b><span class="sg-long"> אפשר לבקש הצעה אחרת</span></span>
+       <span class="sg-btns"><button class="btn btn-light sg-again">הצעה אחרת</button><button class="btn btn-main sg-ok">מתאים לי ✓</button></span>`
+    : `<span class="sg-text"><b class="sg-long">${sideKey === 'back' ? 'הגב ריק.' : 'עוד אין עיצוב.'} </b>${sideKey === 'back' ? 'ליצור לגב עיצוב מתאים?' : 'ליצור עבורך עיצוב?'}</span>
+       <span class="sg-btns"><button class="btn btn-main sg-yes">כן, ליצור</button><button class="btn btn-light sg-no">אבחר בעצמי</button></span>`;
+  const on = (sel, fn) => { const b = el.querySelector(sel); if (b) b.onclick = fn; };
+  on('.sg-yes', suggestDesign);
+  on('.sg-again', suggestDesign);
+  on('.sg-ok', () => { suggestion = null; renderSuggest(); });
+  on('.sg-no', () => { dismissed.add(dismissKey()); renderSuggest(); showStep('design'); });
+}
+
+// ערבוב צבעים: מחליף בין צבעי הצורות בצד הזה. הצורות, הטקסט וערכת הצבעים נשארים.
 function shuffle() {
-  side().seed = 1 + Math.floor(Math.random() * 1e6);
-  changed();
+  if (!side().layers.length) return toast('אין עדיין עיצוב בצד הזה לערבב בו צבעים');
+  confirmThen({
+    title: 'לערבב את הצבעים?',
+    text: 'הצבעים של הצורות בצד הזה יתחלפו ביניהם באקראי (למשל מה שהיה כתום יהפוך לחום). הצורות, הטקסט וערכת הצבעים נשארים. אפשר לחזור אחורה עם ↶.',
+    ok: 'לערבב',
+  }, () => {
+    side().seed = 1 + Math.floor(Math.random() * 1e6);
+    changed();
+  });
 }
 
 function clearSide() {
-  side().layers = [];
-  changed();
+  if (!side().layers.length) return;
+  confirmThen({ title: 'להסיר את כל העיצובים?', text: `כל הצורות והטקסטורות יוסרו מה${SIDES[sideKey]} של הכרטיס. הטקסט נשאר. אפשר לחזור אחורה עם ↶.`, ok: 'להסיר הכל', danger: true }, () => {
+    side().layers = [];
+    dismissed.add(dismissKey());
+    changed();
+  });
 }
 
 function toast(msg, ms = 2500) {
@@ -1497,6 +1632,202 @@ function updateBackupAge() {
   el.textContent = `גיבוי אחרון: ${days < 1 ? 'היום' : days === 1 ? 'אתמול' : `לפני ${days} ימים`}.`;
 }
 
+// ---------- הגדרות תצוגה ----------
+// נשמרות בחשבון של המשתמש המחובר (Firestore, users/{uid}.settings). לאורח הן נשמרות רק עד שסוגרים את הדף.
+const DEFAULT_SETTINGS = { theme: 'warm', mode: 'day', view: 'stack', cardSize: 'm', shadow: 'soft', peek: true };
+let settings = { ...DEFAULT_SETTINGS };
+const SETTING_GROUPS = [
+  { key: 'mode', label: 'יום או לילה', opts: [['day', '☀ יום'], ['night', '☾ לילה'], ['auto', 'לפי המכשיר']] },
+  { key: 'view', label: 'איך רואים את הכרטיסים', opts: [['stack', 'ערימה, כרטיס אחד בכל פעם'], ['row', 'שורה נגללת, כל הכרטיסים זה לצד זה']] },
+  { key: 'cardSize', label: 'גודל הכרטיס במסך', opts: [['s', 'קטן'], ['m', 'רגיל'], ['l', 'גדול']] },
+  { key: 'shadow', label: 'צל לכרטיס', opts: [['none', 'בלי צל'], ['soft', 'צל רך'], ['deep', 'צל בולט']] },
+  { key: 'peek', label: 'בערימה: הכרטיסים הבאים מציצים מאחור', opts: [[true, 'להציג'], [false, 'להסתיר']] },
+];
+const SHADOWS = {
+  none: 'none',
+  soft: '0 12px 34px color-mix(in srgb, var(--shade) 25%, transparent)',
+  deep: '0 22px 50px color-mix(in srgb, var(--shade) 42%, transparent), 0 4px 10px color-mix(in srgb, var(--shade) 25%, transparent)',
+};
+const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+
+function applySettings(redraw = true) {
+  const root = document.documentElement;
+  const pal = (PALETTES.find(p => p.id === settings.theme) || PALETTES[0]).colors;
+  for (const k of Object.keys(pal)) root.style.setProperty('--p-' + k, pal[k]);
+  const night = settings.mode === 'night' || (settings.mode === 'auto' && darkQuery.matches);
+  root.classList.toggle('night', night);
+  root.style.setProperty('--card-k', { s: 0.78, m: 1, l: 1.22 }[settings.cardSize] || 1);
+  root.style.setProperty('--card-shadow', SHADOWS[settings.shadow] || SHADOWS.soft);
+  const meta = document.querySelector('meta[name=theme-color]');
+  if (meta) meta.content = night ? getComputedStyle(root).getPropertyValue('--p-dark').trim() : pal.orange;
+  document.body.classList.toggle('view-row', settings.view === 'row');
+  if (redraw) { buildColors(); render(); }
+}
+
+function saveSettings() {
+  clearTimeout(saveSettings.t);
+  if (account !== 'user') return;
+  saveSettings.t = setTimeout(() => Cloud.setMeta({ settings }).catch(e => console.warn('שמירת ההגדרות נכשלה', e)), 600);
+}
+
+function setSetting(key, value) {
+  settings[key] = value;
+  applySettings();
+  buildSettings();
+  saveSettings();
+}
+
+function buildSettings() {
+  const body = document.getElementById('settingsBody');
+  const theme = `<div class="label-line">ערכת הצבעים של האתר</div>
+    <div class="set-row palettes" data-key="theme">${PALETTES.map(p => `<button class="palette${p.id === settings.theme ? ' active' : ''}" data-v="${p.id}">
+      <span class="pal-dots">${['orange', 'rust', 'peach', 'dark'].map(k => `<i style="background:${p.colors[k]}"></i>`).join('')}</span>
+      <span>${p.name}</span></button>`).join('')}</div>`;
+  const groups = SETTING_GROUPS.map(g => `<div class="label-line">${g.label}</div>
+    <div class="set-row chips" data-key="${g.key}">${g.opts.map(([v, l]) =>
+      `<button class="chip${settings[g.key] === v ? ' active' : ''}" data-v="${v}">${l}</button>`).join('')}</div>`).join('');
+  // שומרים על מיקום הגלילה של כל שורה כשבונים מחדש
+  const keep = {};
+  body.querySelectorAll('.set-row').forEach(r => (keep[r.dataset.key] = r.scrollLeft));
+  body.innerHTML = theme + groups;
+  body.querySelectorAll('.set-row').forEach(row => {
+    hscroll(row);
+    if (keep[row.dataset.key]) row.scrollLeft = keep[row.dataset.key];
+    row.querySelectorAll('button[data-v]').forEach(b => (b.onclick = () => {
+      const raw = b.dataset.v;
+      setSetting(row.dataset.key, raw === 'true' ? true : raw === 'false' ? false : raw);
+    }));
+  });
+  document.getElementById('settingsNote').textContent = account === 'user'
+    ? 'ההגדרות נשמרות בחשבון שלכם, ויחכו לכם בכל מכשיר.'
+    : 'במצב אורח ההגדרות נשמרות רק עד שסוגרים את הדף.';
+}
+
+function openSettings(open = true) {
+  const el = document.getElementById('settings');
+  if (open) buildSettings();
+  el.hidden = !open;
+}
+
+function setupSettings() {
+  document.getElementById('settingsBtn').onclick = e => { e.stopPropagation(); openSettings(); };
+  document.getElementById('settingsClose').onclick = () => openSettings(false);
+  document.getElementById('settingsDone').onclick = () => openSettings(false);
+  document.getElementById('settings').onclick = e => { if (e.target.id === 'settings') openSettings(false); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.getElementById('settings').hidden) openSettings(false); });
+  darkQuery.addEventListener('change', () => { if (settings.mode === 'auto') applySettings(); });
+}
+
+// ---------- שורות שגוללים לצדדים ----------
+// כל קבוצת אפשרויות היא שורה אחת. הקצוות מתעמעמים כשיש עוד מה לראות, ובמחשב יש חצים ללחיצה.
+function hscroll(el) {
+  if (el.parentElement.classList.contains('hs')) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'hs';
+  el.parentNode.insertBefore(wrap, el);
+  wrap.appendChild(el);
+  el.classList.add('hs-track');
+  // בכיוון מימין לשמאל: ההתחלה בימין, וגלילה "קדימה" היא שמאלה
+  const arrow = (cls, label, dir) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'hs-arrow ' + cls;
+    b.setAttribute('aria-label', label);
+    b.tabIndex = -1;
+    b.onclick = e => { e.stopPropagation(); el.scrollBy({ left: dir * Math.max(140, el.clientWidth * 0.7), behavior: 'smooth' }); };
+    wrap.appendChild(b);
+  };
+  arrow('hs-start', 'הקודמים', 1);
+  arrow('hs-end', 'הבאים', -1);
+  const update = () => {
+    const max = el.scrollWidth - el.clientWidth;
+    const pos = Math.abs(el.scrollLeft);
+    wrap.classList.toggle('can-start', pos > 2);
+    wrap.classList.toggle('can-end', max - pos > 2);
+  };
+  el.addEventListener('scroll', update, { passive: true });
+  new ResizeObserver(update).observe(el);
+  new MutationObserver(() => requestAnimationFrame(update)).observe(el, { childList: true });
+  requestAnimationFrame(update);
+}
+function setupScrollRows() {
+  for (const id of ['kindPicker', 'corners', 'palettes', 'alignBtns', 'colors', 'printLayout', 'layerRow', 'cardRow'])
+    hscroll(document.getElementById(id));
+  setupRowScroll();
+}
+
+// ---------- תצוגת שורה: כל הכרטיסים בסדרה זה לצד זה ----------
+function renderRow() {
+  const row = document.getElementById('cardRow');
+  const sz = sizeOf(state);
+  const r = cornerRadius(state);
+  row.style.setProperty('--ratio', (sz.w / sz.h).toFixed(4));
+  row.style.setProperty('--r', `${(r / sz.w) * 100}% / ${(r / sz.h) * 100}%`);
+  while (row.children.length > state.cards.length) row.lastChild.remove();
+  while (row.children.length < state.cards.length) {
+    const it = document.createElement('div');
+    it.className = 'row-card';
+    row.appendChild(it);
+  }
+  const common = JSON.stringify([state.size, state.palette, state.corners, state.bleed, sideKey]);
+  [...row.children].forEach((it, i) => {
+    const s = state.cards[i].sides[sideKey];
+    const cur = i === cardIdx;
+    // מציירים מחדש רק כרטיס שהשתנה
+    const key = common + JSON.stringify(s) + (cur ? '|cur|' + focusField : '');
+    if (it.dataset.key !== key) {
+      it.innerHTML = cardSvg(state, s, cur ? { focus: focusField, guide: !!state.bleed } : {}) +
+        (state.cards.length > 1 ? `<span class="row-num">${i + 1}</span>` : '');
+      it.dataset.key = key;
+    }
+    it.dataset.i = i;
+    it.classList.toggle('current', cur);
+  });
+  if (row.dataset.shown !== String(cardIdx) || row.dataset.design !== state.id) {
+    const first = row.dataset.design !== state.id;
+    row.dataset.shown = cardIdx;
+    row.dataset.design = state.id;
+    scrollRowTo(cardIdx, !first);
+  }
+}
+let rowLock = 0;
+function scrollRowTo(i, smooth) {
+  const row = document.getElementById('cardRow');
+  const it = row.children[i];
+  if (!it) return;
+  rowLock = Date.now() + (smooth ? 700 : 100);
+  // לפי המיקום על המסך, כך שזה עובד גם בכיוון מימין לשמאל
+  const r = it.getBoundingClientRect(), rr = row.getBoundingClientRect();
+  row.scrollBy({ left: r.left + r.width / 2 - (rr.left + rr.width / 2), behavior: smooth ? 'smooth' : 'auto' });
+}
+function setupRowScroll() {
+  const row = document.getElementById('cardRow');
+  // לחיצה על כרטיס אחר עוברת אליו. לחיצה על הכרטיס הנוכחי פותחת את הטקסט שעליו לעריכה.
+  row.addEventListener('click', e => {
+    const it = e.target.closest('.row-card');
+    if (!it) return;
+    const i = Number(it.dataset.i);
+    if (i === cardIdx) onCardTap(e);
+    else goCard(i);
+  });
+  // כשמפסיקים לגלול, הכרטיס שבאמצע הופך לכרטיס שעורכים
+  let t = 0;
+  row.addEventListener('scroll', () => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      if (Date.now() < rowLock || settings.view !== 'row') return;
+      const mid = row.getBoundingClientRect().left + row.clientWidth / 2;
+      let best = cardIdx, bestD = Infinity;
+      [...row.children].forEach((it, i) => {
+        const r = it.getBoundingClientRect();
+        const d = Math.abs(r.left + r.width / 2 - mid);
+        if (d < bestD) { bestD = d; best = i; }
+      });
+      if (best !== cardIdx) { row.dataset.shown = best; goCard(best); }
+    }, 140);
+  }, { passive: true });
+}
+
 // ---------- התקנה כאפליקציה ----------
 let installEvent = null;
 function setupInstall() {
@@ -1532,7 +1863,7 @@ function setupSwipe() {
   document.addEventListener('touchstart', e => {
     const t = e.target;
     // לא מפריעים לכתיבה, לרשימות נפתחות ולערימת הכרטיסים
-    if (e.touches.length !== 1 || t.closest('textarea, input, .dd-menu, .dd.open, #stack, .layer-row')) { x0 = null; return; }
+    if (e.touches.length !== 1 || t.closest('textarea, input, .dd-menu, .dd.open, #stack, .layer-row, .hs-track, .modal')) { x0 = null; return; }
     x0 = e.touches[0].clientX;
     y0 = e.touches[0].clientY;
     t0 = Date.now();
@@ -1841,6 +2172,7 @@ async function enterUser(user) {
     if (fromGuest.length) persist(...fromGuest);
     for (const [name, data] of guestFonts) Cloud.saveFont(name, data).catch(() => {});
     lastBackup = meta.lastBackup || 0;
+    if (meta.settings) { settings = { ...DEFAULT_SETTINGS, ...meta.settings }; applySettings(false); }
     await restoreUploadedFonts();
     let imported = 0;
     try { imported = await importLegacy(); }
@@ -1906,6 +2238,9 @@ function startFresh() {
 // ---------- הפעלה ----------
 async function init() {
   for (const d of designs) if (!SIZES.some(s => s.id === d.size)) d.size = 'a6';
+  applySettings(false);
+  setupScrollRows();
+  setupSettings();
   buildSelects();
   buildLayers();
   buildPalettes();
@@ -1950,13 +2285,16 @@ async function init() {
   document.getElementById('addCard').onclick = addCard;
   // החיצים עושים את אותה תנועה כמו ההחלקה
   const arrowMove = dir => {
+    if (settings.view === 'row') return goCard(cardIdx + dir);
     const wide = isWide(state);
     moveCard(dir, wide ? 'y' : 'x', wide ? -dir : dir);
   };
   document.getElementById('prevCard').onclick = () => arrowMove(-1);
   document.getElementById('nextCard').onclick = () => arrowMove(1);
-  document.getElementById('removeCard').onclick = e => confirmClick(e.currentTarget, removeCard);
-  document.getElementById('surprise').onclick = surprise;
+  document.getElementById('removeCard').onclick = () => confirmThen({
+    title: 'להסיר את הכרטיס מהסדרה?', text: `כרטיס ${cardIdx + 1}, פנים וגב, יוסר מהסדרה. אפשר לחזור אחורה עם ↶.`, ok: 'להסיר את הכרטיס', danger: true,
+  }, removeCard);
+  document.getElementById('suggestBtn').onclick = () => suggestDesign();
   document.getElementById('shuffle').onclick = shuffle;
   document.getElementById('clearSide').onclick = clearSide;
   const startNew = () => {
@@ -1964,7 +2302,9 @@ async function init() {
     toast('עיצוב חדש. הקודמים שמורים ב"העיצובים שלי"');
   };
   document.getElementById('newDesign2').onclick = startNew;
-  document.getElementById('emptyTrash').onclick = e => confirmClick(e.currentTarget, () => {
+  document.getElementById('emptyTrash').onclick = () => confirmThen({
+    title: 'לרוקן את הפח?', text: 'כל העיצובים שבפח יימחקו לגמרי, ולא יהיה אפשר להחזיר אותם.', ok: 'לרוקן את הפח', danger: true,
+  }, () => {
     removeFromCloud(designs.filter(d => d.deleted).map(d => d.id));
     designs = designs.filter(d => !d.deleted);
     refreshGallery('trash');
