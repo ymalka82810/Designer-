@@ -511,53 +511,26 @@ function updateHistoryBtns() {
 // ---------- שלבי העריכה (לשוניות) ----------
 let currentStep = 'kind';
 // ---------- מעברים חלקים ----------
-// העבודה הכבדה (ציור הכרטיס, הגלריה) נעשית קודם, כשהמסך עדיין מראה את המצב הקודם.
-// רק אחרי שהיא נגמרה מתחילה התנועה, ורק ב-transform ו-opacity (Web Animations), כך שהדפדפן
-// מריץ אותה בלי לעצור באמצע. האזור הקודם נשאר במקומו ויוצא בעדינות בזמן שהחדש נכנס.
+// מעבר רך ופשוט: התוכן הקודם דוהה במקומו, ואז החדש מופיע בדהייה עם תזוזה קטנה.
+// רק opacity ו-transform (Web Animations), בלי להזיז אלמנטים ממקומם ובלי שכבות זמניות,
+// כך ששום דבר לא "קופץ" בצדדים. העבודה הכבדה (ציור הכרטיס, הגלריה) נעשית כשהמסך שקוף.
 const EASE = 'cubic-bezier(.2, .8, .2, 1)';
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const OFFSET = { 'from-left': [-1, 0], 'from-right': [1, 0], rise: [0, 1] };
-let pendingSlide = null;
-function slideIn(el, dir, oldEl) {
-  if (pendingSlide) pendingSlide();
+function slideIn(el, dir) {
   if (!el || !OFFSET[dir] || reducedMotion()) return;
   const [dx, dy] = OFFSET[dir];
-  let ghost = null;
-  if (oldEl) {
-    // האזור הקודם "מוקפא" במקום שבו הוא נראה עכשיו, מעל הכל, עד שהוא דוהה
-    const r = oldEl.getBoundingClientRect();
-    oldEl.hidden = false;
-    ghost = oldEl;
-    Object.assign(ghost.style, { position: 'fixed', top: r.top + 'px', left: r.left + 'px', width: r.width + 'px', margin: '0', zIndex: '3', pointerEvents: 'none' });
-    ghost.classList.add('leaving');
-    ghost.inert = true;
-  }
-  el.style.opacity = '0';
-  document.body.classList.add('sliding');
-  let anims = [], done = false;
-  const finish = () => {
-    if (done) return; done = true; pendingSlide = null;
-    cancelAnimationFrame(raf);
-    anims.forEach(a => a.cancel());
-    el.style.opacity = '';
-    if (ghost) { ghost.removeAttribute('style'); ghost.classList.remove('leaving'); ghost.inert = false; ghost.hidden = ghost.id !== 'view-' + currentView; }
-    document.body.classList.remove('sliding');
-  };
-  pendingSlide = finish;
-  // שני פריימים: הראשון מצייר את התוכן החדש (שקוף), השני מתחיל את התנועה
-  let raf = requestAnimationFrame(() => (raf = requestAnimationFrame(() => {
-    el.style.opacity = '';
-    const enter = el.animate([
-      { transform: `translate3d(${dx * 34}px, ${dy * 22}px, 0)`, opacity: 0 },
-      { transform: 'none', opacity: 1 },
-    ], { duration: 420, easing: EASE });
-    anims.push(enter);
-    if (ghost) anims.push(ghost.animate([
-      { transform: 'none', opacity: 1 },
-      { transform: `translate3d(${-dx * 26}px, ${-dy * 10}px, 0)`, opacity: 0 },
-    ], { duration: 240, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' }));
-    enter.finished.then(finish, () => {});
-  })));
+  el.getAnimations().forEach(a => a.cancel());
+  el.animate([
+    { transform: `translate3d(${dx * 14}px, ${dy * 12}px, 0)`, opacity: 0 },
+    { transform: 'none', opacity: 1 },
+  ], { duration: 320, easing: EASE });
+}
+function fadeOut(el) {
+  if (!el || reducedMotion()) return Promise.resolve();
+  el.getAnimations().forEach(a => a.cancel());
+  const a = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: 'ease-in', fill: 'forwards' });
+  return a.finished.then(() => a, () => a);
 }
 const STEP_ORDER = () => [...document.querySelectorAll('.step-tab')].map(b => b.dataset.step);
 
@@ -581,21 +554,26 @@ function showView(name, anim, fromHistory) {
     const a = VIEW_ORDER.indexOf(currentView), b = VIEW_ORDER.indexOf(name);
     anim = a < 0 || b < 0 ? 'rise' : b > a ? 'from-left' : 'from-right';
   }
-  if (pendingSlide) pendingSlide();
-  const oldEl = name !== currentView ? document.getElementById('view-' + currentView) : null;
+  const changed = name !== currentView;
   currentView = name;
-  for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== 'view-' + name;
+  const token = showView.token = (showView.token || 0) + 1;
   for (const t of document.querySelectorAll('.tab')) t.classList.toggle('active', t.dataset.view === name);
   document.getElementById('accountBtn').classList.toggle('active', name === 'settings');
-  // בהגדרות מסתירים את פס האזורים: חוזרים בלחיצה על כפתור המשתמש (שמראה אז עט)
-  document.body.classList.toggle('in-settings', name === 'settings');
   setAccountTitle();
-  if (name === 'settings') buildSettingsPage();
-  if (name === 'mine' || name === 'trash') renderGallery(name);
-  if (name === 'edit') render();
-  updateCounts();
-  if (oldEl) slideIn(document.getElementById('view-' + name), anim, oldEl);
-  window.scrollTo(0, 0);
+  const oldEl = changed ? document.querySelector('.view:not([hidden])') : null;
+  const swap = fade => {
+    if (token !== showView.token) return;   // בינתיים נבחר אזור אחר
+    for (const v of document.querySelectorAll('.view')) { v.getAnimations().forEach(a => a.cancel()); v.hidden = v.id !== 'view-' + name; }
+    // בהגדרות מסתירים את פס האזורים: חוזרים בלחיצה על כפתור המשתמש (שמראה אז עט)
+    document.body.classList.toggle('in-settings', name === 'settings');
+    if (name === 'settings') buildSettingsPage();
+    if (name === 'mine' || name === 'trash') renderGallery(name);
+    if (name === 'edit') render();
+    updateCounts();
+    window.scrollTo(0, 0);
+    if (oldEl) slideIn(document.getElementById('view-' + name), anim);
+  };
+  if (oldEl && oldEl.id !== 'view-' + name) fadeOut(oldEl).then(swap); else swap();
 }
 
 function setAccountTitle() {

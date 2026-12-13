@@ -128,7 +128,7 @@ test('מעבר חלק בין אזורים, שלבים ולשוניות הגדר�
   await page.evaluate(() => {
     window._anims = [];
     const orig = Element.prototype.animate;
-    Element.prototype.animate = function (k, o) { window._anims.push((this.id || this.className) + (this.classList.contains('leaving') ? ':out' : ':in')); return orig.call(this, k, o); };
+    Element.prototype.animate = function (k, o) { window._anims.push((this.id || this.className) + (k.length === 2 && k[0].opacity === 1 ? ':out' : ':in')); return orig.call(this, k, o); };
   });
   for (const sel of ['.tab[data-view=mine]', '.tab[data-view=edit]', '.step-tab[data-step=text]', '#accountBtn', '.set-tab[data-s=colors]']) {
     await page.click(sel);
@@ -141,8 +141,9 @@ test('מעבר חלק בין אזורים, שלבים ולשוניות הגדר�
   // בסוף המעבר רק אזור אחד גלוי, בלי סגנונות שנשארו תלויים
   await page.waitForTimeout(600);
   await expect(page.locator('.view:not([hidden])')).toHaveCount(1);
-  expect(await page.evaluate(() => document.getElementById('view-edit').getAttribute('style'))).toBeNull();
-  expect(await page.evaluate(() => document.body.classList.contains('sliding'))).toBe(false);
+  // ושום דבר לא בולט הצידה ומרחיב את הדף בזמן המעבר
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(await page.evaluate(() => document.querySelector('.view:not([hidden])').getAnimations().length)).toBe(0);
   expect(errors).toEqual([]);
 });
 
@@ -157,4 +158,14 @@ test('כשהמכשיר מבקש פחות תנועה, אין אנימציית מ�
   expect(await page.evaluate(() => window._n)).toBe(0);
   expect(errors).toEqual([]);
   await ctx.close();
+});
+
+test('מעבר מהיר הלוך וחזור לא משאיר מסך שקוף', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => { showView('mine'); showView('edit'); showView('trash'); showView('edit'); });
+  await page.waitForTimeout(700);
+  await expect(page.locator('#view-edit')).toBeVisible();
+  await expect(page.locator('.view:not([hidden])')).toHaveCount(1);
+  expect(await page.evaluate(() => getComputedStyle(document.getElementById('view-edit')).opacity)).toBe('1');
+  expect(errors).toEqual([]);
 });
