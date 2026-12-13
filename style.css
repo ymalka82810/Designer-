@@ -661,10 +661,7 @@ button { font-family: inherit; }
 .print-area { display: none; }
 
 /* אנימציית מעבר בין אזורים והיפוך כרטיס */
-/* המעברים עצמם רצים ב-app.js (slideIn). בזמן מעבר עוצרים את תנועת הרקע כדי לא להעמיס */
-body.sliding .bgm { animation-play-state: paused; }
-.view.leaving { will-change: transform, opacity; }
-.view.leaving, .view.leaving * { pointer-events: none !important; }
+/* המעברים בין האזורים רצים ב-app.js (fadeOut, slideIn) */
 @keyframes flip { 0% { transform: rotateY(90deg); } 100% { transform: none; } }
 .card.flip { animation: flip .35s ease-out; }
 .swipe-hint { display: none; text-align: center; font-size: 14px; color: var(--brown); margin: 8px 0 0; }
