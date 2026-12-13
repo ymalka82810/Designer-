@@ -11,7 +11,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="כרטיסים">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=20261213140000">
+  <link rel="stylesheet" href="style.css?v=20261213105500">
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
 </head>
 <body>
@@ -219,10 +219,30 @@
   <div id="toast" class="toast" hidden></div>
   <div id="printArea" class="print-area"></div>
 
-  <script src="firebase-config.js?v=20261213140000"></script>
-  <script src="cloud.js?v=20261213140000"></script>
-  <script src="fonts.js?v=20261213140000"></script>
-  <script src="templates.js?v=20261213140000"></script>
-  <script src="app.js?v=20261213140000"></script>
+  <!-- אם משהו נשבר בטעינה: הודעה עם כפתור רענון, במקום מסך תקוע -->
+  <script>
+    (function () {
+      var t0 = Date.now();
+      function crash() {
+        if (document.getElementById('crash') || Date.now() - t0 > 15000) return; // רק תקלה בזמן הטעינה
+        var d = document.createElement('div');
+        d.id = 'crash';
+        d.className = 'crash';
+        d.innerHTML = '<b>משהו השתבש בטעינת האתר.</b> בדרך כלל רענון מתקן את זה.<button type="button">רענון</button>';
+        d.querySelector('button').onclick = function () { location.reload(); };
+        document.body.appendChild(d);
+      }
+      window.addEventListener('error', function (e) { if (e.filename && e.filename.indexOf(location.origin) === 0) crash(); });
+      window.addEventListener('unhandledrejection', function (e) {
+        var st = (e.reason && e.reason.stack) || '';
+        if (e.reason instanceof TypeError || st.indexOf(location.origin) >= 0) crash();
+      });
+    })();
+  </script>
+  <script src="firebase-config.js?v=20261213105500"></script>
+  <script src="cloud.js?v=20261213105500"></script>
+  <script src="fonts.js?v=20261213105500"></script>
+  <script src="templates.js?v=20261213105500"></script>
+  <script src="app.js?v=20261213105500"></script>
 </body>
 </html>

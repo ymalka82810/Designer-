@@ -3,3 +3,6 @@
 !icons/*
 *.pdf
 *-debug.log
+node_modules/
+test-results/
+playwright-report/
