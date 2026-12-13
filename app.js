@@ -10,9 +10,6 @@ const CORNERS = [
   { label: 'מעוגלות הרבה', r: 85 },
 ];
 const LINE_HEIGHT = 1.35;
-const DESIGNS_KEY = 'card-studio-designs';
-const CURRENT_KEY = 'card-studio-current';
-const OLD_KEY = 'card-studio-v1';
 const TRASH_DAYS = 30; // אחרי כמה ימים עיצוב בפח נמחק לגמרי
 
 // ---------- עיצובים ושמירה ----------
@@ -55,35 +52,49 @@ function upgrade(d) {
     deleted: d.deleted || null, saved: true, kind: d.kind || 'greeting', size: d.size || 'a6' });
 }
 
-function loadDesigns() {
-  try {
-    const list = JSON.parse(localStorage.getItem(DESIGNS_KEY));
-    if (Array.isArray(list)) return list.map(upgrade);
-  } catch (e) {}
-  try {
-    const old = JSON.parse(localStorage.getItem(OLD_KEY));
-    if (old && old.fields) return [upgrade(old)];
-  } catch (e) {}
-  return [];
-}
-
-let designs = loadDesigns()
-  // מנקים מהפח עיצובים ישנים
-  .filter(d => !d.deleted || Date.now() - d.deleted < TRASH_DAYS * 864e5);
-
-let state = designs.find(d => d.id === localStorage.getItem(CURRENT_KEY) && !d.deleted) || newDesign();
+// העיצובים לא נשמרים בדפדפן: למשתמש מחובר הם נטענים מהענן (cloud.js), ולאורח הם קיימים רק עד שסוגרים את הדף
+let designs = [];
+let state = newDesign();
+let account = null; // null = עוד לא נבחר, 'guest' = אורח, 'user' = מחובר עם גוגל
 let focusField = null; // הטקסט שעורכים עכשיו, מסומן על הכרטיס
 let sideKey = 'front'; // הצד שעורכים עכשיו
 let cardIdx = 0; // הכרטיס שעורכים עכשיו (בסדרה)
 const curCard = () => state.cards[Math.min(cardIdx, state.cards.length - 1)];
 const side = () => curCard().sides[sideKey];
 const uploadedFonts = [];
+const uploadedFontData = {}; // שם גופן -> הקובץ, לקובץ הגיבוי
 
-function persist() {
-  try {
-    localStorage.setItem(DESIGNS_KEY, JSON.stringify(designs));
-    localStorage.setItem(CURRENT_KEY, state.id);
-  } catch (e) { toast('אין מספיק מקום לשמירה בדפדפן'); }
+// ---------- שמירה בענן ----------
+// כל שינוי מסמן את העיצוב כ"לשמירה", והשמירה עצמה יוצאת שנייה אחרי השינוי האחרון
+const dirty = new Set();
+let lastSaveError = 0;
+function persist(...list) {
+  if (account !== 'user') return;
+  for (const d of list.length ? list : [state]) if (d && d.saved) dirty.add(d.id);
+  clearTimeout(persist.t);
+  persist.t = setTimeout(flushSaves, 1000);
+}
+async function flushSaves() {
+  clearTimeout(persist.t);
+  if (account !== 'user' || !dirty.size) return;
+  const ids = [...dirty];
+  dirty.clear();
+  await Promise.all(ids.map(async id => {
+    const d = designs.find(x => x.id === id);
+    if (!d) return;
+    try { await Cloud.saveDesign(d); }
+    catch (e) {
+      console.warn('השמירה בענן נכשלה', e);
+      dirty.add(id);
+      if (Date.now() - lastSaveError > 15000) { lastSaveError = Date.now(); toast('השמירה בענן לא הצליחה. ננסה שוב עוד רגע', 4000); }
+      clearTimeout(persist.t);
+      persist.t = setTimeout(flushSaves, 8000);
+    }
+  }));
+}
+function removeFromCloud(ids) {
+  if (account !== 'user') return;
+  for (const id of ids) { dirty.delete(id); Cloud.deleteDesign(id).catch(e => console.warn('המחיקה בענן נכשלה', e)); }
 }
 
 // נקרא אחרי כל שינוי בעיצוב הפתוח: שומר אותו אוטומטית
@@ -116,33 +127,20 @@ async function loadMyFonts() {
   }
 }
 
-// גופנים שנטענו מהמחשב נשמרים בדפדפן (IndexedDB) כדי שיישארו גם אחרי רענון
-function fontDb() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open('card-studio-fonts', 1);
-    req.onupgradeneeded = () => req.result.createObjectStore('fonts', { keyPath: 'name' });
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
+// גופנים שנטענו מהמחשב נשמרים בענן של המשתמש המחובר (לא בדפדפן)
 async function saveUploadedFont(name, data) {
-  const db = await fontDb();
-  db.transaction('fonts', 'readwrite').objectStore('fonts').put({ name, data });
+  if (account === 'user') await Cloud.saveFont(name, data);
 }
 async function restoreUploadedFonts() {
+  if (account !== 'user') return;
   try {
-    const db = await fontDb();
-    const all = await new Promise((resolve, reject) => {
-      const req = db.transaction('fonts').objectStore('fonts').getAll();
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-    for (const { name, data } of all) await addFontFace(name, data);
+    for (const { name, data } of await Cloud.loadFonts()) await addFontFace(name, data);
   } catch (e) { console.warn('לא הצלחתי לשחזר גופנים', e); }
 }
 async function addFontFace(name, data) {
   const face = new FontFace(name, data);
   document.fonts.add(await face.load());
+  uploadedFontData[name] = data;
   if (!uploadedFonts.includes(name)) uploadedFonts.push(name);
 }
 
@@ -574,8 +572,8 @@ async function renderGallery(which) {
   }
 }
 
-function refreshGallery(which) {
-  persist();
+function refreshGallery(which, ...changed) {
+  persist(...changed);
   renderGallery(which);
   updateCounts();
 }
@@ -584,7 +582,6 @@ function openDesign(id) {
   state = designs.find(x => x.id === id) || state;
   sideKey = 'front';
   cardIdx = 0;
-  persist();
   buildEditor();
   resetHistory();
   showView('edit');
@@ -594,25 +591,28 @@ function duplicateDesign(id) {
   const copy = structuredClone(designs.find(x => x.id === id));
   Object.assign(copy, { id: newId(), created: Date.now(), updated: Date.now(), deleted: null, saved: true });
   designs.unshift(copy);
-  refreshGallery('mine');
+  refreshGallery('mine', copy);
   toast('נוצר עותק');
 }
 
 function trashDesign(id) {
-  designs.find(x => x.id === id).deleted = Date.now();
+  const d = designs.find(x => x.id === id);
+  d.deleted = Date.now();
   if (state.id === id) { state = newDesign(); resetHistory(); }
-  refreshGallery('mine');
+  refreshGallery('mine', d);
   toast('העיצוב הועבר לפח. אפשר לשחזר אותו משם');
 }
 
 function restoreDesign(id) {
-  designs.find(x => x.id === id).deleted = null;
-  refreshGallery('trash');
+  const d = designs.find(x => x.id === id);
+  d.deleted = null;
+  refreshGallery('trash', d);
   toast('העיצוב חזר ל"העיצובים שלי"');
 }
 
 function deleteForever(id) {
   designs = designs.filter(x => x.id !== id);
+  removeFromCloud([id]);
   refreshGallery('trash');
   toast('נמחק לצמיתות');
 }
@@ -1450,26 +1450,17 @@ async function share() {
 }
 
 // ---------- גיבוי ושחזור ----------
-const BACKUP_KEY = 'card-studio-last-backup';
+let lastBackup = 0; // מתי נשמר קובץ הגיבוי האחרון (למחובר נשמר בענן)
 const toB64 = buf => { let s = ''; const b = new Uint8Array(buf); for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
 const fromB64 = str => Uint8Array.from(atob(str), c => c.charCodeAt(0)).buffer;
 
-async function allUploadedFonts() {
-  try {
-    const db = await fontDb();
-    return await new Promise((resolve, reject) => {
-      const req = db.transaction('fonts').objectStore('fonts').getAll();
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-  } catch (e) { return []; }
-}
 async function backup() {
-  const fonts = (await allUploadedFonts()).map(f => ({ name: f.name, data: toB64(f.data) }));
+  const fonts = Object.entries(uploadedFontData).map(([name, data]) => ({ name, data: toB64(data) }));
   const data = { type: 'card-studio-backup', version: 1, created: Date.now(), designs, fonts };
   const date = new Date().toISOString().slice(0, 10);
   saveFile(new Blob([JSON.stringify(data)], { type: 'application/json' }), `card-studio-backup-${date}.json`);
-  localStorage.setItem(BACKUP_KEY, String(Date.now()));
+  lastBackup = Date.now();
+  if (account === 'user') Cloud.setMeta({ lastBackup }).catch(() => {});
   updateBackupAge();
   toast(`נשמר קובץ גיבוי עם ${designs.length} עיצובים`);
 }
@@ -1478,18 +1469,20 @@ async function restoreBackup(file) {
     const data = JSON.parse(await file.text());
     if (data.type !== 'card-studio-backup' || !Array.isArray(data.designs)) throw new Error('bad');
     let added = 0, updated = 0;
+    const changed = [];
     for (const raw of data.designs) {
       const d = upgrade(raw);
+      d.saved = true;
       const cur = designs.find(x => x.id === d.id);
-      if (!cur) { designs.push(d); added++; }
-      else if ((d.updated || 0) > (cur.updated || 0) && cur !== state) { Object.assign(cur, d); updated++; }
+      if (!cur) { designs.push(d); changed.push(d); added++; }
+      else if ((d.updated || 0) > (cur.updated || 0) && cur !== state) { Object.assign(cur, d); changed.push(cur); updated++; }
     }
     for (const f of data.fonts || []) {
       const buf = fromB64(f.data);
       await addFontFace(f.name, buf).catch(() => {});
       await saveUploadedFont(f.name, buf).catch(() => {});
     }
-    refreshGallery('mine');
+    refreshGallery('mine', ...changed);
     buildFields();
     toast(added || updated ? `שוחזרו ${added} עיצובים חדשים${updated ? ` ועודכנו ${updated}` : ''}` : 'כל העיצובים שבגיבוי כבר נמצאים כאן', 4000);
   } catch (e) {
@@ -1497,7 +1490,7 @@ async function restoreBackup(file) {
   }
 }
 function updateBackupAge() {
-  const t = Number(localStorage.getItem(BACKUP_KEY));
+  const t = lastBackup;
   const el = document.getElementById('backupAge');
   if (!t) { el.textContent = designs.length ? 'עוד לא נשמר גיבוי.' : ''; return; }
   const days = Math.floor((Date.now() - t) / 864e5);
@@ -1697,6 +1690,158 @@ function setupStackSwipe() {
   addEventListener('resize', applyZoom);
 }
 
+// ---------- חשבון: כניסה עם גוגל או מצב אורח ----------
+function setupAccount() {
+  document.getElementById('googleBtn').onclick = e => withBusy(e.currentTarget, 'נכנסים...', signInGoogle);
+  document.getElementById('guestBtn').onclick = () => enterGuest();
+  document.getElementById('accountBtn').onclick = e => { e.stopPropagation(); toggleAccountMenu(); };
+  document.getElementById('menuSignIn').onclick = () => { toggleAccountMenu(false); showWelcome('choose'); };
+  document.getElementById('menuSignOut').onclick = e => withBusy(e.currentTarget, 'יוצאים...', signOutNow);
+  document.addEventListener('click', e => { if (!e.target.closest('#accountMenu')) toggleAccountMenu(false); });
+  // אורח שסוגר את הדף מאבד את העיצובים, אז הדפדפן שואל לפני
+  addEventListener('beforeunload', e => {
+    if (account === 'guest' && designs.length) { e.preventDefault(); e.returnValue = ''; }
+  });
+  addEventListener('pagehide', flushSaves);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSaves(); });
+
+  if (!Cloud.configured()) { enterGuest(); return; }
+  showWelcome('loading');
+  Cloud.start(onAuth).catch(err => {
+    console.warn('החיבור ל-Firebase נכשל', err);
+    showWelcome('choose');
+    toast('לא הצלחתי להתחבר לענן. אפשר להמשיך כאורח', 4000);
+  });
+}
+
+function showWelcome(mode) {
+  const el = document.getElementById('welcome');
+  el.hidden = !mode;
+  if (!mode) return;
+  document.getElementById('welcomeLoading').hidden = mode !== 'loading';
+  document.getElementById('welcomeChoose').hidden = mode === 'loading';
+  document.getElementById('googleBtn').hidden = !Cloud.configured();
+  document.getElementById('guestBtn').textContent = account === 'guest' ? 'חזרה כאורח' : 'המשך כאורח';
+}
+
+async function signInGoogle() {
+  try {
+    await Cloud.signIn();
+  } catch (e) {
+    const code = e && e.code || '';
+    if (code.includes('popup-closed') || code.includes('cancelled-popup')) return;
+    console.warn('הכניסה נכשלה', e);
+    toast(code.includes('popup-blocked') ? 'הדפדפן חסם את חלון הכניסה. אפשרו חלונות קופצים ונסו שוב'
+      : code.includes('unauthorized-domain') ? 'האתר עוד לא מאושר לכניסה ב-Firebase'
+      : 'הכניסה לא הצליחה. נסו שוב', 4500);
+  }
+}
+
+async function signOutNow() {
+  await flushSaves();
+  await Cloud.signOut();
+}
+
+function enterGuest() {
+  if (account === 'user') return;
+  account = 'guest';
+  showWelcome(null);
+  updateAccountUi();
+}
+
+async function onAuth(user) {
+  if (user) return enterUser(user);
+  if (account === 'user') {
+    // יצאו מהחשבון: מנקים מהמסך את כל מה ששייך לו
+    account = null;
+    designs = [];
+    dirty.clear();
+    uploadedFonts.length = 0;
+    for (const k in uploadedFontData) delete uploadedFontData[k];
+    lastBackup = 0;
+    startFresh();
+    toast('יצאתם מהחשבון');
+  }
+  updateAccountUi();
+  if (account !== 'guest') showWelcome('choose');
+}
+
+async function enterUser(user) {
+  showWelcome('loading');
+  try {
+    const [list, meta] = await Promise.all([Cloud.loadDesigns(), Cloud.getMeta()]);
+    const fromGuest = account === 'guest' ? designs.filter(d => d.saved) : [];
+    const guestFonts = account === 'guest' ? Object.entries(uploadedFontData) : [];
+    account = 'user';
+    const all = list.map(upgrade);
+    // מנקים מהפח עיצובים ישנים
+    const expired = all.filter(d => d.deleted && Date.now() - d.deleted >= TRASH_DAYS * 864e5);
+    designs = all.filter(d => !expired.includes(d));
+    removeFromCloud(expired.map(d => d.id));
+    for (const d of designs) if (!SIZES.some(s => s.id === d.size)) d.size = 'a6';
+    // מה שעוצב כאורח עובר לחשבון
+    for (const d of fromGuest) if (!designs.some(x => x.id === d.id)) designs.push(d);
+    if (fromGuest.length) persist(...fromGuest);
+    for (const [name, data] of guestFonts) Cloud.saveFont(name, data).catch(() => {});
+    lastBackup = meta.lastBackup || 0;
+    if (!state.saved) {
+      const latest = designs.filter(d => !d.deleted).sort((a, b) => b.updated - a.updated)[0];
+      if (latest) state = latest;
+    }
+    sideKey = 'front';
+    cardIdx = 0;
+    await restoreUploadedFonts();
+    buildEditor();
+    resetHistory();
+    showStep(state.saved ? 'design' : 'kind');
+    updateBackupAge();
+    showView(currentView);
+    updateAccountUi();
+    showWelcome(null);
+    if (fromGuest.length) toast('העיצובים שלכם עברו לחשבון ✓');
+  } catch (e) {
+    console.warn('לא הצלחתי לטעון מהענן', e);
+    toast('לא הצלחתי לטעון את העיצובים מהענן. נסו לרענן את הדף', 5000);
+    await Cloud.signOut().catch(() => {});
+  }
+}
+
+function updateAccountUi() {
+  const user = account === 'user' ? Cloud.user : null;
+  const btn = document.getElementById('accountBtn');
+  btn.hidden = !account;
+  const first = user ? (user.displayName || user.email || '').split(' ')[0] : 'אורח';
+  const avatar = user && user.photoURL
+    ? `<img class="avatar" src="${escapeXml(user.photoURL)}" alt="" referrerpolicy="no-referrer">`
+    : `<span class="avatar">${escapeXml((first || '?')[0])}</span>`;
+  btn.innerHTML = `${avatar}<span class="account-name">${escapeXml(first)}</span>`;
+  document.getElementById('menuWho').textContent = user ? (user.email || user.displayName || '') : 'מצב אורח';
+  document.getElementById('menuNote').textContent = user
+    ? 'העיצובים נשמרים בחשבון, ופתוחים בכל מחשב וטלפון שנכנסים ממנו.'
+    : 'העיצובים נשמרים רק עד שסוגרים או מרעננים את הדף.';
+  document.getElementById('menuSignIn').hidden = !!user || !Cloud.configured();
+  document.getElementById('menuSignOut').hidden = !user;
+  document.getElementById('storageNote').textContent = user
+    ? 'העיצובים שמורים בחשבון שלכם בענן. אפשר גם לשמור קובץ גיבוי ולפתוח אותו בכל מקום.'
+    : 'במצב אורח העיצובים נמחקים כשסוגרים או מרעננים את הדף. כדי לשמור אותם, היכנסו עם Google או שמרו קובץ גיבוי.';
+  document.body.classList.toggle('is-guest', account === 'guest');
+}
+
+function toggleAccountMenu(force) {
+  const menu = document.getElementById('accountMenu');
+  menu.hidden = force === undefined ? !menu.hidden : !force;
+}
+
+function startFresh() {
+  state = newDesign();
+  sideKey = 'front';
+  cardIdx = 0;
+  buildEditor();
+  resetHistory();
+  showStep('kind');
+  showView('edit');
+}
+
 // ---------- הפעלה ----------
 async function init() {
   for (const d of designs) if (!SIZES.some(s => s.id === d.size)) d.size = 'a6';
@@ -1710,7 +1855,6 @@ async function init() {
   updateCounts();
   updateBackupAge();
   setupInstall();
-  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
   document.querySelectorAll('.step-tab').forEach(b => (b.onclick = () => showStep(b.dataset.step)));
   document.getElementById('undo').onclick = undo;
@@ -1755,18 +1899,12 @@ async function init() {
   document.getElementById('shuffle').onclick = shuffle;
   document.getElementById('clearSide').onclick = clearSide;
   const startNew = () => {
-    state = newDesign();
-    sideKey = 'front';
-    cardIdx = 0;
-    persist();
-    buildEditor();
-    resetHistory();
-    showStep('kind');
-    showView('edit');
+    startFresh();
     toast('עיצוב חדש. הקודמים שמורים ב"העיצובים שלי"');
   };
   document.getElementById('newDesign2').onclick = startNew;
   document.getElementById('emptyTrash').onclick = e => confirmClick(e.currentTarget, () => {
+    removeFromCloud(designs.filter(d => d.deleted).map(d => d.id));
     designs = designs.filter(d => !d.deleted);
     refreshGallery('trash');
     toast('הפח רוקן');
@@ -1778,7 +1916,7 @@ async function init() {
     try {
       const data = await file.arrayBuffer();
       await addFontFace(name, data);
-      await saveUploadedFont(name, data).catch(() => {});
+      await saveUploadedFont(name, data).catch(() => toast('הגופן נוסף, אבל השמירה שלו בענן לא הצליחה'));
       buildFields();
       toast(`הגופן "${name}" נוסף. אפשר לבחור אותו ברשימת הגופנים`);
     } catch (err) {
@@ -1787,7 +1925,8 @@ async function init() {
     e.target.value = '';
   };
 
-  await Promise.all([loadMyFonts(), restoreUploadedFonts()]);
+  setupAccount();
+  await loadMyFonts();
   buildFields();
   render();
 }

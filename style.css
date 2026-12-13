@@ -609,6 +609,82 @@ button { font-family: inherit; }
 @media (hover: none) { .swipe-hint { display: block; } }
 @media (prefers-reduced-motion: reduce) { .view.from-left, .view.from-right, .card.flip { animation: none; } }
 
+/* ====== אזור פרסומות עליון ====== */
+.ad-top { display: flex; justify-content: center; padding: 10px 12px 0; }
+.ad-box {
+  width: 100%; max-width: 970px; height: 90px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 18px; border: 2px dashed rgba(139, 90, 60, 0.28);
+  background:
+    radial-gradient(circle at 8% 50%, rgba(242, 178, 122, 0.25) 0 22px, transparent 23px),
+    radial-gradient(circle at 92% 30%, rgba(217, 130, 43, 0.14) 0 14px, transparent 15px),
+    rgba(255, 253, 249, 0.6);
+  overflow: hidden;
+}
+.ad-label { font-size: 14px; color: var(--brown); opacity: .7; letter-spacing: .5px; }
+
+/* ====== חשבון ====== */
+.top { position: relative; }
+.account-btn {
+  position: absolute; top: 18px; left: 16px;
+  display: inline-flex; align-items: center; gap: 8px;
+  border: none; cursor: pointer; font: inherit; font-size: 15px; color: var(--dark);
+  background: var(--paper); border-radius: 999px; padding: 4px 14px 4px 4px; box-shadow: var(--shadow);
+  max-width: 180px;
+}
+.account-btn:hover { background: var(--cream); }
+.avatar {
+  width: 30px; height: 30px; border-radius: 50%; flex: none; object-fit: cover;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--orange); color: #fff; font-weight: 700; font-size: 15px;
+  box-shadow: 0 0 0 2px var(--cream), 0 0 0 3px var(--peach);
+}
+.account-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.is-guest .account-btn .avatar { background: var(--sand); color: var(--brown); }
+.account-menu {
+  position: absolute; top: 60px; left: 16px; z-index: 40; width: 260px;
+  background: var(--paper); border-radius: 18px; padding: 14px; box-shadow: 0 8px 28px rgba(78, 50, 35, 0.22);
+  display: flex; flex-direction: column; gap: 8px; text-align: right;
+}
+.account-menu::before {
+  content: ''; position: absolute; top: -7px; left: 28px; width: 14px; height: 14px;
+  background: var(--paper); transform: rotate(45deg); border-radius: 3px;
+}
+.menu-who { font-weight: 700; color: var(--brown); overflow: hidden; text-overflow: ellipsis; }
+.account-menu .hint-small { margin: 0; }
+.account-menu .btn { flex: none; font-size: 15px; padding: 9px 16px; }
+
+/* ====== מסך פתיחה ====== */
+.welcome {
+  position: fixed; inset: 0; z-index: 60;
+  display: flex; align-items: center; justify-content: center; padding: 18px;
+  background: rgba(78, 50, 35, 0.35); backdrop-filter: blur(3px);
+}
+.welcome-card {
+  position: relative; overflow: hidden;
+  width: 100%; max-width: 420px; text-align: center;
+  background: var(--paper); border-radius: 28px; padding: 34px 26px 24px;
+  box-shadow: 0 18px 50px rgba(78, 50, 35, 0.3);
+}
+.welcome-card h2 { font-family: 'Suez One', serif; font-weight: normal; color: var(--brown); font-size: 28px; margin: 6px 0 10px; }
+.welcome-card p { margin: 0 0 16px; line-height: 1.5; }
+.welcome-card .hint-small { margin: 14px 0 0; }
+.welcome-art { position: relative; height: 80px; }
+.welcome-art span { position: absolute; border-radius: 50%; }
+.welcome-art span:nth-child(1) { width: 56px; height: 56px; left: calc(50% - 28px); top: 4px; background: var(--orange); box-shadow: 0 0 0 8px var(--cream), 0 0 0 11px var(--peach); }
+.welcome-art span:nth-child(2) { width: 22px; height: 22px; left: calc(50% + 40px); top: 0; border: 4px solid var(--rust); }
+.welcome-art span:nth-child(3) { width: 150px; height: 2px; border-radius: 2px; left: calc(50% - 75px); top: 66px; background: var(--sand); }
+.welcome-card::before {
+  content: ''; position: absolute; width: 220px; height: 220px; border-radius: 50%;
+  top: -120px; right: -110px; border: 18px solid rgba(217, 130, 43, 0.1); pointer-events: none;
+}
+.welcome-btns { display: flex; flex-direction: column; gap: 10px; }
+.welcome-btns .btn { flex: none; }
+.welcome-loading { display: inline-flex; align-items: center; gap: 10px; color: var(--brown); padding: 12px 0 6px; }
+.welcome-loading .spin { border-color: rgba(139, 90, 60, 0.25); border-top-color: var(--orange); }
+.btn-google { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.g-icon { width: 26px; height: 26px; background: #fff; border-radius: 50%; padding: 4px; flex: none; }
+
 @media (max-width: 900px) {
   .layout { flex-direction: column-reverse; align-items: stretch; padding: 0 12px 12px; gap: 12px; }
   .panel { flex: none; width: 100%; }
@@ -628,6 +704,13 @@ button { font-family: inherit; }
   .tab { padding: 8px 14px; }
   .top { padding-top: 12px; }
   .top h1 { font-size: 28px; }
+  .ad-top { padding: 8px 8px 0; }
+  .ad-box { height: 60px; border-radius: 14px; }
+  /* בטלפון רואים רק את העיגול עם האות או התמונה, ליד הכותרת */
+  .account-btn { top: 12px; left: 6px; padding: 3px; }
+  .account-btn .account-name { display: none; }
+  .account-menu { top: 56px; left: 8px; }
+  .account-menu::before { left: 16px; }
   .step-tab { flex-direction: column; gap: 3px; font-size: 14px; padding: 6px 2px; }
   .series-bar { gap: 6px; }
   .series-bar .btn { padding: 6px 12px; font-size: 14px; }
@@ -637,7 +720,7 @@ button { font-family: inherit; }
 @media print {
   body { background: #fff; }
   body::before, body::after { display: none; }
-  .top, .view, .toast { display: none !important; }
+  .top, .view, .toast, .ad-top, .welcome { display: none !important; }
   .print-area { display: block; direction: ltr; }
   .sheet { position: relative; width: 210mm; height: 297mm; overflow: hidden; page-break-after: always; break-after: page; }
   .sheet:last-child { page-break-after: auto; break-after: auto; }

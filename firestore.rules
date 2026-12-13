@@ -1,0 +1,24 @@
+rules_version = '2';
+
+// כל משתמש רואה ומשנה רק את הנתונים שלו, תחת users/{uid}. אורחים לא נוגעים בענן בכלל.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+
+      match /designs/{designId} {
+        allow read, delete: if request.auth != null && request.auth.uid == uid;
+        allow create, update: if request.auth != null && request.auth.uid == uid
+          && request.resource.data.json is string
+          && request.resource.data.json.size() < 900000;
+      }
+
+      match /fonts/{fontId} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
+        match /parts/{part} {
+          allow read, write: if request.auth != null && request.auth.uid == uid;
+        }
+      }
+    }
+  }
+}

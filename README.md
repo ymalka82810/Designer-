@@ -43,3 +43,16 @@
 
 ## עדכון גרסה
 כל פעם שמשנים קוד, מעדכנים את המספר `?v=` בקובץ `index.html` (ליד style.css ושלושת קבצי ה-js). כך הדפדפן לא מערבב קבצים ישנים וחדשים.
+
+## חיבור ל-Firebase
+
+העיצובים והגופנים של מי שנכנס עם Google נשמרים ב-Firestore, תחת `users/{uid}`. אורחים לא שומרים כלום: העיצובים שלהם קיימים רק עד שסוגרים את הדף, ועוברים לחשבון אם נכנסים באמצע.
+
+1. ב-[Firebase Console](https://console.firebase.google.com/) פותחים פרויקט, ומוסיפים לו Web app.
+2. מעתיקים את אובייקט ה-`firebaseConfig` לקובץ `firebase-config.js`.
+3. Authentication > Sign-in method: מפעילים את Google.
+4. Authentication > Settings > Authorized domains: מוסיפים `ymalka82810.github.io`.
+5. Firestore Database: יוצרים מסד נתונים, ובלשונית Rules מדביקים את התוכן של `firestore.rules` ולוחצים Publish.
+
+ספריית Firebase (גרסה 13.5.0) ארוזה בקובץ אחד בתיקייה `vendor/`, כך שאין תלות באתר חיצוני.
+אזור הפרסומות הוא `#adTop` בראש `index.html`.
