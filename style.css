@@ -88,6 +88,30 @@ body::after {
   box-shadow: 0 0 0 30px color-mix(in srgb, var(--peach) 7%, transparent);
 }
 
+/* ====== תנועה עדינה ברקע ====== */
+.bg-motion { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; --mx: 0; --my: 0; --sy: 0; }
+.bgm-p { position: absolute; will-change: transform;
+  transform: translate3d(calc(var(--mx) * var(--d) * -1.4px), calc(var(--my) * var(--d) * -1.4px - var(--sy) * var(--d) * 0.012px), 0);
+  transition: transform .8s cubic-bezier(.2,.7,.3,1); }
+.bgm { width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+  animation: bgm-drift var(--t) ease-in-out var(--delay) infinite alternate; }
+.bgm-ring { border-radius: 50%; border: 3px solid color-mix(in srgb, var(--orange) 22%, transparent); }
+.bgm-dot { border-radius: 50%; background: color-mix(in srgb, var(--orange) 28%, transparent); animation-name: bgm-drift, bgm-pulse; animation-duration: var(--t), 6s; }
+.bgm-disc { border-radius: 50%; background: color-mix(in srgb, var(--peach) 16%, transparent); }
+.bgm-line { height: 3px; border-radius: 3px; background: color-mix(in srgb, var(--brown) 14%, transparent); animation-name: bgm-sway; }
+.bgm-dash { height: 0; border-top: 3px dashed color-mix(in srgb, var(--orange) 20%, transparent); animation-name: bgm-sway; }
+.bgm-arc { height: calc(var(--s) / 2); border-radius: var(--s) var(--s) 0 0; border: 3px solid color-mix(in srgb, var(--brown) 10%, transparent); border-bottom: 0; animation-name: bgm-rock; }
+@keyframes bgm-drift { from { transform: translate(0, 0) rotate(0); } 50% { transform: translate(26px, -18px) rotate(8deg); } to { transform: translate(-14px, 22px) rotate(-6deg); } }
+@keyframes bgm-sway { from { transform: translate(0, 0) rotate(-8deg); } to { transform: translate(30px, 14px) rotate(10deg); } }
+@keyframes bgm-rock { from { transform: rotate(-6deg); } to { transform: translate(-20px, -10px) rotate(6deg); } }
+@keyframes bgm-pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+.bgm-ripple { position: absolute; width: 140px; height: 140px; margin: -70px 0 0 -70px; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--orange) 45%, transparent); animation: bgm-ripple 1.2s ease-out forwards; }
+@keyframes bgm-ripple { from { transform: scale(.1); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+body.no-motion .bgm, body.no-motion .bgm-ripple { animation: none; }
+body.no-motion .bgm-ripple { display: none; }
+@media (prefers-reduced-motion: reduce) { .bgm, .bgm-ripple { animation: none !important; } .bgm-ripple { display: none; } .bgm-p { transition: none; } }
+
 button { font-family: inherit; }
 
 /* ====== כותרת ולשוניות ====== */
@@ -754,7 +778,7 @@ body.is-guest .account-btn .avatar { background: var(--sand); color: var(--brown
 /* הדפסה: רק הכרטיס, עמוד לכל צד. גודל הדף נקבע לפי הגודל שנבחר (index.html, #pageSize) */
 @media print {
   body { background: #fff; }
-  body::before, body::after { display: none; }
+  body::before, body::after, .bg-motion { display: none !important; }
   .top, .view, .toast, .ad-top, .welcome { display: none !important; }
   .print-area { display: block; direction: ltr; }
   .sheet { position: relative; width: 210mm; height: 297mm; overflow: hidden; page-break-after: always; break-after: page; }
@@ -965,13 +989,18 @@ body.view-row .hs.can-end > .card-row { --fe: 60px; }
   display: grid; place-items: center; background: var(--cream); color: var(--brown);
   margin-inline-start: 2px;
 }
-.account-btn .gear-badge svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.account-btn .gear-badge { box-sizing: border-box; aspect-ratio: 1; padding: 0; line-height: 0; }
+.account-btn .gear-badge svg { width: 18px; height: 18px; flex: none; display: block; aspect-ratio: 1; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.account-btn .gear-badge .ic-pen, .account-btn.active .gear-badge .ic-gear { display: none; }
+.account-btn.active .gear-badge .ic-pen { display: block; }
+/* בהגדרות: בלי פס האזורים ובלי הצעת ההתקנה, רק ההגדרות עצמן */
+body.in-settings .top .tabs, body.in-settings .install-btn { display: none; }
 .account-btn:hover .gear-badge, .account-btn.active .gear-badge { background: var(--orange); color: #fff; }
 .account-btn.active { outline: 3px solid var(--orange); }
 @media (max-width: 900px) {
   .account-btn { padding: 3px 3px 3px 3px; gap: 0; }
-  .account-btn .gear-badge { position: absolute; bottom: -5px; left: -5px; width: 20px; height: 20px; box-shadow: 0 0 0 2px var(--paper); }
-  .account-btn .gear-badge svg { width: 14px; height: 14px; }
+  .account-btn .gear-badge { position: absolute; bottom: -5px; left: -5px; width: 22px; height: 22px; min-width: 22px; box-shadow: 0 0 0 2px var(--paper); }
+  .account-btn .gear-badge svg { width: 15px; height: 15px; }
 }
 
 /* ====== דף ההגדרות ====== */
@@ -1074,7 +1103,6 @@ body.view-row .hs.can-end > .card-row { --fe: 60px; }
 .dlg-btns:has(.dlg-alt:not([hidden])) { flex-direction: column; }
 
 /* כפתור ההגדרות ומרווחים מהשוליים בטלפון */
-.settings-back { font-size: 17px; padding: 10px 20px; }
 @media (max-width: 900px) {
   .tabs { max-width: calc(100% - 8px); }
   .account-btn { left: 14px; top: 14px; }

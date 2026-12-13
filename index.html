@@ -11,10 +11,12 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="כרטיסים">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=20261213090830">
+  <link rel="stylesheet" href="style.css?v=20261213110757">
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
 </head>
 <body>
+  <!-- תנועה עדינה ברקע (עיגולים וקווים). נבנה ב-app.js, setupBgMotion -->
+  <div id="bgMotion" class="bg-motion" aria-hidden="true"></div>
   <!-- אזור פרסומות עליון: כאן תיכנס הפרסומת (למשל קוד של Google AdSense) במקום הטקסט -->
   <aside id="adTop" class="ad-top" aria-label="פרסומת">
     <div class="ad-box"><span class="ad-label">מקום לפרסומת</span></div>
@@ -174,7 +176,6 @@
   <main id="view-settings" class="view settings-view" hidden>
     <div class="gallery-head">
       <h2>הגדרות</h2>
-      <button id="settingsBack" class="btn btn-main btn-inline settings-back">חזרה לעיצוב ←</button>
     </div>
     <div class="set-layout">
       <nav id="setNav" class="set-nav"></nav>
@@ -251,10 +252,10 @@
       });
     })();
   </script>
-  <script src="firebase-config.js?v=20261213090830"></script>
-  <script src="cloud.js?v=20261213090830"></script>
-  <script src="fonts.js?v=20261213090830"></script>
-  <script src="templates.js?v=20261213090830"></script>
-  <script src="app.js?v=20261213090830"></script>
+  <script src="firebase-config.js?v=20261213110757"></script>
+  <script src="cloud.js?v=20261213110757"></script>
+  <script src="fonts.js?v=20261213110757"></script>
+  <script src="templates.js?v=20261213110757"></script>
+  <script src="app.js?v=20261213110757"></script>
 </body>
 </html>
