@@ -169,3 +169,36 @@ test('מעבר מהיר הלוך וחזור לא משאיר מסך שקוף', as
   expect(await page.evaluate(() => getComputedStyle(document.getElementById('view-edit')).opacity)).toBe('1');
   expect(errors).toEqual([]);
 });
+
+test('מצב צפייה: גרירה על הכרטיס לא מזיזה טקסט. מצב עריכה: כן', async ({ page }) => {
+  const errors = await open(page);
+  const box = await page.locator('#card svg text').first().boundingBox();
+  const drag = async () => {
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 10, box.y + box.height / 2 + 40, { steps: 6 });
+    await page.mouse.up();
+  };
+  const moved = () => page.evaluate(() => Object.values(side().fields).some(f => f.dy));
+  await drag();
+  expect(await moved()).toBe(false);
+  await page.click('#modeBtn');
+  await expect(page.locator('#modeBtn')).toHaveClass(/active/);
+  await drag();
+  expect(await moved()).toBe(true);
+  await page.click('#modeBtn');
+  await expect(page.locator('#modeBtn')).not.toHaveClass(/active/);
+  expect(errors).toEqual([]);
+});
+
+test('הסרת עיצוב בודד בלי שאלה, הסרת הכל עם שאלה', async ({ page }) => {
+  const errors = await open(page);
+  await page.click('#suggest .sg-yes');
+  await page.click('.step-tab[data-step=design]');
+  const n = await page.evaluate(() => side().layers.length);
+  const id = await page.evaluate(() => side().layers[0]);
+  await page.click(`#layerRow [data-id="${id}"]`);
+  await expect(page.locator('#dialog')).toBeHidden();
+  expect(await page.evaluate(() => side().layers.length)).toBe(n - 1);
+  expect(errors).toEqual([]);
+});

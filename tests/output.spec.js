@@ -74,3 +74,42 @@ test('הורדה ו-PDF מסתיימים ויורדים', async ({ page }) => {
   await expect(page.locator('#job')).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+test('הדפסה: החלון "מכין" נסגר לפני ההדפסה, ובדף המודפס יש רק כרטיסים', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => { window.__print = []; window.print = () => window.__print.push(document.getElementById('job').hidden); });
+  await page.click('#print');
+  // אחרי הכנה מבקשים לחיצה אם הדפדפן כבר לא מרשה להדפיס לבד
+  const dlg = page.locator('#dialog .dlg-ok');
+  await expect.poll(async () => (await page.evaluate(() => window.__print.length)) || (await dlg.isVisible() ? -1 : 0), { timeout: 15000 }).not.toBe(0);
+  if (await dlg.isVisible()) await dlg.click();
+  await expect.poll(() => page.evaluate(() => window.__print)).toEqual([true]);
+  expect(await page.locator('#printArea .sheet').count()).toBeGreaterThan(0);
+  await page.emulateMedia({ media: 'print' });
+  const visible = await page.evaluate(() => [...document.body.children].filter(el => getComputedStyle(el).display !== 'none').map(el => el.id || el.className));
+  expect(visible).toEqual(['printArea']);
+  await page.emulateMedia({ media: 'screen' });
+  expect(errors).toEqual([]);
+});
+
+test('הורדה של סדרה: כל תמונה כקובץ נפרד, בלי ZIP', async ({ page }) => {
+  const errors = await open(page);
+  await page.click('#addCard');
+  await page.click('#addCard');
+  const names = [];
+  page.on('download', d => names.push(d.suggestedFilename()));
+  await page.click('#download');
+  await expect.poll(() => names.length, { timeout: 15000 }).toBe(3);
+  expect(names.every(n => n.endsWith('.png'))).toBe(true);
+  expect(names.some(n => n.endsWith('.zip'))).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('שליחת תמונה: שם קובץ באנגלית', async ({ page }) => {
+  const errors = await open(page);
+  await page.click('#share');
+  await page.click('#dialog .dlg-ok');
+  await expect.poll(() => page.evaluate(() => window.__shared.length)).toBe(1);
+  expect(await page.evaluate(() => window.__shared[0][0].name)).toMatch(/^[\w.-]+\.jpg$/);
+  expect(errors).toEqual([]);
+});
