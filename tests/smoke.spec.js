@@ -57,8 +57,13 @@ test('חלון אישור לפני ערבוב צבעים, וביטול לא מש
 
 test('דף ההגדרות: כל החלקים נפתחים, ומצב לילה עובד', async ({ page }) => {
   const errors = await open(page);
+  await expect(page.locator('#accountBtn .ic-pen')).toBeHidden();
   await page.click('#accountBtn');
   await expect(page.locator('#view-settings')).toBeVisible();
+  // בהגדרות: בלי פס האזורים, והכפתור מראה עט לחזרה
+  await expect(page.locator('.top .tabs')).toBeHidden();
+  await expect(page.locator('#accountBtn .ic-pen')).toBeVisible();
+  await expect(page.locator('#accountBtn .ic-gear')).toBeHidden();
   for (const s of ['basic', 'display', 'colors', 'images', 'text']) {
     await page.click(`.set-tab[data-s=${s}]`);
     await expect(page.locator('#setBody .set-block').first()).toBeVisible();
@@ -66,7 +71,7 @@ test('דף ההגדרות: כל החלקים נפתחים, ומצב לילה ע�
   await page.click('.set-tab[data-s=basic]');
   await page.click('.set-row[data-key=mode] [data-v=night]');
   await expect(page.locator('html')).toHaveClass(/night/);
-  await page.click('#settingsBack');
+  await page.click("#accountBtn");
   await expect(page.locator('#view-edit')).toBeVisible();
   // הכפתור למעלה עובד כמתג: פותח וסוגר את ההגדרות
   await page.click('.tab[data-view=mine]');
@@ -88,7 +93,7 @@ test('יצירת ערכת צבעים ובחירה בה לכרטיס', async ({ p
   await page.click('#palNew');
   await page.click('.swatch[data-role=orange] >> nth=5');
   await page.click('#palSave');
-  await page.click('#settingsBack');
+  await page.click("#accountBtn");
   await page.click('.step-tab[data-step=design]');
   await page.click('#palettes .palette[data-id^=my]');
   expect(await page.evaluate(() => !!state.palColors)).toBe(true);

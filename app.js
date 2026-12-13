@@ -531,15 +531,21 @@ function showView(name, anim, fromHistory) {
   }
   for (const t of document.querySelectorAll('.tab')) t.classList.toggle('active', t.dataset.view === name);
   document.getElementById('accountBtn').classList.toggle('active', name === 'settings');
-  if (name === 'settings') {
-    buildSettingsPage();
-    const back = { edit: 'לעיצוב', mine: 'לעיצובים שלי', trash: 'לפח' }[viewBeforeSettings] || 'לעיצוב';
-    document.getElementById('settingsBack').textContent = `חזרה ${back} ←`;
-  }
+  // בהגדרות מסתירים את פס האזורים: חוזרים בלחיצה על כפתור המשתמש (שמראה אז עט)
+  document.body.classList.toggle('in-settings', name === 'settings');
+  setAccountTitle();
+  if (name === 'settings') buildSettingsPage();
   if (name === 'mine' || name === 'trash') renderGallery(name);
   if (name === 'edit') render();
   updateCounts();
   window.scrollTo(0, 0);
+}
+
+function setAccountTitle() {
+  const back = { edit: 'לעיצוב', mine: 'לעיצובים שלי', trash: 'לפח' }[viewBeforeSettings] || 'לעיצוב';
+  const t = currentView === 'settings' ? `חזרה ${back}` : 'חשבון והגדרות';
+  const btn = document.getElementById('accountBtn');
+  btn.title = t; btn.setAttribute('aria-label', t);
 }
 
 function updateCounts() {
@@ -1752,7 +1758,7 @@ function updateBackupAge() {
 
 // ---------- הגדרות ----------
 // נשמרות בחשבון של המשתמש המחובר (Firestore, users/{uid}: settings, palettes). לאורח הן נשמרות רק עד שסוגרים את הדף.
-const DEFAULT_SETTINGS = { theme: 'warm', mode: 'day', view: 'stack', cardSize: 'm', shadow: 'soft', peek: true, drag: true };
+const DEFAULT_SETTINGS = { theme: 'warm', mode: 'day', view: 'stack', cardSize: 'm', shadow: 'soft', peek: true, drag: true, motion: true };
 let settings = { ...DEFAULT_SETTINGS };
 const SHADOWS = {
   none: 'none',
@@ -1772,6 +1778,7 @@ function applySettings(redraw = true) {
   const meta = document.querySelector('meta[name=theme-color]');
   if (meta) meta.content = night ? pal.dark : pal.orange;
   document.body.classList.toggle('view-row', settings.view === 'row');
+  document.body.classList.toggle('no-motion', settings.motion === false);
   if (redraw) { buildColors(); render(); }
 }
 
@@ -1874,7 +1881,8 @@ const SECTION_HTML = {
         optRow('view', [['stack', 'ערימה'], ['row', 'שורה נגללת']])) +
       setBlock('גודל הכרטיס במסך', '', optRow('cardSize', [['s', 'קטן'], ['m', 'רגיל'], ['l', 'גדול']])) +
       setBlock('צל לכרטיס', '', optRow('shadow', [['none', 'בלי צל'], ['soft', 'צל רך'], ['deep', 'צל בולט']])) +
-      setBlock('בערימה: הכרטיסים הבאים מציצים מאחור', '', optRow('peek', [[true, 'להציג'], [false, 'להסתיר']]));
+      setBlock('בערימה: הכרטיסים הבאים מציצים מאחור', '', optRow('peek', [[true, 'להציג'], [false, 'להסתיר']])) +
+      setBlock('תנועה ברקע', 'עיגולים וקווים שזזים לאט מאחור, ומגיבים לנגיעה.', optRow('motion', [[true, 'עם תנועה'], [false, 'רקע שקט']]));
   },
   colors() {
     if (palDraft) {
@@ -1972,13 +1980,14 @@ const SECTION_WIRE = {
   },
 };
 
+function leaveSettings() {
+  if (history.state && history.state.view === 'settings') history.back();
+  else showView(viewBeforeSettings === 'settings' ? 'edit' : viewBeforeSettings);
+}
+
 function setupSettings() {
   // הכפתור עובד כמתג: לחיצה פותחת את ההגדרות, ולחיצה נוספת חוזרת למקום שהיינו בו
-  document.getElementById('accountBtn').onclick = () => currentView === 'settings' ? document.getElementById('settingsBack').click() : openSettings('basic');
-  document.getElementById('settingsBack').onclick = () => {
-    if (history.state && history.state.view === 'settings') history.back();
-    else showView(viewBeforeSettings === 'settings' ? 'edit' : viewBeforeSettings);
-  };
+  document.getElementById('accountBtn').onclick = () => currentView === 'settings' ? leaveSettings() : openSettings('basic');
   history.replaceState({ view: 'edit' }, '');
   addEventListener('popstate', e => {
     const v = (e.state && e.state.view) || 'edit';
@@ -2315,28 +2324,80 @@ function setupRowScroll() {
   }, { passive: true });
 }
 
+// ---------- תנועה עדינה ברקע ----------
+// צורות בצבעי האתר נעות לאט (CSS), זזות מעט עם העכבר ועם הגלילה, ונגיעה משאירה טבעת שמתפשטת.
+// רק transform ו-opacity, כדי שלא יכביד על הטלפון. לא מופיע בהדפסה, ונעצר כשהמכשיר מבקש פחות תנועה.
+const BG_SHAPES = [
+  // [סוג, מיקום x%, y%, גודל px, עומק לתזוזה, משך שניות]
+  ['ring', 8, 18, 150, 18, 34], ['dot', 86, 12, 26, 30, 22], ['disc', 92, 46, 120, 10, 40],
+  ['line', 4, 58, 220, 22, 30], ['ring', 78, 78, 90, 26, 27], ['dot', 18, 86, 18, 36, 19],
+  ['dash', 60, 30, 160, 14, 36], ['disc', 30, 40, 60, 24, 31], ['arc', 50, 94, 260, 12, 44],
+];
+function setupBgMotion() {
+  const box = document.getElementById('bgMotion');
+  if (!box) return;
+  box.innerHTML = BG_SHAPES.map(([kind, x, y, size, depth, dur], i) =>
+    `<div class="bgm-p" style="left:${x}%;top:${y}%;--d:${depth}"><div class="bgm bgm-${kind}" style="--s:${size}px;--t:${dur}s;--delay:-${(i * 7) % dur}s"></div></div>`).join('');
+  const on = () => settings.motion !== false && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let mx = 0, my = 0, frame = 0;
+  const apply = () => {
+    frame = 0;
+    box.style.setProperty('--mx', mx.toFixed(3));
+    box.style.setProperty('--my', my.toFixed(3));
+    box.style.setProperty('--sy', Math.min(scrollY, 2000).toFixed(0));
+  };
+  const queue = () => { if (!frame) frame = requestAnimationFrame(apply); };
+  addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse' || !on()) return;
+    mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; queue();
+  }, { passive: true });
+  addEventListener('scroll', () => { if (on()) queue(); }, { passive: true });
+  addEventListener('pointerdown', e => {
+    if (!on() || currentView === 'settings' && e.pointerType === 'mouse') return;
+    const r = document.createElement('div');
+    r.className = 'bgm-ripple';
+    r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px';
+    box.appendChild(r);
+    setTimeout(() => r.remove(), 1300);
+  }, { passive: true });
+}
+
 // ---------- התקנה כאפליקציה ----------
 let installEvent = null;
 function setupInstall() {
   const btn = document.getElementById('installBtn');
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  if (standalone) return;
-  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; btn.hidden = false; });
+  // כשהאפליקציה כבר מותקנת לא מציעים להתקין שוב: בודקים מול הטלפון, וזוכרים בחשבון
+  const markInstalled = () => {
+    btn.hidden = true; installEvent = null;
+    if (!settings.installed) { settings.installed = true; saveSettings(); }
+  };
+  if (standalone) { markInstalled(); return; }
+  addEventListener('appinstalled', markInstalled);
+  const offer = async () => {
+    if (settings.installed) return;
+    if (navigator.getInstalledRelatedApps) {
+      try { if ((await navigator.getInstalledRelatedApps()).length) return markInstalled(); } catch (e) {}
+    }
+    btn.hidden = false;
+  };
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; offer(); });
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  if (ios) btn.hidden = false;
+  if (ios) offer();
   btn.onclick = async () => {
     if (installEvent) {
       installEvent.prompt();
-      await installEvent.userChoice;
+      const r = await installEvent.userChoice;
       installEvent = null;
       btn.hidden = true;
+      if (r && r.outcome === 'accepted') markInstalled();
     } else {
       toast('בספארי: לוחצים על כפתור השיתוף (ריבוע עם חץ), ואז "הוספה למסך הבית"', 7000);
     }
   };
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
-  }
 }
 
 // ---------- החלקה בין האזורים (בטלפון ובטאבלט) ----------
@@ -2682,6 +2743,7 @@ async function enterUser(user) {
     lastBackup = meta.lastBackup || 0;
     customPalettes = [...(meta.palettes || []), ...guestPalettes.filter(p => !(meta.palettes || []).some(x => x.id === p.id))];
     if (meta.settings) settings = { ...DEFAULT_SETTINGS, ...meta.settings };
+    if (settings.installed) document.getElementById('installBtn').hidden = true;
     applySettings(false);
     buildPalettes();
     if (guestPalettes.length) saveSettings();
@@ -2726,7 +2788,9 @@ function updateAccountUi() {
     ? `<img class="avatar" src="${escapeXml(user.photoURL)}" alt="" referrerpolicy="no-referrer">`
     : `<span class="avatar">${escapeXml((first || '?')[0])}</span>`;
   btn.innerHTML = `${avatar}<span class="account-name">${escapeXml(first)}</span><span class="gear-badge" aria-hidden="true">
-    <svg viewBox="0 0 24 24"><path d="M10.3 2.6h3.4l.5 2.6c.6.2 1.2.5 1.7.9l2.5-.9 1.7 2.9-2 1.7c.1.6.1 1.3 0 1.9l2 1.7-1.7 2.9-2.5-.9c-.5.4-1.1.7-1.7.9l-.5 2.6h-3.4l-.5-2.6c-.6-.2-1.2-.5-1.7-.9l-2.5.9-1.7-2.9 2-1.7a6 6 0 0 1 0-1.9l-2-1.7 1.7-2.9 2.5.9c.5-.4 1.1-.7 1.7-.9z"/><circle cx="12" cy="12" r="3"/></svg></span>`;
+    <svg class="ic-gear" viewBox="0 0 24 24"><path d="M10.34 4.58 L10.70 2.08 L13.30 2.08 L13.66 4.58 L16.07 5.58 L18.09 4.07 L19.93 5.91 L18.42 7.93 L19.42 10.34 L21.92 10.70 L21.92 13.30 L19.42 13.66 L18.42 16.07 L19.93 18.09 L18.09 19.93 L16.07 18.42 L13.66 19.42 L13.30 21.92 L10.70 21.92 L10.34 19.42 L7.93 18.42 L5.91 19.93 L4.07 18.09 L5.58 16.07 L4.58 13.66 L2.08 13.30 L2.08 10.70 L4.58 10.34 L5.58 7.93 L4.07 5.91 L5.91 4.07 L7.93 5.58Z"/><circle cx="12" cy="12" r="3.2"/></svg>
+    <svg class="ic-pen" viewBox="0 0 24 24"><path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z"/><path d="M13.5 7l3.5 3.5"/></svg></span>`;
+  setAccountTitle();
   if (currentView === 'settings') buildSettingsPage();
   document.getElementById('storageNote').textContent = user
     ? 'העיצובים שמורים בחשבון שלכם בענן. אפשר גם לשמור קובץ גיבוי ולפתוח אותו בכל מקום.'
@@ -2761,6 +2825,7 @@ async function init() {
   updateCounts();
   updateBackupAge();
   setupInstall();
+  setupBgMotion();
 
   document.querySelectorAll('.step-tab').forEach(b => (b.onclick = () => showStep(b.dataset.step)));
   document.getElementById('undo').onclick = undo;
