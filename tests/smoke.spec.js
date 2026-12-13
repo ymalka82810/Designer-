@@ -293,51 +293,72 @@ test('בשורה רק עיצובים בסיסיים, והשאר בחלון צף 
   expect(errors).toEqual([]);
 });
 
-test('עריכת תבנית: צביעת צורה, הסרת צבע, הזזה, ושמירה כתבנית שלי', async ({ page }) => {
+test('התבניות שלי בהגדרות: יצירה מתבנית מוכנה בלי לשנות אותה, צביעה, הזזה, עריכה ושימוש בכרטיס', async ({ page }) => {
   const errors = await open(page);
-  await page.evaluate(() => { side().layers = ['floating']; changed(); });
-  await page.click('#modeBtn');
-  // בוחרים צורה גדולה שלא מכוסה בטקסט
+  await page.evaluate(() => { side().layers = []; changed(); });
+  const before = await page.evaluate(() => LAYERS.find(l => l.id === 'floating').shapes(1050, 1480));
+  await page.click('#accountBtn');
+  await page.click('.set-tab[data-s=templates]');
+  await page.click('#tplNew');
+  await page.click('.tpl-pick[data-base=floating]');
+  await expect(page.locator('#tplCard svg')).toBeVisible();
+  // במצב רגיל אין סימון צורות בכרטיס עצמו
+  await expect(page.locator('#card [data-s]')).toHaveCount(0);
   const target = await page.evaluate(() => {
-    const els = [...document.querySelectorAll('#card [data-s]')];
-    const texts = [...document.querySelectorAll('#card text')].map(t => t.getBoundingClientRect());
-    const ok = els.map(el => ({ el, r: el.getBoundingClientRect() })).filter(({ el, r }) => {
-      const x = r.left + r.width / 2, y = r.top + r.height / 2;
-      return r.width > 12 && document.elementFromPoint(x, y) === el && !texts.some(t => x > t.left - 20 && x < t.right + 20 && y > t.top - 20 && y < t.bottom + 20);
-    }).sort((a, b) => b.r.width * b.r.height - a.r.width * a.r.height)[0];
+    const els = [...document.querySelectorAll('#tplCard [data-s]')];
+    const ok = els.map(el => ({ el, r: el.getBoundingClientRect() })).filter(({ el, r }) =>
+      r.width > 10 && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === el)
+      .sort((a, b) => b.r.width * b.r.height - a.r.width * a.r.height)[0];
     return ok && { s: ok.el.dataset.s, x: ok.r.left + ok.r.width / 2, y: ok.r.top + ok.r.height / 2 };
   });
   expect(target).toBeTruthy();
+  const i = Number(target.s.split(':')[1]);
   await page.mouse.click(target.x, target.y);
-  await expect(page.locator('#shapeTools')).toBeVisible();
-  await expect(page.locator(`#card [data-s="${target.s}"][data-sel]`)).toHaveCount(1);
-  const [lid, i] = target.s.split(':');
-  // צבע
-  await page.click('#shapeTools .st-swatch[data-c=dark]');
-  expect(await page.evaluate(([lid, i]) => side().edits[lid][i].c, [lid, i])).toBe('dark');
-  // בלי צבע
-  await page.click('#shapeTools .st-swatch[data-c=none]');
-  expect(await page.evaluate(([lid, i]) => side().edits[lid][i].c, [lid, i])).toBe('none');
-  await page.click('#shapeTools .st-swatch[data-c=rust]');
-  // הזזה בגרירה
-  const p = await page.evaluate(s => { const r = document.querySelector(`#card [data-s="${s}"]`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, target.s);
+  await expect(page.locator(`#tplCard [data-s="${target.s}"][data-sel]`)).toHaveCount(1);
+  await page.click('.tpl-editor .st-swatch[data-c=none]');
+  await page.click('.tpl-editor .st-swatch[data-c=dark]');
+  expect(await page.evaluate(i => tplDraft.edits[i].c, i)).toBe('dark');
+  const p = await page.evaluate(s => { const r = document.querySelector(`#tplCard [data-s="${s}"]`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, target.s);
   await page.mouse.move(p.x, p.y);
   await page.mouse.down();
-  await page.mouse.move(p.x + 25, p.y + 15, { steps: 5 });
+  await page.mouse.move(p.x + 20, p.y + 12, { steps: 5 });
   await page.mouse.up();
-  const e = await page.evaluate(([lid, i]) => side().edits[lid][i], [lid, i]);
+  const e = await page.evaluate(i => tplDraft.edits[i], i);
   expect(Math.abs(e.dx || 0) + Math.abs(e.dy || 0)).toBeGreaterThan(5);
-  // שמירה: נוצרת "תבנית שלי"
-  await page.click('#saveBtn2');
-  await expect.poll(() => page.evaluate(() => myTemplates.length)).toBe(1);
-  await expect(page.locator('#layerRow .tpl-mine')).toHaveCount(1);
-  // ביטול השינויים ואז הפעלת התבנית שלי מחזירה אותם
-  await page.evaluate(() => { side().layers = []; delete side().edits; changed(); });
+  await page.fill('#tplName', 'הבועות שלי');
+  await page.click('#tplSave');
+  await expect(page.locator('.my-tpl-item')).toHaveCount(1);
+  // התבנית המוכנה לא השתנתה
+  expect(await page.evaluate(() => LAYERS.find(l => l.id === 'floating').shapes(1050, 1480))).toBe(before);
+  // שימוש בכרטיס
+  await page.click('#accountBtn');
   await page.click('.step-tab[data-step=design]');
   await page.click('#layerRow .tpl-mine');
-  expect(await page.evaluate(([lid, i]) => side().edits[lid][i].c, [lid, i])).toBe('rust');
-  // שמירה שנייה בלי שינוי לא יוצרת כפילות
-  await page.click('#saveBtn2');
+  expect(await page.evaluate(i => side().edits.floating[i].c, i)).toBe('dark');
+  // עריכה של התבנית שלי מעדכנת גם את הכרטיס שמשתמש בה
+  await page.click('#accountBtn');
+  await page.click('.set-tab[data-s=templates]');
+  await page.click('.my-tpl-item [data-edit]');
+  await page.mouse.click(target.x, target.y).catch(() => {});
+  await page.evaluate(i => { tplDraft.sel = i; buildSettingsPage(); }, i);
+  await page.click('.tpl-editor .st-swatch[data-c=rust]');
+  await page.click('#tplSave');
   expect(await page.evaluate(() => myTemplates.length)).toBe(1);
+  expect(await page.evaluate(i => side().edits.floating[i].c, i)).toBe('rust');
+  expect(errors).toEqual([]);
+});
+
+test('התבניות שהכי בשימוש יוצאות לשורה', async ({ page }) => {
+  const errors = await open(page);
+  const ids = await page.evaluate(() => {
+    const mk = (layers, age) => { const d = structuredClone(state); d.id = 'x' + Math.random(); d.updated = Date.now() - age; d.cards[0].sides.front.layers = layers; return d; };
+    designs.push(mk(['hatch', 'marks'], 0), mk(['hatch'], 0), mk(['rose'], 0));
+    return popularLayers();
+  });
+  expect(ids[0]).toBe('hatch');
+  expect(ids.slice(1, 3).sort()).toEqual(['marks', 'rose']);
+  expect(ids.length).toBe(6);
+  await page.evaluate(() => buildEditor());
+  await expect(page.locator('#layerRow .tpl[data-id=hatch]')).toHaveCount(1);
   expect(errors).toEqual([]);
 });

@@ -551,6 +551,84 @@ TEMPLATES.push({
   },
 });
 
+// קווים קצרים ועיגולים קטנים בקבוצה אחת (לפי ציור של המשתמש). קואורדינטות מקומיות 1000×460
+const MARKS = {
+  lines: [
+    [0, 15, 140, 10, 'dark', 9], [260, 20, 260, 95, 'dark', 9], [610, 70, 610, 205, 'dark', 12], [680, 98, 770, 98, 'orange', 9],
+    [250, 272, 335, 272, 'dark', 9], [450, 265, 450, 415, 'dark', 10], [890, 235, 890, 300, 'dark', 8], [110, 420, 195, 420, 'orange', 8],
+    [750, 440, 835, 440, 'dark', 8], [960, 60, 960, 120, 'rust', 7],
+  ],
+  rings: [
+    [450, 160, 42, 'rust', 8], [790, 48, 36, 'dark', 8], [790, 48, 22, 'dark', 6], [660, 282, 22, 'orange', 7],
+    [870, 392, 18, 'dark', 6], [120, 250, 14, 'rust', 6], [990, 190, 10, 'orange', 5], [330, 400, 9, 'dark', 5],
+  ],
+};
+function drawMarks(x0, y0, width) {
+  const sc = width / 1000;
+  return MARKS.lines.map(([a, b, c, d, col, sw]) => line(x0 + a * sc, y0 + b * sc, x0 + c * sc, y0 + d * sc, P[col], sw * sc * 1.6)).join('') +
+    MARKS.rings.map(([cx, cy, r, col, sw]) => ring(x0 + cx * sc, y0 + cy * sc, r * sc * 1.3, P[col], sw * sc * 1.6)).join('');
+}
+
+TEMPLATES.push({
+  id: 'marks',
+  name: 'קווים ועיגולים',
+  bg: P.cream,
+  shapes(w, h) {
+    if (isLandscape(w, h)) return drawMarks(w * 0.06, h * 0.12, w * 0.46);
+    if (isSquare(w, h)) return drawMarks(w * 0.15, h * 0.08, w * 0.7);
+    return drawMarks(w * 0.1, h * 0.09, w * 0.8);
+  },
+  text(w, h) {
+    const k = scaleOf(w, h);
+    if (isLandscape(w, h)) return textBlock(w * 0.68, h * 0.56, w * 0.5, k * 0.78, FONTS_A, COLORS_A);
+    if (isSquare(w, h)) return textBlock(w / 2, h * 0.71, w * 0.78, k * 0.68, FONTS_A, COLORS_A);
+    return textBlock(w / 2, h * 0.64, w * 0.76, k * 0.88, FONTS_A, COLORS_A);
+  },
+});
+
+// פינה של קווקווים (לפי ציור של המשתמש, בגרסה עשירה יותר). קואורדינטות מקומיות 1000×1000, צמוד לפינה הימנית העליונה
+function hatchLines() {
+  const L = [];
+  // אלכסון ארוך ואלכסון דק לצדו
+  L.push([20, 110, 200, 300, 'dark', 9], [70, 60, 160, 155, 'rust', 5]);
+  // עמודת קווקווים שיורדת באלכסון, ועמודה קצרה לצדה
+  for (let i = 0; i < 10; i++) { const x = 330 - i * 6, y = 40 + i * 52; L.push([x, y, x + 40, y + 34, 'dark', 7]); }
+  for (let i = 0; i < 6; i++) { const x = 400 - i * 6, y = 120 + i * 52; L.push([x, y, x + 30, y + 26, 'orange', 6]); }
+  // קו אנכי, מקף, ושורת קווקווים לרוחב
+  L.push([500, 330, 500, 560, 'dark', 9], [560, 545, 660, 545, 'dark', 9]);
+  for (let i = 0; i < 9; i++) { const x = 690 + i * 36; L.push([x, 495, x + 26, 580, i % 4 === 3 ? 'orange' : 'dark', 7]); }
+  // שלושה קווים קצרים מתחת, ועוד שלושה אנכיים בצד
+  for (let i = 0; i < 3; i++) L.push([400, 680 + i * 40, 530, 680 + i * 40, i === 1 ? 'rust' : 'dark', 7]);
+  for (let i = 0; i < 3; i++) L.push([840 + i * 34, 650, 840 + i * 34, 760, 'dark', 6]);
+  return L;
+}
+const HATCH = hatchLines();
+const HATCH_DOTS = [[620, 330, 20, 'orange'], [600, 820, 9, 'dark'], [650, 820, 9, 'dark'], [700, 820, 9, 'rust'], [750, 820, 9, 'dark'], [180, 470, 12, 'dark']];
+function drawHatch(x0, y0, size) {
+  const sc = size / 1000;
+  return HATCH.map(([a, b, c, d, col, sw]) => line(x0 + a * sc, y0 + b * sc, x0 + c * sc, y0 + d * sc, P[col], sw * sc * 1.5)).join('') +
+    HATCH_DOTS.map(([cx, cy, r, col]) => ring(x0 + cx * sc, y0 + cy * sc, r * sc * 1.4, P[col], 6 * sc * 1.5)).join('');
+}
+
+TEMPLATES.push({
+  id: 'hatch',
+  name: 'פינת קווקווים',
+  bg: P.cream,
+  shapes(w, h) {
+    const m = Math.min(w, h) * 0.06;
+    if (isLandscape(w, h)) { const S = h * 0.86; return drawHatch(w - m - S, m, S); }
+    if (isSquare(w, h)) { const S = w * 0.54; return drawHatch(w - m - S, m, S); }
+    const S = w * 0.76;
+    return drawHatch(w - m - S, m, S);
+  },
+  text(w, h) {
+    const k = scaleOf(w, h);
+    if (isLandscape(w, h)) return textBlock(w * 0.3, h * 0.52, w * 0.46, k * 0.8, FONTS_A, COLORS_A);
+    if (isSquare(w, h)) return textBlock(w * 0.42, h * 0.76, w * 0.66, k * 0.62, FONTS_A, COLORS_A);
+    return textBlock(w / 2, h * 0.74, w * 0.76, k * 0.86, FONTS_A, COLORS_A);
+  },
+});
+
 const TEXTURES = [
   {
     id: 'speckle',

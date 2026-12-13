@@ -398,8 +398,7 @@ function renderStack() {
     el.style.opacity = 1 - i * 0.18;
     stack.insertBefore(el, top);
   }
-  top.innerHTML = cardSvg(state, side(), { focus: focusField, guide: !!state.bleed, sel: currentStep === 'design' ? selImg : -1,
-    tagShapes: editMode, selShape: editMode ? selShape : null });
+  top.innerHTML = cardSvg(state, side(), { focus: focusField, guide: !!state.bleed, sel: currentStep === 'design' ? selImg : -1 });
   // הגדלה נשמרת בזמן עריכה, ומתאפסת כשעוברים לכרטיס, לצד או לעיצוב אחר
   const key = [cardIdx, sideKey, state.size];
   if (zoom.state !== state || zoom.key.join() !== key.join()) { zoom.z = 1; zoom.x = 0; zoom.y = 0; }
@@ -473,7 +472,6 @@ async function render() {
 
   // תמונות קטנות של כל שכבה, על הצד הנוכחי (בשורה, ובחלון הצף אם הוא פתוח)
   buildLayers();
-  buildShapeTools();
   document.getElementById('applySeries').hidden = state.cards.length < 2;
   for (const t of myTemplates) {
     const btns = document.querySelectorAll(`.tpl[data-my="${t.id}"]`);
@@ -872,6 +870,26 @@ function switchSide(key) {
 
 // בשורה מוצגים רק עיצובים בסיסיים (ומה שכבר נמצא על הכרטיס). כל השאר בחלון הצף "עוד עיצובים"
 const BASIC_LAYERS = ['ripples', 'sunrise', 'frame', 'arches', 'speckle', 'cornerlines'];
+const ROW_LAYERS = 6;
+let popularIds = BASIC_LAYERS;
+// התבניות שהכי בשימוש יוצאות לשורה. כל עיצוב סופר פעם אחת לכל תבנית שיש בו (בכל כרטיס או צד),
+// ועיצוב ישן שוקל פחות: המשקל יורד בחצי כל 30 יום. מה שחסר עד 6 מתמלא בתבניות הבסיסיות.
+// מחשבים רק כשפותחים עיצוב או נכנסים לחשבון, כדי שהשורה לא תקפוץ בזמן שבוחרים.
+function popularLayers() {
+  const score = {};
+  const now = Date.now();
+  for (const d of designs) {
+    if (d.deleted || !d.cards) continue;
+    const w = Math.pow(0.5, Math.max(0, now - (d.updated || now)) / (30 * 864e5));
+    const used = new Set();
+    for (const c of d.cards) for (const sd of Object.values(c.sides || {})) for (const id of sd.layers || []) used.add(id);
+    for (const id of used) if (LAYERS.some(l => l.id === id)) score[id] = (score[id] || 0) + w;
+  }
+  const order = id => { const b = BASIC_LAYERS.indexOf(id); return b < 0 ? 100 + LAYERS.findIndex(l => l.id === id) : b; };
+  const top = Object.keys(score).sort((a, b) => score[b] - score[a] || order(a) - order(b)).slice(0, ROW_LAYERS);
+  for (const id of BASIC_LAYERS) if (top.length < ROW_LAYERS && !top.includes(id)) top.push(id);
+  return top;
+}
 function tplButton(layer) {
   const b = document.createElement('button');
   b.className = 'tpl';
@@ -886,7 +904,7 @@ let layerRowKey = '';
 function buildLayers() {
   const row = document.getElementById('layerRow');
   const active = side().layers;
-  const ids = [...BASIC_LAYERS, ...active.filter(id => !BASIC_LAYERS.includes(id))];
+  const ids = [...popularIds, ...active.filter(id => !popularIds.includes(id))];
   const key = myTemplates.map(t => t.id).join(',') + '|' + ids.join(',');
   if (key === layerRowKey && row.childElementCount) return;
   layerRowKey = key;
@@ -916,6 +934,10 @@ function openLayerPanel() {
     for (const t of myTemplates) grid.appendChild(myTplButton(t));
     body.appendChild(grid);
   }
+  const mk = document.createElement('button');
+  mk.className = 'btn btn-light lp-make';
+  mk.textContent = '+ יצירת תבנית משלכם (בהגדרות)';
+  mk.onclick = () => { closeLayerPanel(); openSettings('templates'); };
   for (const [group, label] of [['tpl', 'תבניות'], ['tex', 'טקסטורות']]) {
     const tag = document.createElement('div');
     tag.className = 'lp-tag';
@@ -926,6 +948,7 @@ function openLayerPanel() {
     for (const layer of LAYERS.filter(l => l.group === group)) grid.appendChild(tplButton(layer));
     body.appendChild(grid);
   }
+  body.appendChild(mk);
   panel.hidden = false;
   document.body.classList.add('layer-panel-open');
   panel.animate([{ transform: 'translateY(24px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
@@ -1030,6 +1053,8 @@ function buildColors() {
 }
 
 function buildEditor() {
+  popularIds = popularLayers();
+  layerRowKey = '';
   buildFields();
   buildColors();
   render();
@@ -1084,21 +1109,12 @@ function onCardTap(e) {
   const { w: W, h: H } = sizeOf(state);
   const x = ((e.clientX - rect.left) / rect.width) * W, y = ((e.clientY - rect.top) / rect.height) * H;
   const s = side();
-  const sh = settings.view === 'row' ? null : shapeAt(e);
   let best = null, bestDist = Infinity;
   for (const key of FIELD_KEYS) {
     const b = fieldBox(state, s, key);
     const dx = Math.max(b.x - x, 0, x - b.x - b.w), dy = Math.max(b.y - y, 0, y - b.y - b.h);
     const dist = Math.hypot(dx, dy);
     if (dist < bestDist) { bestDist = dist; best = key; }
-  }
-  // לחיצה על צורה של התבנית (ולא בדיוק על טקסט): בוחרים אותה לצביעה ולהזזה
-  if (sh && !(best && bestDist === 0 && s.fields[best].text.trim())) {
-    selShape = sh;
-    selImg = -1;
-    renderStack();
-    buildShapeTools();
-    return;
   }
   // רחוק מכל טקסט: אולי לחצו על תמונה
   if (!best || bestDist > 0.08 * Math.min(W, H)) {
@@ -1248,9 +1264,7 @@ function renderSeries() {
 function saveNow() {
   state.name = document.getElementById('designName').value;
   touch();
-  const added = saveMyTemplates();
-  toast(added ? `נשמר ✓ והתבנית הערוכה נוספה ל"התבניות שלי"` : 'נשמר ב"העיצובים שלי" ✓', added ? 4000 : 2500);
-  if (added) render();
+  toast('נשמר ב"העיצובים שלי" ✓');
 }
 
 // ---------- הצעת עיצוב (רק כשאין עיצוב בצד) ----------
@@ -1998,12 +2012,15 @@ const PAL_ROLES = [
   { key: 'dark', label: 'צבע כהה (לטקסט)', colors: ['#4E3223', '#3D3426', '#463F3A', '#3C1518', '#1F3B35', '#263440', '#1D3557', '#2B2D42', '#33361F', '#222222'] },
 ];
 let palDraft = null; // ערכה שיוצרים עכשיו: { id?, name, base }
+// תבנית שיוצרים או עורכים עכשיו בהגדרות: { id?, name, base, rot, edits, sel }. בלי base = עוד בוחרים תבנית מוכנה להתחיל ממנה
+let tplDraft = null;
 
 // ---------- דף ההגדרות ----------
 const SET_SECTIONS = [
   { id: 'basic', label: 'בסיסי' },
   { id: 'display', label: 'תצוגה' },
   { id: 'colors', label: 'צבעים' },
+  { id: 'templates', label: 'התבניות שלי' },
   { id: 'images', label: 'התמונות שלי' },
   { id: 'text', label: 'טקסט והזזה' },
 ];
@@ -2032,7 +2049,7 @@ function buildSettingsPage() {
   nav.querySelectorAll('.set-tab').forEach(b => (b.onclick = () => {
     if (b.dataset.s === setSection) return;
     const ids = SET_SECTIONS.map(x => x.id), dir = ids.indexOf(b.dataset.s) > ids.indexOf(setSection) ? 'from-left' : 'from-right';
-    setSection = b.dataset.s; palDraft = null; buildSettingsPage();
+    setSection = b.dataset.s; palDraft = null; tplDraft = null; buildSettingsPage();
     slideIn(document.getElementById('setBody'), dir);
   }));
   const body = document.getElementById('setBody');
@@ -2098,6 +2115,44 @@ const SECTION_HTML = {
         <button class="btn btn-main set-wide" id="palNew">+ יצירת ערכת צבעים</button>`) +
       setBlock('ערכות מוכנות', '', `<div class="set-row palettes" data-key="_ready">${PALETTES.map(p => palButton(p, false, 'data-p')).join('')}</div>`);
   },
+  templates() {
+    if (tplDraft && !tplDraft.base) {
+      const tiles = g => LAYERS.filter(l => l.group === g).map(l =>
+        `<button class="tpl tpl-pick" data-base="${l.id}"><div class="thumb">${tplPreviewSvg({ base: l.id, rot: 0, edits: {} })}</div><span>${escapeXml(l.name)}</span></button>`).join('');
+      return setBlock('מאיזו תבנית להתחיל?', 'בוחרים תבנית מוכנה. היא עצמה לא משתנה: השינויים נשמרים כתבנית חדשה שלכם.',
+        `<div class="lp-tag">תבניות</div><div class="tpl-pick-grid">${tiles('tpl')}</div>
+        <div class="lp-tag">טקסטורות</div><div class="tpl-pick-grid">${tiles('tex')}</div>
+        <div class="actions set-actions"><button class="btn btn-light btn-big-light" id="tplCancel">ביטול</button></div>`);
+    }
+    if (tplDraft) {
+      const cols = paletteOf(state).colors;
+      const e = tplDraft.sel != null ? tplDraft.edits[tplDraft.sel] || {} : null;
+      const swatches = e ? Object.keys(PALETTE).map(role =>
+        `<button class="st-swatch${e.c === role ? ' active' : ''}" data-c="${role}" style="background:${cols[role]}" title="${ROLE_NAMES[role]}" aria-label="${ROLE_NAMES[role]}"></button>`).join('') +
+        `<button class="st-swatch st-none${e.c === 'none' ? ' active' : ''}" data-c="none" title="בלי צבע" aria-label="בלי צבע"></button>` : '';
+      const layer = LAYERS.find(l => l.id === tplDraft.base);
+      return `<div class="pal-editor tpl-editor">
+        <div class="tpl-edit-card" id="tplCard">${tplPreviewSvg(tplDraft, true)}</div>
+        <div class="pal-pick">
+          <div class="label-line">שם התבנית</div>
+          <input id="tplName" class="name-input" type="text" value="${escapeXml(tplDraft.name)}" placeholder="${escapeXml((layer ? layer.name : 'תבנית') + ' שלי')}">
+          <p class="hint-small">נוגעים בצורה בכרטיס כדי לבחור אותה, וגוררים כדי להזיז. מבוסס על "${escapeXml(layer ? layer.name : '')}".</p>
+          <div class="label-line">${e ? 'צבע לצורה שנבחרה' : 'בחרו צורה בכרטיס כדי לצבוע אותה'}</div>
+          ${e ? `<div class="st-colors">${swatches}</div>` : ''}
+          <div class="st-actions">
+            ${e ? '<button class="btn btn-small btn-light" data-a="reset">איפוס הצורה</button>' : ''}
+            <button class="btn btn-small btn-light" data-a="rotate">↻ סיבוב</button>
+            <button class="btn btn-small btn-light" data-a="resetAll">ביטול כל השינויים</button>
+          </div>
+          <div class="actions set-actions"><button class="btn btn-main" id="tplSave">שמירת התבנית</button><button class="btn btn-light btn-big-light" id="tplCancel">ביטול</button></div>
+        </div></div>`;
+    }
+    const mine = myTemplates.map(t => `<div class="my-tpl-item"><div class="thumb">${tplPreviewSvg(t)}</div><b>${escapeXml(t.name)}</b>
+      <div class="pal-item-btns"><button class="btn btn-small btn-light" data-edit="${t.id}">עריכה</button><button class="btn btn-small btn-danger" data-del="${t.id}">מחיקה</button></div></div>`).join('');
+    return setBlock('התבניות שלי', 'מתחילים מתבנית מוכנה, צובעים, מסירים צבע ומזיזים בה צורות, ושומרים כתבנית חדשה. התבנית המקורית לא משתנה. התבניות שלכם מופיעות בשלב "עיצוב" ליד כל התבניות.',
+      `${mine ? `<div class="my-tpl-grid">${mine}</div>` : '<p class="empty small">עוד אין תבניות משלכם.</p>'}
+      <button class="btn btn-main set-wide" id="tplNew">+ יצירת תבנית</button>`);
+  },
   images() {
     const list = images.map(im => `<div class="img-item"><div class="img-thumb"><img src="${im.url}" alt=""></div>
       <button class="btn btn-small btn-danger" data-del="${im.id}">מחיקה</button></div>`).join('');
@@ -2114,6 +2169,30 @@ const SECTION_HTML = {
 };
 
 const SECTION_WIRE = {
+  templates(body) {
+    const cancel = body.querySelector('#tplCancel');
+    if (cancel) cancel.onclick = () => { tplDraft = null; buildSettingsPage(); };
+    if (tplDraft && !tplDraft.base) {
+      body.querySelectorAll('[data-base]').forEach(b => (b.onclick = () => { tplDraft.base = b.dataset.base; buildSettingsPage(); }));
+      return;
+    }
+    if (tplDraft) return wireTplEditor(body);
+    body.querySelector('#tplNew').onclick = () => { tplDraft = { name: '', base: null, rot: 0, edits: {}, sel: null }; buildSettingsPage(); };
+    body.querySelectorAll('[data-edit]').forEach(b => (b.onclick = () => {
+      const t = myTemplates.find(x => x.id === b.dataset.edit);
+      tplDraft = { id: t.id, name: t.name, base: t.base, rot: t.rot || 0, edits: structuredClone(t.edits || {}), sel: null };
+      buildSettingsPage();
+    }));
+    body.querySelectorAll('[data-del]').forEach(b => (b.onclick = () => {
+      const t = myTemplates.find(x => x.id === b.dataset.del);
+      confirmThen({ title: 'למחוק את התבנית שלך?', text: `"${t.name}" תימחק מ"התבניות שלי". כרטיסים שכבר משתמשים בה נשארים כמו שהם.`, ok: 'למחוק', danger: true }, () => {
+        myTemplates = myTemplates.filter(x => x !== t);
+        saveSettings();
+        layerRowKey = '';
+        buildSettingsPage();
+      });
+    }));
+  },
   basic(body) {
     const si = body.querySelector('#setSignIn'), so = body.querySelector('#setSignOut');
     if (si) si.onclick = () => showWelcome('choose');
@@ -2367,8 +2446,7 @@ function setEditMode(on) {
   b.title = editMode ? 'סיום עריכה, חזרה למצב צפייה' : 'מעבר למצב עריכה על הכרטיס';
   b.setAttribute('aria-label', b.title);
   document.body.classList.toggle('edit-mode', editMode);
-  if (!editMode) { focusField = null; selImg = -1; selShape = null; }
-  buildShapeTools();
+  if (!editMode) { focusField = null; selImg = -1; }
   renderStack();
 }
 function hitItem(e) {
@@ -2387,24 +2465,13 @@ function hitItem(e) {
     const b = imageBox(list[i]);
     if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) return { type: 'img', i, p };
   }
-  const sh = shapeAt(e);
-  if (sh) return { type: 'shape', ...sh, p };
   return null;
-}
-// הצורה של התבנית שנמצאת מתחת לאצבע (רק במצב עריכה הצורות מסומנות)
-function shapeAt(e) {
-  const el = document.elementFromPoint(e.clientX, e.clientY);
-  const hit = el && el.closest('#card [data-s]');
-  if (!hit) return null;
-  const [lid, i] = hit.dataset.s.split(':');
-  return { lid, i: Number(i) };
 }
 // בזמן הגרירה מזיזים רק את האלמנט במסך, ובסוף שומרים
 function dragPreview(item, dx, dy) {
   const svg = document.querySelector('#card svg');
   if (!svg) return;
-  const sel = item.type === 'text' ? `text[data-f="${item.key}"]` : item.type === 'shape' ? `[data-s="${item.lid}:${item.i}"]` : `image[data-im="${item.i}"]`;
-  if (item.type === 'shape') [dx, dy] = toLayerDelta(rotOf(side(), item.lid), dx, dy);
+  const sel = item.type === 'text' ? `text[data-f="${item.key}"]` : `image[data-im="${item.i}"]`;
   svg.querySelectorAll(sel).forEach(el => {
     if (!el.dataset.t0) el.dataset.t0 = el.getAttribute('transform') || '';
     el.setAttribute('transform', `translate(${n(dx)} ${n(dy)}) ${el.dataset.t0}`);
@@ -2417,12 +2484,6 @@ function dragCommit(item, dx, dy) {
     const f = s.fields[item.key];
     f.dx = (f.dx || 0) + dx;
     f.dy = (f.dy || 0) + dy;
-  } else if (item.type === 'shape') {
-    const [lx, ly] = toLayerDelta(rotOf(s, item.lid), dx, dy);
-    const e = shapeEdit(s, item.lid, item.i, true);
-    e.dx = (e.dx || 0) + lx;
-    e.dy = (e.dy || 0) + ly;
-    selShape = { lid: item.lid, i: item.i };
   } else {
     const im = s.images[item.i];
     im.x += dx;
@@ -2432,14 +2493,8 @@ function dragCommit(item, dx, dy) {
   changed();
 }
 
-// ---------- כלים לצורה שנבחרה בתבנית ----------
-let selShape = null; // { lid, i }
-function shapeEdit(s, lid, i, create) {
-  if (!create && !(s.edits && s.edits[lid] && s.edits[lid][i])) return null;
-  s.edits = s.edits || {};
-  s.edits[lid] = s.edits[lid] || {};
-  return (s.edits[lid][i] = s.edits[lid][i] || {});
-}
+const ROLE_NAMES = { cream: 'שמנת', sand: 'חול', peach: 'אפרסק', orange: 'כתום', rust: 'חלודה', brown: 'חום', dark: 'כהה' };
+// מנקה שינויים ריקים בצורות של התבנית: { lid: { i: { c, dx, dy } } }
 function cleanEdits(s) {
   if (!s.edits) return;
   for (const lid of Object.keys(s.edits)) {
@@ -2451,68 +2506,13 @@ function cleanEdits(s) {
   }
   if (!Object.keys(s.edits).length) delete s.edits;
 }
-const ROLE_NAMES = { cream: 'שמנת', sand: 'חול', peach: 'אפרסק', orange: 'כתום', rust: 'חלודה', brown: 'חום', dark: 'כהה' };
-function buildShapeTools() {
-  const box = document.getElementById('shapeTools');
-  const s = side();
-  if (selShape && !s.layers.includes(selShape.lid)) selShape = null;
-  const show = editMode && !!selShape && currentView === 'edit';
-  box.hidden = !show;
-  if (!show) return;
-  const cols = paletteOf(state).colors;
-  const e = shapeEdit(s, selShape.lid, selShape.i, false) || {};
-  const layer = LAYERS.find(l => l.id === selShape.lid);
-  box.querySelector('.st-title').textContent = `צורה בתבנית "${layer ? layer.name : ''}"`;
-  box.querySelector('.st-colors').innerHTML = Object.keys(PALETTE).map(role =>
-    `<button class="st-swatch${e.c === role ? ' active' : ''}" data-c="${role}" style="background:${cols[role]}" title="${ROLE_NAMES[role]}" aria-label="${ROLE_NAMES[role]}"></button>`).join('') +
-    `<button class="st-swatch st-none${e.c === 'none' ? ' active' : ''}" data-c="none" title="בלי צבע" aria-label="בלי צבע"></button>`;
-  box.querySelectorAll('.st-swatch').forEach(b => (b.onclick = () => {
-    const ed = shapeEdit(side(), selShape.lid, selShape.i, true);
-    ed.c = b.dataset.c;
-    changed();
-  }));
-}
-function shapeAction(a) {
-  if (!selShape) return;
-  const s = side();
-  if (a === 'reset') { const e = shapeEdit(s, selShape.lid, selShape.i, false); if (e) { delete s.edits[selShape.lid][selShape.i]; cleanEdits(s); changed(); } return; }
-  if (a === 'resetAll') {
-    return confirmThen({ title: 'לבטל את כל השינויים בתבנית?', text: 'כל הצבעים וההזזות שעשיתם בתבנית הזו, בצד הזה, יחזרו למקור. אפשר לחזור אחורה עם ↶.', ok: 'לבטל שינויים', danger: true }, () => {
-      if (s.edits) delete s.edits[selShape.lid];
-      cleanEdits(s);
-      changed();
-    });
-  }
-  if (a === 'close') { selShape = null; renderStack(); buildShapeTools(); }
-}
-
 // ---------- התבניות שלי ----------
-// תבנית שערכו (צבעים והזזות) נשמרת כ"תבנית שלי" כשלוחצים שמירה: { id, name, base, rot, edits }.
+// תבניות שיוצרים בהגדרות מתוך תבנית מוכנה (צבעים, הסרת צבע והזזות): { id, name, base, rot, edits }.
+// התבנית המוכנה עצמה לא משתנה אף פעם.
 // הפעלה של תבנית כזו מוסיפה לכרטיס את תבנית הבסיס יחד עם השינויים, כך שהעיצוב שמור בתוך הכרטיס עצמו.
 let myTemplates = [];
-const tplKey = t => JSON.stringify([t.base, t.rot || 0, t.edits]);
-function saveMyTemplates() {
-  const c = curCard();
-  let added = 0;
-  for (const sd of Object.values(c.sides)) {
-    cleanEdits(sd);
-    for (const lid of sd.layers) {
-      const edits = sd.edits && sd.edits[lid];
-      if (!edits) continue;
-      const t = { base: lid, rot: rotOf(sd, lid), edits: structuredClone(edits) };
-      if (myTemplates.some(x => tplKey(x) === tplKey(t))) continue;
-      const layer = LAYERS.find(l => l.id === lid);
-      t.id = 'my' + Date.now().toString(36) + added;
-      t.name = `${layer ? layer.name : 'תבנית'} שלי ${myTemplates.filter(x => x.base === lid).length + 1}`;
-      myTemplates.push(t);
-      added++;
-    }
-  }
-  if (added) { saveSettings(); layerRowKey = ''; }
-  return added;
-}
 function myTplActive(s, t) {
-  return s.layers.includes(t.base) && rotOf(s, t.base) === (t.rot || 0) && JSON.stringify((s.edits || {})[t.base] || null) === JSON.stringify(t.edits);
+  return s.layers.includes(t.base) && rotOf(s, t.base) === (t.rot || 0) && JSON.stringify((s.edits || {})[t.base] || null) === JSON.stringify(t.edits && Object.keys(t.edits).length ? t.edits : null);
 }
 function toggleMyTemplate(id) {
   const t = myTemplates.find(x => x.id === id);
@@ -2535,20 +2535,85 @@ function myTplButton(t) {
   const b = document.createElement('button');
   b.className = 'tpl tpl-mine';
   b.dataset.my = t.id;
-  b.innerHTML = `<div class="thumb"></div><span><b class="check">+</b> ${escapeXml(t.name)}</span>
-    <span class="del-btn" role="button" title="מחיקת התבנית שלי">✕</span>`;
+  b.innerHTML = `<div class="thumb"></div><span><b class="check">+</b> ${escapeXml(t.name)}</span>`;
   b.onclick = () => toggleMyTemplate(t.id);
-  b.querySelector('.del-btn').onclick = e => {
-    e.stopPropagation();
-    confirmThen({ title: 'למחוק את התבנית שלך?', text: `"${t.name}" תימחק מ"התבניות שלי". כרטיסים שכבר משתמשים בה נשארים כמו שהם.`, ok: 'למחוק', danger: true }, () => {
-      myTemplates = myTemplates.filter(x => x !== t);
-      saveSettings();
-      layerRowKey = '';
-      if (!document.getElementById('layerPanel').hidden) openLayerPanel();
-      render();
-    });
-  };
   return b;
+}
+// תצוגה של תבנית לבד, בגודל ובצבעים של העיצוב הנוכחי. tag = לסמן את הצורות כדי שאפשר יהיה לבחור אותן
+function tplPreviewSvg(t, tag = false) {
+  const base = side();
+  const edits = t.edits && Object.keys(t.edits).length ? { [t.base]: t.edits } : undefined;
+  const s = { ...base, layers: [t.base], rot: { [t.base]: t.rot || 0 }, edits, images: [], seed: 0 };
+  return cardSvg(state, s, { withText: false, rounded: true, tagShapes: tag, selShape: tag && t.sel != null ? { lid: t.base, i: t.sel } : null });
+}
+function wireTplEditor(body) {
+  const d = tplDraft;
+  body.querySelector('#tplName').oninput = e => (d.name = e.target.value);
+  const edit = create => (d.edits[d.sel] = d.edits[d.sel] || (create ? {} : undefined));
+  const tidy = () => { const tmp = { edits: { x: d.edits } }; cleanEdits(tmp); d.edits = (tmp.edits && tmp.edits.x) || {}; };
+  body.querySelectorAll('.st-swatch').forEach(b => (b.onclick = () => { edit(true).c = b.dataset.c; buildSettingsPage(); }));
+  body.querySelectorAll('.st-actions [data-a]').forEach(b => (b.onclick = () => {
+    const a = b.dataset.a;
+    if (a === 'reset') { delete d.edits[d.sel]; buildSettingsPage(); }
+    if (a === 'rotate') { d.rot = ((d.rot || 0) + 90) % 360; buildSettingsPage(); }
+    if (a === 'resetAll') { d.edits = {}; d.sel = null; buildSettingsPage(); }
+  }));
+  // בחירה וגרירה של צורה בכרטיס
+  const card = body.querySelector('#tplCard');
+  let drag = null;
+  card.onpointerdown = e => {
+    const hit = e.target.closest('[data-s]');
+    if (!hit) { if (d.sel != null) { d.sel = null; buildSettingsPage(); } return; }
+    e.preventDefault();
+    const svg = card.querySelector('svg'), r = svg.getBoundingClientRect();
+    const k = sizeOf(state).w / r.width;
+    drag = { i: Number(hit.dataset.s.split(':')[1]), x: e.clientX, y: e.clientY, k, moved: false, els: card.querySelectorAll(`[data-s="${hit.dataset.s}"]`) };
+    drag.els.forEach(el => (el.dataset.t0 = el.getAttribute('transform') || ''));
+    card.setPointerCapture(e.pointerId);
+  };
+  card.onpointermove = e => {
+    if (!drag) return;
+    const dx = (e.clientX - drag.x) * drag.k, dy = (e.clientY - drag.y) * drag.k;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
+    drag.moved = true;
+    const [lx, ly] = toLayerDelta(d.rot || 0, dx, dy);
+    drag.els.forEach(el => el.setAttribute('transform', `translate(${n(lx)} ${n(ly)}) ${el.dataset.t0}`));
+  };
+  card.onpointerup = card.onpointercancel = e => {
+    if (!drag) return;
+    const g = drag; drag = null;
+    d.sel = g.i;
+    if (g.moved && e.type === 'pointerup') {
+      const [lx, ly] = toLayerDelta(d.rot || 0, (e.clientX - g.x) * g.k, (e.clientY - g.y) * g.k);
+      const ed = d.edits[g.i] = d.edits[g.i] || {};
+      ed.dx = (ed.dx || 0) + lx;
+      ed.dy = (ed.dy || 0) + ly;
+    }
+    buildSettingsPage();
+  };
+  body.querySelector('#tplSave').onclick = () => {
+    tidy();
+    const layer = LAYERS.find(l => l.id === d.base);
+    const name = (d.name || '').trim() || `${layer ? layer.name : 'תבנית'} שלי ${myTemplates.filter(x => x.base === d.base).length + 1}`;
+    const t = { id: d.id || 'my' + Date.now().toString(36), name, base: d.base, rot: d.rot || 0, edits: d.edits };
+    const i = myTemplates.findIndex(x => x.id === t.id);
+    if (i >= 0) {
+      // כרטיסים שמשתמשים בגרסה הקודמת של התבנית מתעדכנים
+      const old = myTemplates[i];
+      const update = sd => { if (myTplActive(sd, old)) { sd.rot = { ...(sd.rot || {}), [t.base]: t.rot }; sd.edits = { ...(sd.edits || {}), [t.base]: structuredClone(t.edits) }; cleanEdits(sd); return true; } return false; };
+      for (const dz of new Set([...designs, state])) {
+        let hit = false;
+        for (const c of dz.cards) for (const sd of Object.values(c.sides)) if (update(sd)) hit = true;
+        if (hit && dz.saved) persist(dz);
+      }
+      myTemplates[i] = t;
+    } else myTemplates.push(t);
+    tplDraft = null;
+    saveSettings();
+    layerRowKey = '';
+    buildSettingsPage();
+    toast(`התבנית "${name}" נשמרה. אפשר להוסיף אותה לכרטיס בשלב "עיצוב"`);
+  };
 }
 function resetTextPos() {
   const s = side();
@@ -3102,7 +3167,7 @@ async function signInGoogle() {
     console.warn('הכניסה נכשלה', e);
     toast(code.includes('popup-blocked') ? 'הדפדפן חסם את חלון הכניסה. אפשרו חלונות קופצים ונסו שוב'
       : code.includes('unauthorized-domain') ? 'האתר עוד לא מאושר לכניסה ב-Firebase'
-      : 'הכניסה לא הצליחה. נסו שוב', 4500);
+      : `הכניסה לא הצליחה. נסו שוב${code ? ` (${code.replace('auth/', '')})` : ''}`, 6000);
   }
 }
 
@@ -3195,7 +3260,7 @@ async function enterUser(user) {
     else if (fromGuest.length) toast('העיצובים שלכם עברו לחשבון ✓');
   } catch (e) {
     console.warn('לא הצלחתי לטעון מהענן', e);
-    toast('לא הצלחתי לטעון את העיצובים מהענן. נסו לרענן את הדף', 5000);
+    toast(`לא הצלחתי לטעון את העיצובים מהענן. נסו לרענן את הדף (${String(e && (e.code || e.message) || '').slice(0, 60)})`, 7000);
     await Cloud.signOut().catch(() => {});
   }
 }
@@ -3288,7 +3353,6 @@ async function init() {
   cnt.onfocus = () => cnt.select();
   document.getElementById('applySeries').onclick = applyToSeries;
   document.getElementById('layerPanelClose').onclick = closeLayerPanel;
-  document.querySelectorAll('#shapeTools [data-a]').forEach(b => (b.onclick = () => shapeAction(b.dataset.a)));
   // החיצים עושים את אותה תנועה כמו ההחלקה
   const arrowMove = dir => {
     if (settings.view === 'row') return goCard(cardIdx + dir);
