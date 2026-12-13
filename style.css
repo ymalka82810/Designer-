@@ -957,3 +957,100 @@ body.view-row .hs.can-end > .card-row { --fe: 60px; }
   .suggest .btn { padding: 6px 11px; font-size: 14px; white-space: nowrap; }
   .suggest .sg-btns { gap: 5px; }
 }
+
+/* ====== כפתור החשבון וההגדרות ====== */
+.account-btn { position: absolute; padding: 4px; padding-inline-end: 6px; max-width: 230px; }
+.account-btn .gear-badge {
+  width: 26px; height: 26px; border-radius: 50%; flex: none;
+  display: grid; place-items: center; background: var(--cream); color: var(--brown);
+  margin-inline-start: 2px;
+}
+.account-btn .gear-badge svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.account-btn:hover .gear-badge, .account-btn.active .gear-badge { background: var(--orange); color: #fff; }
+.account-btn.active { outline: 3px solid var(--orange); }
+@media (max-width: 900px) {
+  .account-btn { padding: 3px 3px 3px 3px; gap: 0; }
+  .account-btn .gear-badge { position: absolute; bottom: -5px; left: -5px; width: 20px; height: 20px; box-shadow: 0 0 0 2px var(--paper); }
+  .account-btn .gear-badge svg { width: 14px; height: 14px; }
+}
+
+/* ====== דף ההגדרות ====== */
+.settings-view { max-width: 980px; margin: 0 auto; padding: 18px 24px 60px; }
+.set-layout { display: flex; gap: 22px; align-items: flex-start; margin-top: 16px; }
+.set-nav {
+  flex: 0 0 200px; display: flex; flex-direction: column; gap: 6px;
+  background: var(--paper); border-radius: 22px; padding: 10px; box-shadow: var(--shadow);
+  position: sticky; top: 16px;
+}
+.set-tab {
+  border: none; background: transparent; color: var(--brown); font: inherit; font-size: 17px;
+  text-align: right; padding: 10px 16px; border-radius: 14px; cursor: pointer;
+  display: flex; align-items: center; gap: 10px;
+}
+.set-tab::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--sand); flex: none; }
+.set-tab:hover { background: var(--cream); }
+.set-tab.active { background: var(--orange); color: #fff; font-weight: 700; }
+.set-tab.active::before { background: #fff; }
+.set-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.set-block { background: var(--paper); border-radius: 22px; padding: 16px 20px 18px; box-shadow: var(--shadow); }
+.set-block > .label-line:first-child { margin-top: 0; }
+.set-block > .hint-small { margin-top: 0; }
+.set-wide { width: 100%; flex: none; }
+.empty.small { padding: 14px; margin: 0 0 12px; box-shadow: none; background: var(--cream); font-size: 16px; }
+.acc-card { display: flex; align-items: center; gap: 14px; }
+.acc-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.acc-who b { font-size: 19px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc-who .hint-small { margin: 0; overflow: hidden; text-overflow: ellipsis; }
+.avatar.big { width: 54px; height: 54px; font-size: 24px; }
+.set-actions { margin-top: 14px; }
+
+/* ערכות צבעים משלי */
+.pal-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+.pal-item { display: flex; align-items: center; gap: 10px; }
+.pal-item .palette { flex: 1; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 10px 14px; font-size: 16px; }
+.pal-item-btns { display: flex; gap: 6px; }
+.pal-editor { display: flex; gap: 18px; align-items: flex-start; background: var(--paper); border-radius: 22px; padding: 18px; box-shadow: var(--shadow); }
+.pal-preview { flex: 0 0 200px; position: sticky; top: 16px; display: flex; flex-direction: column; gap: 10px; }
+.pal-preview svg { width: 100%; height: auto; display: block; border-radius: 8px; box-shadow: var(--card-shadow); }
+.pal-strip { display: flex; border-radius: 999px; overflow: hidden; height: 18px; box-shadow: 0 0 0 2px var(--sand); }
+.pal-strip i { flex: 1; }
+.pal-pick { flex: 1; min-width: 0; }
+.pal-pick .label-line:first-child { margin-top: 0; }
+.swatch-row { gap: 8px; padding: 6px 4px; }
+.swatch-row .swatch { width: 38px; height: 38px; }
+.palette.pal-new { border-style: dashed; color: var(--brown); }
+.pal-plus { width: 26px; height: 22px; display: grid; place-items: center; font-size: 22px; font-weight: 700; color: var(--orange); }
+
+/* התמונות שלי */
+.img-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; margin-top: 14px; }
+.img-item { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.img-thumb, .img-tile {
+  aspect-ratio: 1; border-radius: 14px; display: grid; place-items: center; overflow: hidden; padding: 6px;
+  background: repeating-conic-gradient(var(--cream) 0 25%, var(--paper) 0 50%) 0 0 / 16px 16px;
+  border: 2px solid var(--sand);
+}
+.img-thumb img, .img-tile img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.image-row { gap: 10px; padding: 4px 2px 8px; }
+.img-tile { width: 96px; position: relative; cursor: pointer; font: inherit; color: var(--brown); }
+.img-tile .check { position: absolute; top: 6px; left: 6px; background: var(--paper); }
+.img-tile.active { border-color: var(--orange); }
+.img-tile.active .check { background: var(--orange); border-color: var(--orange); color: #fff; }
+.img-add { background: var(--cream); border-style: dashed; border-color: var(--peach); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 15px; }
+.img-add span { font-size: 28px; font-weight: 700; color: var(--orange); line-height: 1; }
+.item-tools { margin-top: 10px; background: var(--cream); border-radius: 16px; padding: 10px 12px; }
+.it-label { display: block; font-size: 15px; font-weight: 700; color: var(--brown); margin-bottom: 6px; }
+.chip-danger { color: var(--danger); background: var(--danger-bg); border-color: var(--danger-bg); }
+
+@media (max-width: 900px) {
+  .settings-view { padding: 10px 12px 40px; }
+  .set-layout { flex-direction: column; align-items: stretch; gap: 12px; margin-top: 10px; }
+  .set-nav { flex: none; flex-direction: row; position: static; padding: 6px; overflow-x: auto; scrollbar-width: none; border-radius: 999px; }
+  .set-nav::-webkit-scrollbar { display: none; }
+  .set-tab { flex: none; padding: 8px 14px; font-size: 15px; border-radius: 999px; white-space: nowrap; }
+  .set-tab::before { display: none; }
+  .set-block { padding: 14px 16px 16px; }
+  .pal-editor { flex-direction: column; align-items: stretch; padding: 14px; }
+  .pal-preview { position: static; flex: none; width: 150px; align-self: center; }
+  .img-tile { width: 84px; }
+}
+.img-grid + .hint-small { margin-top: 14px; }

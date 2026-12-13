@@ -173,18 +173,21 @@ function fieldStyle(d, s, key) {
     font: f.font || base.font,
     size: Math.round(base.size * (f.scale || 1)),
     color: palColor(d, s.color || base.color),
-    x, y: base.y + (s.textDy || 0) * h * TEXT_STEP, w: base.w, align,
+    x: x + (f.dx || 0), y: base.y + (s.textDy || 0) * h * TEXT_STEP + (f.dy || 0), w: base.w, align,
   };
 }
 const TEXT_STEP = 0.04; // כל לחיצה על "למעלה" או "למטה" מזיזה את הטקסט ב-4% מגובה הכרטיס
 
 // ---------- פלטות צבע ----------
-const paletteOf = d => PALETTES.find(p => p.id === d.palette) || PALETTES[0];
+// ערכה שיצרו לבד נשמרת גם בתוך העיצוב (palColors), כך שהוא נראה נכון בכל מקום
+const paletteOf = d => d.palColors ? { id: d.palette, name: '', colors: d.palColors }
+  : allPalettes().find(p => p.id === d.palette) || PALETTES[0];
 const paletteMaps = {};
 function palMap(d) {
   const pal = paletteOf(d);
   if (pal.id === 'warm') return null;
-  return paletteMaps[pal.id] ||= Object.fromEntries(Object.keys(PALETTE).map(k => [PALETTE[k], pal.colors[k]]));
+  const key = pal.id + Object.values(pal.colors).join();
+  return paletteMaps[key] ||= Object.fromEntries(Object.keys(PALETTE).map(k => [PALETTE[k], pal.colors[k]]));
 }
 function palColor(d, c) {
   const m = palMap(d);
@@ -261,7 +264,7 @@ let clipCounter = 0;
 const ANCHOR = { center: 'middle', right: 'start', left: 'end' }; // הכיוון הוא מימין לשמאל, ולכן "start" הוא ימין
 // bleed = שוליים לחיתוך (ביחידות של 0.1 מ"מ). הצורות מצוירות לגודל הכרטיס יחד עם השוליים, כך שמה שנוגע בקצה ממשיך אל מעבר לקו החיתוך.
 // הטקסט נשאר במקומו ביחס לקו החיתוך.
-function cardSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 0, guide = false } = {}) {
+function cardSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 0, guide = false, sel = -1 } = {}) {
   const { w: W, h: H } = sizeOf(d);
   const b = bleed;
   const r = rounded && !b ? cornerRadius(d) : 0;
@@ -273,18 +276,30 @@ function cardSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 
     const shapes = recolor(rotated(layer, W + 2 * b, H + 2 * b, s), s.seed);
     svg += b ? `<g transform="translate(${-b} ${-b})">${shapes}</g>` : shapes;
   }
+  const pics = imagesSvg(s);
   if (withText) {
     for (const key of FIELD_KEYS) {
       const st = fieldStyle(d, s, key);
       for (const ln of layoutText(s.fields[key].text, st)) {
         if (!ln.text) continue;
-        svg += `<text x="${n(st.x)}" y="${n(ln.y)}" text-anchor="${ANCHOR[st.align]}" direction="rtl" ` +
+        svg += `<text data-f="${key}" x="${n(st.x)}" y="${n(ln.y)}" text-anchor="${ANCHOR[st.align]}" direction="rtl" ` +
           `font-family="'${escapeXml(st.font)}'" font-size="${st.size}" fill="${st.color}">${escapeXml(ln.text)}</text>`;
       }
     }
   }
   if (r) svg += '</g>';
   svg = applyPalette(d, svg);
+  // התמונות נכנסות אחרי החלפת הצבעים, כדי שהפלטה לא תיגע בהן. הן מתחת לטקסט.
+  if (pics) {
+    const at = svg.indexOf('<text');
+    const end = at >= 0 ? at : r ? svg.lastIndexOf('</g>') : svg.length;
+    svg = svg.slice(0, end) + pics + svg.slice(end);
+  }
+  if (sel >= 0 && s.images && s.images[sel]) {
+    const bx = imageBox(s.images[sel]), k = scaleOf(W, H);
+    svg += `<rect class="sel-box" x="${n(bx.x)}" y="${n(bx.y)}" width="${n(bx.w)}" height="${n(bx.h)}" fill="none" stroke="#E8741C" ` +
+      `stroke-width="${n(5 * k)}" stroke-dasharray="${n(18 * k)} ${n(12 * k)}"/>`;
+  }
   // קו מקווקו: האזור הבטוח לטקסט כשמכינים קובץ לבית דפוס (רק במסך)
   if (guide) {
     const g = BLEED * 1.5, k = scaleOf(W, H);
@@ -295,13 +310,13 @@ function cardSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 
   if (focus && withText) {
     const b = fieldBox(d, s, focus);
     const k = scaleOf(W, H);
-    svg += `<rect x="${n(b.x)}" y="${n(b.y)}" width="${n(b.w)}" height="${n(b.h)}" rx="${n(14 * k)}" fill="rgba(232,116,28,0.08)" ` +
+    svg += `<rect class="focus-box" x="${n(b.x)}" y="${n(b.y)}" width="${n(b.w)}" height="${n(b.h)}" rx="${n(14 * k)}" fill="rgba(232,116,28,0.08)" ` +
       `stroke="#E8741C" stroke-width="${n(5 * k)}" stroke-dasharray="${n(18 * k)} ${n(12 * k)}"/>`;
   }
   return svg + '</svg>';
 }
 
-const sideIsEmpty = s => !s.layers.length && FIELD_KEYS.every(k => !s.fields[k].text.trim());
+const sideIsEmpty = s => !s.layers.length && !(s.images || []).length && FIELD_KEYS.every(k => !s.fields[k].text.trim());
 
 async function fontsReady(list = [state]) {
   const names = new Set();
@@ -345,7 +360,7 @@ function renderStack() {
     el.style.opacity = 1 - i * 0.18;
     stack.insertBefore(el, top);
   }
-  top.innerHTML = cardSvg(state, side(), { focus: focusField, guide: !!state.bleed });
+  top.innerHTML = cardSvg(state, side(), { focus: focusField, guide: !!state.bleed, sel: currentStep === 'design' ? selImg : -1 });
   // הגדלה נשמרת בזמן עריכה, ומתאפסת כשעוברים לכרטיס, לצד או לעיצוב אחר
   const key = [cardIdx, sideKey, state.size];
   if (zoom.state !== state || zoom.key.join() !== key.join()) { zoom.z = 1; zoom.x = 0; zoom.y = 0; }
@@ -407,6 +422,8 @@ async function render() {
   buildPrintLayout();
   renderSeries();
   renderSuggest();
+  buildImageRow();
+  buildItemTools();
   const nameEl = document.getElementById('designName');
   if (document.activeElement !== nameEl) nameEl.value = state.name || '';
   document.querySelectorAll('.kind-chip').forEach(b => b.classList.toggle('active', b.dataset.id === state.kind));
@@ -419,7 +436,7 @@ async function render() {
   for (const layer of LAYERS) {
     const btn = document.querySelector(`.tpl[data-id="${layer.id}"]`);
     if (!btn) continue;
-    const preview = { ...s, layers: [layer.id] };
+    const preview = { ...s, layers: [layer.id], images: [] };
     btn.querySelector('.thumb').innerHTML = cardSvg(state, preview, { rounded: false });
     const on = s.layers.includes(layer.id);
     btn.classList.toggle('active', on);
@@ -497,7 +514,8 @@ function showStep(name) {
   currentStep = name;
   document.querySelectorAll('.step-tab').forEach(b => b.classList.toggle('active', b.dataset.step === name));
   document.querySelectorAll('.panel .step').forEach(el => (el.hidden = el.dataset.step !== name));
-  if (name !== 'text' && focusField) { focusField = null; renderStack(); }
+  if (name !== 'text' && focusField) focusField = null;
+  renderStack();
 }
 
 // ---------- אזורים (לשוניות) ----------
@@ -509,6 +527,8 @@ function showView(name, anim) {
     if (!v.hidden && anim) { void v.offsetWidth; v.classList.add(anim); }
   }
   for (const t of document.querySelectorAll('.tab')) t.classList.toggle('active', t.dataset.view === name);
+  document.getElementById('accountBtn').classList.toggle('active', name === 'settings');
+  if (name === 'settings') buildSettingsPage();
   if (name === 'mine' || name === 'trash') renderGallery(name);
   if (name === 'edit') render();
   updateCounts();
@@ -734,6 +754,7 @@ function buildSelects() {
 
 function switchSide(key) {
   sideKey = key;
+  selImg = -1;
   buildFields();
   buildColors();
   render();
@@ -861,11 +882,15 @@ function buildEditor() {
 // פלטות צבע לכל העיצוב (כל הכרטיסים והצדדים)
 function buildPalettes() {
   const box = document.getElementById('palettes');
-  box.innerHTML = PALETTES.map(p => `<button class="palette" data-id="${p.id}" title="${p.name}">
+  box.innerHTML = allPalettes().map(p => `<button class="palette" data-id="${p.id}" title="${escapeXml(p.name)}">
     <span class="pal-dots">${['orange', 'rust', 'peach', 'dark'].map(k => `<i style="background:${p.colors[k]}"></i>`).join('')}</span>
-    <span>${p.name}</span></button>`).join('');
-  box.querySelectorAll('.palette').forEach(b => (b.onclick = () => {
+    <span>${escapeXml(p.name)}</span></button>`).join('') +
+    `<button class="palette pal-new" title="יצירת ערכת צבעים משלכם"><span class="pal-plus">+</span><span>ערכה משלי</span></button>`;
+  box.querySelector('.pal-new').onclick = () => { openSettings('colors'); };
+  box.querySelectorAll('.palette[data-id]').forEach(b => (b.onclick = () => {
+    const custom = customPalettes.find(p => p.id === b.dataset.id);
     state.palette = b.dataset.id;
+    if (custom) state.palColors = { ...custom.colors }; else delete state.palColors;
     buildColors();
     changed();
   }));
@@ -883,8 +908,8 @@ function buildTextPos() {
   box.querySelectorAll('.align-btn').forEach(b => (b.onclick = () => { side().align = b.dataset.a; changed(); }));
   document.querySelectorAll('.move-btn').forEach(b => (b.onclick = () => {
     const d = Number(b.dataset.dy), s = side();
-    s.textDy = d ? Math.max(-12, Math.min(12, (s.textDy || 0) + d)) : 0;
-    if (!d) s.align = 'center';
+    if (!d) return resetTextPos();
+    s.textDy = Math.max(-12, Math.min(12, (s.textDy || 0) + d));
     changed();
   }));
 }
@@ -906,8 +931,20 @@ function onCardTap(e) {
     const dist = Math.hypot(dx, dy);
     if (dist < bestDist) { bestDist = dist; best = key; }
   }
-  // רחוק מכל טקסט: לא עושים כלום
-  if (!best || bestDist > 0.08 * Math.min(W, H)) return;
+  // רחוק מכל טקסט: אולי לחצו על תמונה
+  if (!best || bestDist > 0.08 * Math.min(W, H)) {
+    const list = s.images || [];
+    for (let i = list.length - 1; i >= 0; i--) {
+      const bx = imageBox(list[i]);
+      if (x >= bx.x && x <= bx.x + bx.w && y >= bx.y && y <= bx.y + bx.h) {
+        selImg = i;
+        showStep('design');
+        buildItemTools();
+        return;
+      }
+    }
+    return;
+  }
   editField(best);
 }
 function editField(key) {
@@ -957,6 +994,7 @@ function removeCard() {
 function goCard(i) {
   if (i < 0 || i >= state.cards.length || i === cardIdx) return;
   cardIdx = i;
+  selImg = -1;
   buildFields();
   buildColors();
   render();
@@ -1591,7 +1629,8 @@ const fromB64 = str => Uint8Array.from(atob(str), c => c.charCodeAt(0)).buffer;
 
 async function backup() {
   const fonts = Object.entries(uploadedFontData).map(([name, data]) => ({ name, data: toB64(data) }));
-  const data = { type: 'card-studio-backup', version: 1, created: Date.now(), designs, fonts };
+  const pics = images.map(im => ({ id: im.id, name: im.name, type: im.type, ar: im.ar, created: im.created, data: toB64(im.data) }));
+  const data = { type: 'card-studio-backup', version: 1, created: Date.now(), designs, fonts, images: pics, palettes: customPalettes };
   const date = new Date().toISOString().slice(0, 10);
   saveFile(new Blob([JSON.stringify(data)], { type: 'application/json' }), `card-studio-backup-${date}.json`);
   lastBackup = Date.now();
@@ -1612,6 +1651,15 @@ async function restoreBackup(file) {
       if (!cur) { designs.push(d); changed.push(d); added++; }
       else if ((d.updated || 0) > (cur.updated || 0) && cur !== state) { Object.assign(cur, d); changed.push(cur); updated++; }
     }
+    for (const im of data.images || []) {
+      if (images.some(x => x.id === im.id)) continue;
+      const buf = fromB64(im.data);
+      const rec = { ...im, data: buf, url: bufToDataUrl(buf, im.type), parts: Math.max(1, Math.ceil(buf.byteLength / (700 * 1024))) };
+      images.push(rec);
+      if (account === 'user') await Cloud.saveImage(rec).catch(() => {});
+    }
+    for (const p of data.palettes || []) if (!customPalettes.some(x => x.id === p.id)) customPalettes.push(p);
+    if ((data.palettes || []).length) { buildPalettes(); saveSettings(); }
     for (const f of data.fonts || []) {
       const buf = fromB64(f.data);
       await addFontFace(f.name, buf).catch(() => {});
@@ -1632,17 +1680,10 @@ function updateBackupAge() {
   el.textContent = `גיבוי אחרון: ${days < 1 ? 'היום' : days === 1 ? 'אתמול' : `לפני ${days} ימים`}.`;
 }
 
-// ---------- הגדרות תצוגה ----------
-// נשמרות בחשבון של המשתמש המחובר (Firestore, users/{uid}.settings). לאורח הן נשמרות רק עד שסוגרים את הדף.
-const DEFAULT_SETTINGS = { theme: 'warm', mode: 'day', view: 'stack', cardSize: 'm', shadow: 'soft', peek: true };
+// ---------- הגדרות ----------
+// נשמרות בחשבון של המשתמש המחובר (Firestore, users/{uid}: settings, palettes). לאורח הן נשמרות רק עד שסוגרים את הדף.
+const DEFAULT_SETTINGS = { theme: 'warm', mode: 'day', view: 'stack', cardSize: 'm', shadow: 'soft', peek: true, drag: true };
 let settings = { ...DEFAULT_SETTINGS };
-const SETTING_GROUPS = [
-  { key: 'mode', label: 'יום או לילה', opts: [['day', '☀ יום'], ['night', '☾ לילה'], ['auto', 'לפי המכשיר']] },
-  { key: 'view', label: 'איך רואים את הכרטיסים', opts: [['stack', 'ערימה, כרטיס אחד בכל פעם'], ['row', 'שורה נגללת, כל הכרטיסים זה לצד זה']] },
-  { key: 'cardSize', label: 'גודל הכרטיס במסך', opts: [['s', 'קטן'], ['m', 'רגיל'], ['l', 'גדול']] },
-  { key: 'shadow', label: 'צל לכרטיס', opts: [['none', 'בלי צל'], ['soft', 'צל רך'], ['deep', 'צל בולט']] },
-  { key: 'peek', label: 'בערימה: הכרטיסים הבאים מציצים מאחור', opts: [[true, 'להציג'], [false, 'להסתיר']] },
-];
 const SHADOWS = {
   none: 'none',
   soft: '0 12px 34px color-mix(in srgb, var(--shade) 25%, transparent)',
@@ -1652,14 +1693,14 @@ const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 
 function applySettings(redraw = true) {
   const root = document.documentElement;
-  const pal = (PALETTES.find(p => p.id === settings.theme) || PALETTES[0]).colors;
-  for (const k of Object.keys(pal)) root.style.setProperty('--p-' + k, pal[k]);
+  const pal = (allPalettes().find(p => p.id === settings.theme) || PALETTES[0]).colors;
+  for (const k of Object.keys(PALETTE)) root.style.setProperty('--p-' + k, pal[k]);
   const night = settings.mode === 'night' || (settings.mode === 'auto' && darkQuery.matches);
   root.classList.toggle('night', night);
   root.style.setProperty('--card-k', { s: 0.78, m: 1, l: 1.22 }[settings.cardSize] || 1);
   root.style.setProperty('--card-shadow', SHADOWS[settings.shadow] || SHADOWS.soft);
   const meta = document.querySelector('meta[name=theme-color]');
-  if (meta) meta.content = night ? getComputedStyle(root).getPropertyValue('--p-dark').trim() : pal.orange;
+  if (meta) meta.content = night ? pal.dark : pal.orange;
   document.body.classList.toggle('view-row', settings.view === 'row');
   if (redraw) { buildColors(); render(); }
 }
@@ -1667,55 +1708,423 @@ function applySettings(redraw = true) {
 function saveSettings() {
   clearTimeout(saveSettings.t);
   if (account !== 'user') return;
-  saveSettings.t = setTimeout(() => Cloud.setMeta({ settings }).catch(e => console.warn('שמירת ההגדרות נכשלה', e)), 600);
+  saveSettings.t = setTimeout(() => Cloud.setMeta({ settings, palettes: customPalettes })
+    .catch(e => console.warn('שמירת ההגדרות נכשלה', e)), 600);
 }
-
 function setSetting(key, value) {
   settings[key] = value;
   applySettings();
-  buildSettings();
+  buildSettingsPage();
   saveSettings();
 }
 
-function buildSettings() {
-  const body = document.getElementById('settingsBody');
-  const theme = `<div class="label-line">ערכת הצבעים של האתר</div>
-    <div class="set-row palettes" data-key="theme">${PALETTES.map(p => `<button class="palette${p.id === settings.theme ? ' active' : ''}" data-v="${p.id}">
-      <span class="pal-dots">${['orange', 'rust', 'peach', 'dark'].map(k => `<i style="background:${p.colors[k]}"></i>`).join('')}</span>
-      <span>${p.name}</span></button>`).join('')}</div>`;
-  const groups = SETTING_GROUPS.map(g => `<div class="label-line">${g.label}</div>
-    <div class="set-row chips" data-key="${g.key}">${g.opts.map(([v, l]) =>
-      `<button class="chip${settings[g.key] === v ? ' active' : ''}" data-v="${v}">${l}</button>`).join('')}</div>`).join('');
-  // שומרים על מיקום הגלילה של כל שורה כשבונים מחדש
+// ---------- ערכות צבעים שיוצרים לבד ----------
+// בוחרים ארבעה צבעים (רקע, ראשי, משני, כהה), ושאר הגוונים מחושבים מהם
+let customPalettes = []; // [{ id, name, base: { cream, orange, rust, dark }, colors }]
+const allPalettes = () => [...PALETTES, ...customPalettes];
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mixHex = (a, b, t) => '#' + hexRgb(a).map((v, i) => Math.round(v * (1 - t) + hexRgb(b)[i] * t).toString(16).padStart(2, '0')).join('').toUpperCase();
+function derivePalette({ cream, orange, rust, dark }) {
+  return { cream, sand: mixHex(cream, orange, 0.28), peach: mixHex(cream, orange, 0.6), orange, rust, brown: mixHex(dark, rust, 0.45), dark };
+}
+const PAL_ROLES = [
+  { key: 'cream', label: 'רקע', colors: ['#FBF3E6', '#FFFFFF', '#F6F3E8', '#F1F6F4', '#F2F4F5', '#FBF7EE', '#FDF0F0', '#F3F0FA', '#EEF4FB', '#FFF8E1', '#F5F0E6', '#EDEDED'] },
+  { key: 'orange', label: 'צבע ראשי', colors: ['#D9822B', '#E07A5F', '#C9A050', '#E9C46A', '#D4A373', '#3E8E7E', '#2A9D8F', '#5C7E92', '#577590', '#7E8C4B', '#C0504D', '#BC4749', '#B5838D', '#9C6644', '#6D6875', '#8C8C8C'] },
+  { key: 'rust', label: 'צבע משני', colors: ['#B8592A', '#A67C2E', '#7F5539', '#9A031E', '#8E3B46', '#2B6B5F', '#264653', '#3E5C70', '#355070', '#5D6A33', '#6D597A', '#5E5E5E'] },
+  { key: 'dark', label: 'צבע כהה (לטקסט)', colors: ['#4E3223', '#3D3426', '#463F3A', '#3C1518', '#1F3B35', '#263440', '#1D3557', '#2B2D42', '#33361F', '#222222'] },
+];
+let palDraft = null; // ערכה שיוצרים עכשיו: { id?, name, base }
+
+// ---------- דף ההגדרות ----------
+const SET_SECTIONS = [
+  { id: 'basic', label: 'בסיסי' },
+  { id: 'display', label: 'תצוגה' },
+  { id: 'colors', label: 'צבעים' },
+  { id: 'images', label: 'התמונות שלי' },
+  { id: 'text', label: 'טקסט והזזה' },
+];
+let setSection = 'basic';
+let viewBeforeSettings = 'edit';
+
+function openSettings(section) {
+  if (section) setSection = section;
+  if (currentView !== 'settings') viewBeforeSettings = currentView;
+  showView('settings');
+}
+
+// שורת אפשרויות: [[ערך, תווית], ...]
+function optRow(key, opts) {
+  return `<div class="set-row chips" data-key="${key}">${opts.map(([v, l]) =>
+    `<button class="chip${settings[key] === v ? ' active' : ''}" data-v="${v}">${l}</button>`).join('')}</div>`;
+}
+const setBlock = (title, hint, inner) =>
+  `<div class="set-block"><div class="label-line">${title}</div>${hint ? `<p class="hint-small">${hint}</p>` : ''}${inner}</div>`;
+const palButton = (p, active, attr = 'data-v') => `<button class="palette${active ? ' active' : ''}" ${attr}="${p.id}">
+  <span class="pal-dots">${['orange', 'rust', 'peach', 'dark'].map(k => `<i style="background:${p.colors[k]}"></i>`).join('')}</span>
+  <span>${escapeXml(p.name)}</span></button>`;
+
+function buildSettingsPage() {
+  const nav = document.getElementById('setNav');
+  nav.innerHTML = SET_SECTIONS.map(s => `<button class="set-tab${s.id === setSection ? ' active' : ''}" data-s="${s.id}">${s.label}</button>`).join('');
+  nav.querySelectorAll('.set-tab').forEach(b => (b.onclick = () => { setSection = b.dataset.s; palDraft = null; buildSettingsPage(); }));
+  const body = document.getElementById('setBody');
   const keep = {};
   body.querySelectorAll('.set-row').forEach(r => (keep[r.dataset.key] = r.scrollLeft));
-  body.innerHTML = theme + groups;
+  body.innerHTML = SECTION_HTML[setSection]();
   body.querySelectorAll('.set-row').forEach(row => {
     hscroll(row);
     if (keep[row.dataset.key]) row.scrollLeft = keep[row.dataset.key];
+    if (!row.dataset.key || row.dataset.key.startsWith('_')) return;
     row.querySelectorAll('button[data-v]').forEach(b => (b.onclick = () => {
       const raw = b.dataset.v;
       setSetting(row.dataset.key, raw === 'true' ? true : raw === 'false' ? false : raw);
     }));
   });
-  document.getElementById('settingsNote').textContent = account === 'user'
-    ? 'ההגדרות נשמרות בחשבון שלכם, ויחכו לכם בכל מכשיר.'
-    : 'במצב אורח ההגדרות נשמרות רק עד שסוגרים את הדף.';
+  (SECTION_WIRE[setSection] || (() => {}))(body);
 }
 
-function openSettings(open = true) {
-  const el = document.getElementById('settings');
-  if (open) buildSettings();
-  el.hidden = !open;
-}
+const SECTION_HTML = {
+  basic() {
+    const user = account === 'user' ? Cloud.user : null;
+    const name = user ? (user.displayName || user.email || '') : 'אורח';
+    const avatar = user && user.photoURL
+      ? `<img class="avatar big" src="${escapeXml(user.photoURL)}" alt="" referrerpolicy="no-referrer">`
+      : `<span class="avatar big">${escapeXml((name || '?')[0])}</span>`;
+    const acc = `<div class="acc-card">${avatar}<div class="acc-who"><b>${escapeXml(name)}</b>
+      <span class="hint-small">${user ? escapeXml(user.email || '') : 'מצב אורח'}</span></div>
+      ${user ? '<button class="btn btn-light btn-inline" id="setSignOut">יציאה</button>'
+        : Cloud.configured() ? '<button class="btn btn-main btn-inline btn-google" id="setSignIn">כניסה עם Google</button>' : ''}</div>
+      <p class="hint-small">${user ? 'העיצובים, התמונות וההגדרות נשמרים בחשבון, ופתוחים בכל מחשב וטלפון.' : 'כאורח, הכל נשמר רק עד שסוגרים או מרעננים את הדף. כדי לשמור, היכנסו עם Google.'}</p>`;
+    return setBlock('החשבון שלי', '', acc) +
+      setBlock('יום או לילה', 'לילה הוא רקע כהה שנוח לעיניים בערב.', optRow('mode', [['day', '☀ יום'], ['night', '☾ לילה'], ['auto', 'לפי המכשיר']])) +
+      setBlock('הצבעים של האתר', 'הצבעים של הכפתורים והרקע באתר. לא משנה את הכרטיסים.',
+        `<div class="set-row palettes" data-key="theme">${allPalettes().map(p => palButton(p, p.id === settings.theme)).join('')}</div>`);
+  },
+  display() {
+    return setBlock('איך רואים את הכרטיסים', 'בערימה רואים כרטיס אחד בכל פעם. בשורה רואים את כל הכרטיסים בסדרה זה לצד זה, וגוללים לצדדים.',
+        optRow('view', [['stack', 'ערימה'], ['row', 'שורה נגללת']])) +
+      setBlock('גודל הכרטיס במסך', '', optRow('cardSize', [['s', 'קטן'], ['m', 'רגיל'], ['l', 'גדול']])) +
+      setBlock('צל לכרטיס', '', optRow('shadow', [['none', 'בלי צל'], ['soft', 'צל רך'], ['deep', 'צל בולט']])) +
+      setBlock('בערימה: הכרטיסים הבאים מציצים מאחור', '', optRow('peek', [[true, 'להציג'], [false, 'להסתיר']]));
+  },
+  colors() {
+    if (palDraft) {
+      const colors = derivePalette(palDraft.base);
+      const preview = cardSvg({ ...state, palette: 'draft', palColors: colors }, curCard().sides.front, { rounded: true });
+      return `<div class="pal-editor">
+        <div class="pal-preview">${preview}<div class="pal-strip">${Object.values(colors).map(c => `<i style="background:${c}"></i>`).join('')}</div></div>
+        <div class="pal-pick">
+          <div class="label-line">שם הערכה</div>
+          <input id="palName" class="name-input" type="text" value="${escapeXml(palDraft.name)}" placeholder="למשל: אביב">
+          ${PAL_ROLES.map(r => `<div class="label-line">${r.label}</div>
+            <div class="set-row swatch-row" data-key="_${r.key}">${r.colors.map(c =>
+              `<button class="swatch${palDraft.base[r.key] === c ? ' active' : ''}" data-role="${r.key}" data-c="${c}" style="background:${c}" title="${c}"></button>`).join('')}</div>`).join('')}
+          <div class="actions set-actions"><button class="btn btn-main" id="palSave">שמירת הערכה</button><button class="btn btn-light btn-big-light" id="palCancel">ביטול</button></div>
+        </div></div>`;
+    }
+    const mine = customPalettes.map(p => `<div class="pal-item">${palButton(p, p.id === settings.theme, 'data-p')}
+      <div class="pal-item-btns"><button class="btn btn-small btn-light" data-edit="${p.id}">עריכה</button><button class="btn btn-small btn-danger" data-del="${p.id}">מחיקה</button></div></div>`).join('');
+    return setBlock('הערכות שלי', 'ערכת צבעים שיוצרים כאן מופיעה בשלב "עיצוב" ליד כל הערכות, ואפשר גם לצבוע בה את האתר.',
+        `${mine ? `<div class="pal-list">${mine}</div>` : '<p class="empty small">עוד אין ערכות משלכם.</p>'}
+        <button class="btn btn-main set-wide" id="palNew">+ יצירת ערכת צבעים</button>`) +
+      setBlock('ערכות מוכנות', '', `<div class="set-row palettes" data-key="_ready">${PALETTES.map(p => palButton(p, false, 'data-p')).join('')}</div>`);
+  },
+  images() {
+    const list = images.map(im => `<div class="img-item"><div class="img-thumb"><img src="${im.url}" alt=""></div>
+      <button class="btn btn-small btn-danger" data-del="${im.id}">מחיקה</button></div>`).join('');
+    return setBlock('תמונות וציורים לכרטיסים', 'מעלים כאן תמונה או ציור (גם סריקה של ציור ביד). אחר כך, בשלב "עיצוב", לוחצים על התמונה כדי לשים אותה על הכרטיס, וגוררים אותה למקום.',
+      `<button class="btn btn-main set-wide" id="imgUpload">+ העלאת תמונה או ציור</button>
+      ${list ? `<div class="img-grid">${list}</div>` : '<p class="empty small">עוד לא הועלו תמונות.</p>'}
+      <p class="hint-small">ציור על רקע שקוף (קובץ PNG) משתלב הכי יפה עם העיצוב.</p>`);
+  },
+  text() {
+    return setBlock('הזזה בגרירה', 'כשזה פועל, אפשר לגרור טקסט ותמונות על הכרטיס עם האצבע או העכבר. לחיצה קצרה על טקסט עדיין פותחת אותו לעריכה.',
+        optRow('drag', [[true, 'פועל'], [false, 'כבוי']])) +
+      setBlock('איפוס מיקום הטקסט', 'מחזיר את כל הטקסטים בצד הנוכחי של הכרטיס הנוכחי למקום המקורי שלהם.',
+        '<button class="btn btn-light set-wide" id="resetText">איפוס מיקום הטקסט</button>');
+  },
+};
+
+const SECTION_WIRE = {
+  basic(body) {
+    const si = body.querySelector('#setSignIn'), so = body.querySelector('#setSignOut');
+    if (si) si.onclick = () => showWelcome('choose');
+    if (so) so.onclick = e => confirmThen({ title: 'לצאת מהחשבון?', text: 'העיצובים נשארים שמורים בחשבון, ויחכו לכם בכניסה הבאה.', ok: 'יציאה' },
+      () => withBusy(e.target, 'יוצאים...', signOutNow));
+  },
+  colors(body) {
+    if (palDraft) {
+      body.querySelector('#palName').oninput = e => (palDraft.name = e.target.value);
+      body.querySelectorAll('.swatch[data-role]').forEach(b => (b.onclick = () => { palDraft.base[b.dataset.role] = b.dataset.c; buildSettingsPage(); }));
+      body.querySelector('#palCancel').onclick = () => { palDraft = null; buildSettingsPage(); };
+      body.querySelector('#palSave').onclick = () => {
+        const name = (palDraft.name || '').trim() || `הערכה שלי ${customPalettes.length + 1}`;
+        const pal = { id: palDraft.id || 'my' + Date.now().toString(36), name, base: { ...palDraft.base }, colors: derivePalette(palDraft.base) };
+        const i = customPalettes.findIndex(p => p.id === pal.id);
+        if (i >= 0) customPalettes[i] = pal; else customPalettes.push(pal);
+        // עיצובים שמשתמשים בערכה הזו מתעדכנים
+        for (const d of designs) if (d.palette === pal.id) { d.palColors = { ...pal.colors }; persist(d); }
+        if (state.palette === pal.id) state.palColors = { ...pal.colors };
+        palDraft = null;
+        buildPalettes();
+        applySettings();
+        saveSettings();
+        buildSettingsPage();
+        toast(`הערכה "${name}" נשמרה. אפשר לבחור אותה בשלב "עיצוב"`);
+      };
+      return;
+    }
+    body.querySelector('#palNew').onclick = () => { palDraft = { name: '', base: { cream: '#FBF3E6', orange: '#D9822B', rust: '#B8592A', dark: '#4E3223' } }; buildSettingsPage(); };
+    body.querySelectorAll('[data-edit]').forEach(b => (b.onclick = () => {
+      const p = customPalettes.find(x => x.id === b.dataset.edit);
+      palDraft = { id: p.id, name: p.name, base: { ...p.base } };
+      buildSettingsPage();
+    }));
+    body.querySelectorAll('[data-del]').forEach(b => (b.onclick = () => {
+      const p = customPalettes.find(x => x.id === b.dataset.del);
+      confirmThen({ title: 'למחוק את הערכה?', text: `"${p.name}" תימחק מהרשימה. כרטיסים שכבר צבועים בה נשארים כמו שהם.`, ok: 'למחוק', danger: true }, () => {
+        customPalettes = customPalettes.filter(x => x !== p);
+        if (settings.theme === p.id) settings.theme = 'warm';
+        buildPalettes();
+        applySettings();
+        saveSettings();
+        buildSettingsPage();
+      });
+    }));
+    // לחיצה על ערכה: צובעת בה את האתר
+    body.querySelectorAll('.palette[data-p]').forEach(b => (b.onclick = () => setSetting('theme', b.dataset.p)));
+  },
+  images(body) {
+    body.querySelector('#imgUpload').onclick = () => document.getElementById('imageFile').click();
+    body.querySelectorAll('[data-del]').forEach(b => (b.onclick = () => removeImage(b.dataset.del)));
+  },
+  text(body) {
+    body.querySelector('#resetText').onclick = () => { resetTextPos(); toast('הטקסט חזר למקום המקורי'); };
+  },
+};
 
 function setupSettings() {
-  document.getElementById('settingsBtn').onclick = e => { e.stopPropagation(); openSettings(); };
-  document.getElementById('settingsClose').onclick = () => openSettings(false);
-  document.getElementById('settingsDone').onclick = () => openSettings(false);
-  document.getElementById('settings').onclick = e => { if (e.target.id === 'settings') openSettings(false); };
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.getElementById('settings').hidden) openSettings(false); });
+  document.getElementById('accountBtn').onclick = () => openSettings('basic');
+  document.getElementById('settingsBack').onclick = () => showView(viewBeforeSettings === 'settings' ? 'edit' : viewBeforeSettings);
   darkQuery.addEventListener('change', () => { if (settings.mode === 'auto') applySettings(); });
+}
+
+// ---------- תמונות וציורים שמעלים ----------
+// נשמרות בחשבון (cloud.js, users/{uid}/images). לאורח הן קיימות רק עד שסוגרים את הדף.
+// על הכרטיס: side.images = [{ id, x, y, w, ar, rot }] (מרכז ורוחב ביחידות של הכרטיס)
+let images = []; // { id, name, type, ar, url, data, parts, created }
+const IMG_MAX = 1400; // הצלע הארוכה, בפיקסלים
+const imageUrl = id => (images.find(i => i.id === id) || {}).url;
+const bufToDataUrl = (buf, type) => `data:${type};base64,${toB64(buf)}`;
+
+async function prepareImage(file) {
+  const src = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    const w0 = img.naturalWidth || 800, h0 = img.naturalHeight || 800;
+    const k = Math.min(1, IMG_MAX / Math.max(w0, h0));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(w0 * k);
+    canvas.height = Math.round(h0 * k);
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    let blob = await new Promise(r => canvas.toBlob(r, 'image/webp', 0.9));
+    if (!blob || blob.type !== 'image/webp') blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+    const data = await blob.arrayBuffer();
+    return { id: 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: file.name.replace(/\.[^.]+$/, ''),
+      type: blob.type, ar: canvas.width / canvas.height, data, url: bufToDataUrl(data, blob.type),
+      parts: Math.max(1, Math.ceil(data.byteLength / (700 * 1024))), created: Date.now() };
+  } finally { URL.revokeObjectURL(src); }
+}
+
+async function addImageFiles(files, placeOnCard) {
+  let added = 0, last = null;
+  for (const f of files) {
+    try {
+      const im = await prepareImage(f);
+      images.unshift(im);
+      last = im;
+      added++;
+      if (account === 'user') await Cloud.saveImage(im).catch(e => { console.warn(e); toast('התמונה נוספה, אבל השמירה שלה בחשבון לא הצליחה', 4000); });
+    } catch (e) {
+      console.warn('לא הצלחתי לקרוא תמונה', e);
+      toast('לא הצלחתי לפתוח את הקובץ הזה כתמונה');
+    }
+  }
+  if (!added) return;
+  buildImageRow();
+  if (currentView === 'settings') buildSettingsPage();
+  if (placeOnCard && last) placeImage(last.id);
+  else toast(added > 1 ? `נוספו ${added} תמונות` : 'התמונה נוספה. אפשר לשים אותה על הכרטיס בשלב "עיצוב"');
+}
+
+function removeImage(id) {
+  const im = images.find(i => i.id === id);
+  if (!im) return;
+  const used = designs.filter(d => d.cards.some(c => Object.values(c.sides).some(s => (s.images || []).some(x => x.id === id)))).length;
+  confirmThen({
+    title: 'למחוק את התמונה?',
+    text: used ? `התמונה נמצאת על כרטיסים ב-${used} עיצובים, ותיעלם מהם.` : 'התמונה תימחק מהרשימה שלכם.',
+    ok: 'למחוק', danger: true,
+  }, () => {
+    images = images.filter(i => i !== im);
+    if (account === 'user') Cloud.deleteImage(id, im.parts || 4).catch(e => console.warn('המחיקה בענן נכשלה', e));
+    buildImageRow();
+    if (currentView === 'settings') buildSettingsPage();
+    render();
+  });
+}
+
+// ---------- תמונות על הכרטיס ----------
+let selImg = -1; // התמונה שנבחרה בצד הנוכחי (לשינוי גודל, סיבוב והסרה)
+const sideImages = (s = side()) => (s.images ||= []);
+
+function placeImage(id) {
+  const im = images.find(i => i.id === id);
+  const { w: W, h: H } = sizeOf(state);
+  const list = sideImages();
+  const w = Math.min(W * 0.45, H * 0.45 * im.ar);
+  list.push({ id, x: W / 2, y: H / 2, w, ar: im.ar, rot: 0 });
+  selImg = list.length - 1;
+  changed();
+  if (settings.drag) toast('אפשר לגרור את התמונה על הכרטיס');
+}
+
+function buildImageRow() {
+  const row = document.getElementById('imageRow');
+  if (!row) return;
+  const on = new Set(sideImages().map(i => i.id));
+  row.innerHTML = `<button class="img-tile img-add" title="העלאת תמונה או ציור"><span>+</span>העלאה</button>` +
+    images.map(im => `<button class="img-tile${on.has(im.id) ? ' active' : ''}" data-id="${im.id}" title="${escapeXml(im.name)}">
+      <img src="${im.url}" alt=""><b class="check">${on.has(im.id) ? '✓' : '+'}</b></button>`).join('');
+  row.querySelector('.img-add').onclick = () => { uploadPlace = true; document.getElementById('imageFile').click(); };
+  row.querySelectorAll('.img-tile[data-id]').forEach(b => (b.onclick = () => {
+    const list = sideImages();
+    const i = list.map(x => x.id).lastIndexOf(b.dataset.id);
+    if (i >= 0) { selImg = i; renderStack(); buildItemTools(); }
+    else placeImage(b.dataset.id);
+  }));
+}
+let uploadPlace = false;
+
+function buildItemTools() {
+  const box = document.getElementById('itemTools');
+  const list = sideImages();
+  if (selImg >= list.length) selImg = list.length - 1;
+  box.hidden = !list.length;
+  if (!list.length) return;
+  if (selImg < 0) selImg = list.length - 1;
+  box.innerHTML = `<span class="it-label">התמונה ${list.length > 1 ? `${selImg + 1} מתוך ${list.length}` : 'שעל הכרטיס'}:</span>
+    <div class="chips it-row">
+      ${list.length > 1 ? '<button class="chip" data-a="next">התמונה הבאה</button>' : ''}
+      <button class="chip" data-a="smaller">− קטן יותר</button>
+      <button class="chip" data-a="bigger">+ גדול יותר</button>
+      <button class="chip" data-a="rot">⟳ סיבוב</button>
+      <button class="chip" data-a="center">למרכז</button>
+      <button class="chip chip-danger" data-a="remove">הסרה</button>
+    </div>`;
+  hscroll(box.querySelector('.it-row'));
+  box.querySelectorAll('[data-a]').forEach(b => (b.onclick = () => imageAction(b.dataset.a)));
+}
+
+function imageAction(a) {
+  const list = sideImages();
+  const im = list[selImg];
+  if (!im) return;
+  const { w: W, h: H } = sizeOf(state);
+  if (a === 'next') { selImg = (selImg + 1) % list.length; renderStack(); buildItemTools(); return; }
+  if (a === 'remove') {
+    return confirmThen({ title: 'להסיר את התמונה מהכרטיס?', text: 'התמונה תוסר מהצד הזה של הכרטיס, ותישאר ברשימת התמונות שלכם.', ok: 'להסיר', danger: true }, () => {
+      list.splice(selImg, 1);
+      selImg = list.length - 1;
+      changed();
+    });
+  }
+  if (a === 'smaller') im.w = Math.max(W * 0.06, im.w / 1.15);
+  if (a === 'bigger') im.w = Math.min(W * 2, im.w * 1.15);
+  if (a === 'rot') im.rot = ((im.rot || 0) + 90) % 360;
+  if (a === 'center') { im.x = W / 2; im.y = H / 2; }
+  changed();
+}
+
+// מסגרת מקווקוות סביב התמונה הנבחרת (רק במסך)
+function imageBox(im) {
+  const h = im.w / im.ar;
+  const turned = (im.rot || 0) % 180 === 90;
+  const bw = turned ? h : im.w, bh = turned ? im.w : h;
+  return { x: im.x - bw / 2, y: im.y - bh / 2, w: bw, h: bh };
+}
+function imagesSvg(s) {
+  let out = '';
+  (s.images || []).forEach((im, i) => {
+    const src = imageUrl(im.id);
+    if (!src) return;
+    const h = im.w / im.ar;
+    out += `<image data-im="${i}" href="${src}" x="${n(im.x - im.w / 2)}" y="${n(im.y - h / 2)}" width="${n(im.w)}" height="${n(h)}" preserveAspectRatio="none"` +
+      (im.rot ? ` transform="rotate(${im.rot} ${n(im.x)} ${n(im.y)})"` : '') + '/>';
+  });
+  return out;
+}
+
+// ---------- גרירה על הכרטיס ----------
+// מה נמצא מתחת לאצבע: טקסט (מעל) או תמונה
+function cardPoint(e) {
+  const el = document.querySelector('#card svg');
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  const { w: W, h: H } = sizeOf(state);
+  return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H, k: W / r.width };
+}
+function hitItem(e) {
+  if (!settings.drag || settings.view === 'row') return null;
+  const p = cardPoint(e);
+  if (!p) return null;
+  const s = side();
+  for (const key of FIELD_KEYS) {
+    if (!s.fields[key].text.trim()) continue;
+    const b = fieldBox(state, s, key);
+    if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) return { type: 'text', key, p };
+  }
+  const list = s.images || [];
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (!imageUrl(list[i].id)) continue;
+    const b = imageBox(list[i]);
+    if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) return { type: 'img', i, p };
+  }
+  return null;
+}
+// בזמן הגרירה מזיזים רק את האלמנט במסך, ובסוף שומרים
+function dragPreview(item, dx, dy) {
+  const svg = document.querySelector('#card svg');
+  if (!svg) return;
+  const sel = item.type === 'text' ? `text[data-f="${item.key}"]` : `image[data-im="${item.i}"]`;
+  svg.querySelectorAll(sel).forEach(el => {
+    if (!el.dataset.t0) el.dataset.t0 = el.getAttribute('transform') || '';
+    el.setAttribute('transform', `translate(${n(dx)} ${n(dy)}) ${el.dataset.t0}`);
+  });
+  svg.querySelectorAll('.focus-box, .sel-box').forEach(el => (el.style.display = 'none'));
+}
+function dragCommit(item, dx, dy) {
+  const s = side();
+  if (item.type === 'text') {
+    const f = s.fields[item.key];
+    f.dx = (f.dx || 0) + dx;
+    f.dy = (f.dy || 0) + dy;
+  } else {
+    const im = s.images[item.i];
+    im.x += dx;
+    im.y += dy;
+    selImg = item.i;
+  }
+  changed();
+}
+function resetTextPos() {
+  const s = side();
+  s.textDy = 0;
+  s.align = 'center';
+  for (const key of FIELD_KEYS) { delete s.fields[key].dx; delete s.fields[key].dy; }
+  changed();
 }
 
 // ---------- שורות שגוללים לצדדים ----------
@@ -1751,7 +2160,7 @@ function hscroll(el) {
   requestAnimationFrame(update);
 }
 function setupScrollRows() {
-  for (const id of ['kindPicker', 'corners', 'palettes', 'alignBtns', 'colors', 'printLayout', 'layerRow', 'cardRow'])
+  for (const id of ['kindPicker', 'corners', 'palettes', 'alignBtns', 'colors', 'printLayout', 'layerRow', 'imageRow', 'cardRow'])
     hscroll(document.getElementById(id));
   setupRowScroll();
 }
@@ -1873,7 +2282,7 @@ function setupSwipe() {
     const dx = e.changedTouches[0].clientX - x0;
     const dy = e.changedTouches[0].clientY - y0;
     x0 = null;
-    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5 || Date.now() - t0 > 800) return;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5 || Date.now() - t0 > 800 || currentView === 'settings') return;
     const i = VIEW_ORDER.indexOf(currentView) + (dx > 0 ? 1 : -1);
     if (i >= 0 && i < VIEW_ORDER.length) showView(VIEW_ORDER[i], dx > 0 ? 'from-left' : 'from-right');
   }, { passive: true });
@@ -1919,11 +2328,14 @@ function setupStackSwipe() {
     x0 = null;
     if (zoom.z > 1) applyZoom(); else document.getElementById('card').style.transform = '';
   };
+  let drag = null; // { item, moved } כשגוררים טקסט או תמונה
   stack.addEventListener('pointerdown', e => {
     if (e.button > 0 || e.target.closest('.zoom-reset')) return;
     pointers.add(e.pointerId);
-    if (pointers.size > 1 || afterPinch) { cancelSwipe(); return; }
+    if (pointers.size > 1 || afterPinch) { if (drag) { renderStack(); drag = null; } cancelSwipe(); return; }
     x0 = e.clientX; y0 = e.clientY; t0 = Date.now();
+    const item = hitItem(e);
+    drag = item ? { item, moved: false } : null;
     panning = zoom.z > 1;
     zx = zoom.x; zy = zoom.y;
     axis = state.cards.length > 1 && isWide(state) ? 'y' : 'x';
@@ -1932,6 +2344,15 @@ function setupStackSwipe() {
   });
   stack.addEventListener('pointermove', e => {
     if (x0 === null || pinch) return;
+    if (drag) {
+      const p = cardPoint(e);
+      if (!drag.moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return;
+      drag.moved = true;
+      drag.dx = p.x - drag.item.p.x;
+      drag.dy = p.y - drag.item.p.y;
+      dragPreview(drag.item, drag.dx, drag.dy);
+      return;
+    }
     if (panning) {
       // כרטיס מוגדל: גרירה מזיזה את התצוגה במקום להחליף כרטיס
       zoom.x = zx + e.clientX - x0;
@@ -1951,6 +2372,13 @@ function setupStackSwipe() {
     const dx = e.clientX - x0, dy = e.clientY - y0;
     x0 = null;
     const card = document.getElementById('card');
+    if (drag && drag.moved) {
+      const d0 = drag;
+      drag = null;
+      dragCommit(d0.item, d0.dx || 0, d0.dy || 0);
+      return;
+    }
+    drag = null;
     const d = axis === 'x' ? dx : dy, other = axis === 'x' ? dy : dx;
     const swiped = Math.abs(d) > 50 && Math.abs(d) > Math.abs(other);
     if (Math.hypot(dx, dy) < 10 && Date.now() - t0 < 600) {
@@ -1974,11 +2402,13 @@ function setupStackSwipe() {
     moveCard(dir, axis, sign);
   };
   stack.addEventListener('pointerup', end);
-  stack.addEventListener('pointercancel', e => { pointers.delete(e.pointerId); cancelSwipe(); });
+  stack.addEventListener('pointercancel', e => { pointers.delete(e.pointerId); if (drag) { drag = null; renderStack(); } cancelSwipe(); });
 
   // צביטה בשתי אצבעות
   const mid = t => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2, d: Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1 });
   stack.addEventListener('touchstart', e => {
+    // אצבע אחת על טקסט או תמונה: גוררים אותם ולא גוללים את הדף
+    if (e.touches.length === 1 && hitItem(e.touches[0])) { e.preventDefault(); return; }
     if (e.touches.length !== 2) return;
     e.preventDefault();
     cancelSwipe();
@@ -2082,10 +2512,6 @@ async function importLegacy() {
 function setupAccount() {
   document.getElementById('googleBtn').onclick = e => withBusy(e.currentTarget, 'נכנסים...', signInGoogle);
   document.getElementById('guestBtn').onclick = () => enterGuest();
-  document.getElementById('accountBtn').onclick = e => { e.stopPropagation(); toggleAccountMenu(); };
-  document.getElementById('menuSignIn').onclick = () => { toggleAccountMenu(false); showWelcome('choose'); };
-  document.getElementById('menuSignOut').onclick = e => withBusy(e.currentTarget, 'יוצאים...', signOutNow);
-  document.addEventListener('click', e => { if (!e.target.closest('#accountMenu')) toggleAccountMenu(false); });
   // אורח שסוגר את הדף מאבד את העיצובים, אז הדפדפן שואל לפני
   addEventListener('beforeunload', e => {
     if (account === 'guest' && designs.length) { e.preventDefault(); e.returnValue = ''; }
@@ -2146,6 +2572,8 @@ async function onAuth(user) {
     dirty.clear();
     uploadedFonts.length = 0;
     for (const k in uploadedFontData) delete uploadedFontData[k];
+    images = [];
+    customPalettes = [];
     lastBackup = 0;
     startFresh();
     toast('יצאתם מהחשבון');
@@ -2160,6 +2588,8 @@ async function enterUser(user) {
     const [list, meta] = await Promise.all([Cloud.loadDesigns(), Cloud.getMeta()]);
     const fromGuest = account === 'guest' ? designs.filter(d => d.saved) : [];
     const guestFonts = account === 'guest' ? Object.entries(uploadedFontData) : [];
+    const guestImages = account === 'guest' ? images.slice() : [];
+    const guestPalettes = account === 'guest' ? customPalettes.slice() : [];
     account = 'user';
     const all = list.map(upgrade);
     // מנקים מהפח עיצובים ישנים
@@ -2172,7 +2602,17 @@ async function enterUser(user) {
     if (fromGuest.length) persist(...fromGuest);
     for (const [name, data] of guestFonts) Cloud.saveFont(name, data).catch(() => {});
     lastBackup = meta.lastBackup || 0;
-    if (meta.settings) { settings = { ...DEFAULT_SETTINGS, ...meta.settings }; applySettings(false); }
+    customPalettes = [...(meta.palettes || []), ...guestPalettes.filter(p => !(meta.palettes || []).some(x => x.id === p.id))];
+    if (meta.settings) settings = { ...DEFAULT_SETTINGS, ...meta.settings };
+    applySettings(false);
+    buildPalettes();
+    if (guestPalettes.length) saveSettings();
+    try {
+      images = await Cloud.loadImages();
+      images.sort((a, b) => (b.created || 0) - (a.created || 0));
+      for (const im of images) { im.url = bufToDataUrl(im.data, im.type); im.parts = Math.max(1, Math.ceil(im.data.byteLength / (700 * 1024))); }
+    } catch (e) { console.warn('לא הצלחתי לטעון תמונות', e); images = []; }
+    for (const im of guestImages) if (!images.some(x => x.id === im.id)) { images.unshift(im); Cloud.saveImage(im).catch(() => {}); }
     await restoreUploadedFonts();
     let imported = 0;
     try { imported = await importLegacy(); }
@@ -2207,23 +2647,15 @@ function updateAccountUi() {
   const avatar = user && user.photoURL
     ? `<img class="avatar" src="${escapeXml(user.photoURL)}" alt="" referrerpolicy="no-referrer">`
     : `<span class="avatar">${escapeXml((first || '?')[0])}</span>`;
-  btn.innerHTML = `${avatar}<span class="account-name">${escapeXml(first)}</span>`;
-  document.getElementById('menuWho').textContent = user ? (user.email || user.displayName || '') : 'מצב אורח';
-  document.getElementById('menuNote').textContent = user
-    ? 'העיצובים נשמרים בחשבון, ופתוחים בכל מחשב וטלפון שנכנסים ממנו.'
-    : 'העיצובים נשמרים רק עד שסוגרים או מרעננים את הדף.';
-  document.getElementById('menuSignIn').hidden = !!user || !Cloud.configured();
-  document.getElementById('menuSignOut').hidden = !user;
+  btn.innerHTML = `${avatar}<span class="account-name">${escapeXml(first)}</span><span class="gear-badge" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></span>`;
+  if (currentView === 'settings') buildSettingsPage();
   document.getElementById('storageNote').textContent = user
     ? 'העיצובים שמורים בחשבון שלכם בענן. אפשר גם לשמור קובץ גיבוי ולפתוח אותו בכל מקום.'
     : 'במצב אורח העיצובים נמחקים כשסוגרים או מרעננים את הדף. כדי לשמור אותם, היכנסו עם Google או שמרו קובץ גיבוי.';
   document.body.classList.toggle('is-guest', account === 'guest');
 }
 
-function toggleAccountMenu(force) {
-  const menu = document.getElementById('accountMenu');
-  menu.hidden = force === undefined ? !menu.hidden : !force;
-}
 
 function startFresh() {
   state = newDesign();
@@ -2310,6 +2742,13 @@ async function init() {
     refreshGallery('trash');
     toast('הפח רוקן');
   });
+  document.getElementById('imageFile').onchange = e => {
+    const files = [...e.target.files];
+    e.target.value = '';
+    const place = uploadPlace && currentView === 'edit';
+    uploadPlace = false;
+    if (files.length) addImageFiles(files, place);
+  };
   document.getElementById('fontFile').onchange = async e => {
     const file = e.target.files[0];
     if (!file) return;
