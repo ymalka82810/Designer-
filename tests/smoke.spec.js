@@ -68,6 +68,16 @@ test('דף ההגדרות: כל החלקים נפתחים, ומצב לילה ע�
   await expect(page.locator('html')).toHaveClass(/night/);
   await page.click('#settingsBack');
   await expect(page.locator('#view-edit')).toBeVisible();
+  // הכפתור למעלה עובד כמתג: פותח וסוגר את ההגדרות
+  await page.click('.tab[data-view=mine]');
+  await page.click('#accountBtn');
+  await expect(page.locator('#view-settings')).toBeVisible();
+  await page.click('#accountBtn');
+  await expect(page.locator('#view-mine')).toBeVisible();
+  // וגם כפתור "חזור" של הדפדפן
+  await page.click('#accountBtn');
+  await page.goBack();
+  await expect(page.locator('#view-mine')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

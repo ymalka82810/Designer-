@@ -11,7 +11,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="כרטיסים">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=20261213105500">
+  <link rel="stylesheet" href="style.css?v=20261213090830">
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
 </head>
 <body>
@@ -174,7 +174,7 @@
   <main id="view-settings" class="view settings-view" hidden>
     <div class="gallery-head">
       <h2>הגדרות</h2>
-      <button id="settingsBack" class="btn btn-light btn-inline">חזרה ←</button>
+      <button id="settingsBack" class="btn btn-main btn-inline settings-back">חזרה לעיצוב ←</button>
     </div>
     <div class="set-layout">
       <nav id="setNav" class="set-nav"></nav>
@@ -210,8 +210,20 @@
       <p class="dlg-text"></p>
       <div class="dlg-btns">
         <button class="btn dlg-ok"></button>
+        <button class="btn btn-light btn-big-light dlg-alt" hidden></button>
         <button class="btn btn-light btn-big-light dlg-cancel"></button>
       </div>
+    </div>
+  </div>
+
+  <!-- התקדמות של עבודה ארוכה, עם ביטול -->
+  <div id="job" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="jobTitle">
+    <div class="modal-card dlg">
+      <div class="dlg-art" aria-hidden="true"><span></span><span></span></div>
+      <h3 id="jobTitle" class="dlg-title"></h3>
+      <div class="job-bar"><i></i></div>
+      <p id="jobText" class="dlg-text"></p>
+      <button id="jobCancel" class="btn btn-light btn-big-light job-cancel">ביטול</button>
     </div>
   </div>
 
@@ -239,10 +251,10 @@
       });
     })();
   </script>
-  <script src="firebase-config.js?v=20261213105500"></script>
-  <script src="cloud.js?v=20261213105500"></script>
-  <script src="fonts.js?v=20261213105500"></script>
-  <script src="templates.js?v=20261213105500"></script>
-  <script src="app.js?v=20261213105500"></script>
+  <script src="firebase-config.js?v=20261213090830"></script>
+  <script src="cloud.js?v=20261213090830"></script>
+  <script src="fonts.js?v=20261213090830"></script>
+  <script src="templates.js?v=20261213090830"></script>
+  <script src="app.js?v=20261213090830"></script>
 </body>
 </html>

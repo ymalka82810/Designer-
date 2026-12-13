@@ -519,7 +519,10 @@ function showStep(name) {
 }
 
 // ---------- אזורים (לשוניות) ----------
-function showView(name, anim) {
+// כל מעבר בין אזורים נרשם בהיסטוריה, כך שכפתור "חזרה" של הטלפון חוזר לאזור הקודם
+function showView(name, anim, fromHistory) {
+  if (name === 'settings' && currentView !== 'settings') viewBeforeSettings = currentView;
+  if (!fromHistory && name !== currentView) history.pushState({ view: name }, '');
   currentView = name;
   for (const v of document.querySelectorAll('.view')) {
     v.hidden = v.id !== 'view-' + name;
@@ -528,7 +531,11 @@ function showView(name, anim) {
   }
   for (const t of document.querySelectorAll('.tab')) t.classList.toggle('active', t.dataset.view === name);
   document.getElementById('accountBtn').classList.toggle('active', name === 'settings');
-  if (name === 'settings') buildSettingsPage();
+  if (name === 'settings') {
+    buildSettingsPage();
+    const back = { edit: 'לעיצוב', mine: 'לעיצובים שלי', trash: 'לפח' }[viewBeforeSettings] || 'לעיצוב';
+    document.getElementById('settingsBack').textContent = `חזרה ${back} ←`;
+  }
   if (name === 'mine' || name === 'trash') renderGallery(name);
   if (name === 'edit') render();
   updateCounts();
@@ -650,14 +657,16 @@ function deleteForever(id) {
 
 // ---------- חלון אישור ----------
 // לפני פעולה שמוחקת או משנה הרבה: חלון בעיצוב האתר עם "אישור" ו"ביטול". מחזיר true אם אישרו.
-function ask({ title, text = '', ok = 'אישור', cancel = 'ביטול', danger = false }) {
+function ask({ title, text = '', ok = 'אישור', cancel = 'ביטול', danger = false, alt = '' }) {
   return new Promise(resolve => {
     const el = document.getElementById('dialog');
     el.querySelector('.dlg-title').textContent = title;
     el.querySelector('.dlg-text').textContent = text;
     el.querySelector('.dlg-text').hidden = !text;
-    const okB = el.querySelector('.dlg-ok'), noB = el.querySelector('.dlg-cancel');
+    const okB = el.querySelector('.dlg-ok'), noB = el.querySelector('.dlg-cancel'), altB = el.querySelector('.dlg-alt');
     okB.textContent = ok;
+    altB.textContent = alt;
+    altB.hidden = !alt;
     noB.textContent = cancel;
     okB.className = 'btn btn-big-light dlg-ok ' + (danger ? 'btn-danger-strong' : 'btn-main');
     el.classList.toggle('danger', danger);
@@ -668,12 +677,13 @@ function ask({ title, text = '', ok = 'אישור', cancel = 'ביטול', dange
     const done = v => {
       el.hidden = true;
       document.removeEventListener('keydown', key);
-      okB.onclick = noB.onclick = el.onclick = null;
+      okB.onclick = noB.onclick = altB.onclick = el.onclick = null;
       if (back && back.focus) back.focus({ preventScroll: true });
       resolve(v);
     };
     document.addEventListener('keydown', key);
     okB.onclick = () => done(true);
+    altB.onclick = () => done('alt');
     noB.onclick = () => done(false);
     el.onclick = e => { if (e.target === el) done(false); };
   });
@@ -1234,10 +1244,48 @@ async function withBusy(btn, label, fn) {
     document.body.classList.remove('working');
   }
 }
-// "מכין 2 מתוך 6" על הכפתור שעובד עכשיו
-function progress(i, total) {
+// ---------- עבודות ארוכות (הורדה, הדפסה, PDF, שליחה): חלון התקדמות עם "ביטול" ----------
+let job = null;
+class Cancelled extends Error { constructor() { super('בוטל'); this.name = 'Cancelled'; } }
+function setJob(title, text, frac) {
+  document.getElementById('jobTitle').textContent = title;
+  document.getElementById('jobText').textContent = text;
+  const bar = document.querySelector('#job .job-bar');
+  bar.classList.toggle('busy', frac == null);
+  bar.querySelector('i').style.width = frac == null ? '' : Math.round(frac * 100) + '%';
+}
+async function runJob(title, fn) {
+  if (job) return;
+  job = { cancelled: false, title };
+  const el = document.getElementById('job');
+  setJob(title, 'רגע...', null);
+  el.hidden = false;
+  const cancelBtn = document.getElementById('jobCancel');
+  cancelBtn.disabled = false;
+  cancelBtn.onclick = () => { job.cancelled = true; cancelBtn.disabled = true; setJob('מבטל...', '', null); };
+  document.body.classList.add('working');
+  // נותנים למסך להציג את החלון לפני העבודה הכבדה
+  await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
+  try { return await fn(); }
+  catch (e) {
+    if (e.name === 'Cancelled') toast('בוטל');
+    else { console.warn(e); toast('משהו לא הצליח. נסו שוב', 4000); }
+    return null;
+  } finally {
+    job = null;
+    el.hidden = true;
+    document.body.classList.remove('working');
+  }
+}
+function checkCancel() {
+  if (job && job.cancelled) throw new Cancelled();
+}
+// "מכין 2 מתוך 6": בודק גם אם לחצו "ביטול"
+function progress(i, total, what = 'מכין') {
+  checkCancel();
+  if (job) setJob(job.title, total > 1 ? `${what} ${i} מתוך ${total}` : 'רגע...', total > 1 ? (i - 1) / total : null);
   const el = busyBtn && busyBtn.querySelector('.busy-label');
-  if (el && total > 1) el.textContent = `מכין ${i} מתוך ${total}...`;
+  if (el && total > 1) el.textContent = `${what} ${i} מתוך ${total}...`;
 }
 
 function saveFile(blob, name) {
@@ -1310,6 +1358,7 @@ async function downloadAll() {
     return;
   }
   for (const f of files) f.bytes = new Uint8Array(await f.blob.arrayBuffer());
+  checkCancel();
   saveFile(makeZip(files), `${many ? 'series' : 'card'}-${state.size}-${stamp}.zip`);
   toast(`ירד קובץ ZIP עם ${files.length} תמונות`);
 }
@@ -1400,9 +1449,9 @@ function buildPrintLayout() {
 
 // ---------- הדפסה: תכנון הדפים ----------
 // כל דף = { w, h (מ"מ), items: [{ s, x, y, w, h, deg, bleed, round }], marks }
-function printPlan() {
+function printPlan(mode = state.printMode) {
   const bm = bleedOf(state) / 10;
-  const opt = printOptions(state).find(o => o.id === state.printMode) || { id: 'single' };
+  const opt = printOptions(state).find(o => o.id === mode) || { id: 'single' };
   const pages = [];
   if (opt.id === 'single') {
     const [w, h] = sizeOf(state).mm.map(v => v + 2 * bm);
@@ -1501,7 +1550,9 @@ async function makePdf(pages) {
   push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
   obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
   obj(2, `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${firstPage + i * 2} 0 R`).join(' ')}] >>`);
+  let done = 0;
   for (const im of imgs) {
+    progress(++done, imgs.length, 'יוצר PDF:');
     const bytes = new Uint8Array(await im.blob.arrayBuffer());
     const bmp = await createImageBitmap(im.blob);
     obj(imgObj.get(im), [`<< /Type /XObject /Subtype /Image /Width ${bmp.width} /Height ${bmp.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>\nstream\n`, bytes, '\nendstream']);
@@ -1572,53 +1623,72 @@ async function printCard() {
     area.appendChild(sheet);
   }
   await Promise.all([...area.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
+  checkCancel();
   document.getElementById('pageSize').textContent = `@page { size: ${pages[0].w}mm ${pages[0].h}mm; margin: 0; }`;
   window.print();
 }
 
 async function downloadPdf(pages) {
   if (!pages) { pages = printPlan(); await printImages(pages); }
-  const el = busyBtn && busyBtn.querySelector('.busy-label');
-  if (el) el.textContent = 'יוצר PDF...';
   const pdf = await makePdf(pages);
+  checkCancel();
   saveFile(pdf, `cards-${state.size}-${Date.now() % 100000}.pdf`);
   toast('קובץ ה-PDF ירד. פותחים אותו ומדפיסים משם', 5000);
 }
 
 // ---------- שליחה (וואטסאפ, מייל וכו') ----------
-// בטלפון נפתח חלון השיתוף של המכשיר עם תמונות הכרטיס. במחשב שאין בו שיתוף, התמונות יורדות.
-let preparedShare = null;
-async function shareFiles() {
+// בטלפון נפתח חלון השיתוף של המכשיר. כרטיס אחד נשלח כתמונה (פנים, ואם יש גם גב).
+// סדרה נשלחת כקובץ PDF אחד (כרטיס בכל עמוד), כי וואטסאפ לא מקבל עשרות תמונות בבת אחת.
+// ההכנה לוקחת זמן, והדפדפן מרשה לפתוח את חלון השיתוף רק מיד אחרי לחיצה, ולכן בסוף ההכנה לוחצים "שליחה".
+async function cardImageFiles(c, idx) {
   const files = [];
-  const many = state.cards.length > 1;
-  for (let i = 0; i < state.cards.length; i++) {
-    const c = state.cards[i];
-    for (const key of sideIsEmpty(c.sides.back) ? ['front'] : ['front', 'back']) {
-      progress(files.length + 1, facesOf(state));
-      const blob = await sideBlob(state, c.sides[key], 2, 0); // לשליחה בטלפון: בלי שוליים לחיתוך
-      const name = (many ? `כרטיס-${i + 1}` : 'כרטיס') + (key === 'back' ? '-גב' : '') + '.png';
-      files.push(new File([blob], name, { type: 'image/png' }));
-    }
+  const keys = sideIsEmpty(c.sides.back) ? ['front'] : ['front', 'back'];
+  for (const key of keys) {
+    progress(files.length + 1, keys.length);
+    const canvas = await sideCanvas(state, c.sides[key], 2, 0);
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.92));
+    canvas.width = canvas.height = 0;
+    const name = (state.cards.length > 1 ? `כרטיס-${idx + 1}` : 'כרטיס') + (key === 'back' ? '-גב' : '') + '.jpg';
+    files.push(new File([blob], name, { type: 'image/jpeg' }));
   }
   return files;
 }
+async function seriesPdfFile() {
+  const pages = printPlan('single');
+  await printImages(pages);
+  const pdf = await makePdf(pages);
+  const name = (designName(state) === 'ללא שם' ? 'כרטיסים' : designName(state)).replace(/[\\/:*?"<>|]/g, '') + '.pdf';
+  return [new File([pdf], name, { type: 'application/pdf' })];
+}
 async function share() {
-  const key = snap();
+  const n = state.cards.length;
+  let what = 'card';
+  if (n > 1) {
+    const r = await ask({
+      title: 'מה לשלוח?',
+      text: `בסדרה יש ${n} כרטיסים. אפשר לשלוח את כולם כקובץ PDF אחד, או רק את הכרטיס שמוצג עכשיו כתמונה.`,
+      ok: `כל ${n} הכרטיסים (PDF)`, alt: `רק כרטיס ${cardIdx + 1} (תמונה)`, cancel: 'ביטול',
+    });
+    if (!r) return;
+    what = r === 'alt' ? 'card' : 'pdf';
+  }
+  const files = await runJob('מכין לשליחה', () => what === 'pdf' ? seriesPdfFile() : cardImageFiles(curCard(), cardIdx));
+  if (!files) return;
+  const data = { files, title: designName(state) };
+  if (!navigator.share || !navigator.canShare || !navigator.canShare(data)) {
+    for (const f of files) saveFile(f, f.name);
+    toast('בדפדפן הזה אין שליחה ישירה, אז הקובץ ירד. אפשר לשלוח אותו מהתיקייה', 5000);
+    return;
+  }
+  const go = await ask({ title: 'מוכן לשליחה ✓', text: 'בחלון שייפתח בוחרים וואטסאפ, ואז את מי לשלוח אליו.', ok: 'שליחה' });
+  if (!go) return;
   try {
-    if (!preparedShare || preparedShare.key !== key) {
-      preparedShare = { key, files: await shareFiles() };
-    }
-    const data = { files: preparedShare.files, title: designName(state) };
-    if (!navigator.canShare || !navigator.canShare(data)) {
-      toast('בדפדפן הזה אין שליחה ישירה, אז הכרטיס יורד כתמונה');
-      return downloadAll();
-    }
     await navigator.share(data);
   } catch (e) {
     if (e.name === 'AbortError') return; // סגרו את חלון השיתוף
-    // לפעמים הטלפון מבקש לחיצה נוספת אחרי ההכנה
-    if (e.name === 'NotAllowedError') return toast('הכרטיס מוכן. לחצו שוב על "שליחה"', 4000);
-    toast('השליחה לא הצליחה. אפשר להוריד ולשלוח ידנית');
+    console.warn('השליחה נכשלה', e);
+    for (const f of files) saveFile(f, f.name);
+    toast('השליחה לא הצליחה, אז הקובץ ירד. אפשר לשלוח אותו מהתיקייה', 5000);
   }
 }
 
@@ -1748,7 +1818,6 @@ let viewBeforeSettings = 'edit';
 
 function openSettings(section) {
   if (section) setSection = section;
-  if (currentView !== 'settings') viewBeforeSettings = currentView;
   showView('settings');
 }
 
@@ -1904,8 +1973,17 @@ const SECTION_WIRE = {
 };
 
 function setupSettings() {
-  document.getElementById('accountBtn').onclick = () => openSettings('basic');
-  document.getElementById('settingsBack').onclick = () => showView(viewBeforeSettings === 'settings' ? 'edit' : viewBeforeSettings);
+  // הכפתור עובד כמתג: לחיצה פותחת את ההגדרות, ולחיצה נוספת חוזרת למקום שהיינו בו
+  document.getElementById('accountBtn').onclick = () => currentView === 'settings' ? document.getElementById('settingsBack').click() : openSettings('basic');
+  document.getElementById('settingsBack').onclick = () => {
+    if (history.state && history.state.view === 'settings') history.back();
+    else showView(viewBeforeSettings === 'settings' ? 'edit' : viewBeforeSettings);
+  };
+  history.replaceState({ view: 'edit' }, '');
+  addEventListener('popstate', e => {
+    const v = (e.state && e.state.view) || 'edit';
+    if (v !== currentView) showView(v, null, true);
+  });
   darkQuery.addEventListener('change', () => { if (settings.mode === 'auto') applySettings(); });
 }
 
@@ -2648,7 +2726,7 @@ function updateAccountUi() {
     ? `<img class="avatar" src="${escapeXml(user.photoURL)}" alt="" referrerpolicy="no-referrer">`
     : `<span class="avatar">${escapeXml((first || '?')[0])}</span>`;
   btn.innerHTML = `${avatar}<span class="account-name">${escapeXml(first)}</span><span class="gear-badge" aria-hidden="true">
-    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></span>`;
+    <svg viewBox="0 0 24 24"><path d="M10.3 2.6h3.4l.5 2.6c.6.2 1.2.5 1.7.9l2.5-.9 1.7 2.9-2 1.7c.1.6.1 1.3 0 1.9l2 1.7-1.7 2.9-2.5-.9c-.5.4-1.1.7-1.7.9l-.5 2.6h-3.4l-.5-2.6c-.6-.2-1.2-.5-1.7-.9l-2.5.9-1.7-2.9 2-1.7a6 6 0 0 1 0-1.9l-2-1.7 1.7-2.9 2.5.9c.5-.4 1.1-.7 1.7-.9z"/><circle cx="12" cy="12" r="3"/></svg></span>`;
   if (currentView === 'settings') buildSettingsPage();
   document.getElementById('storageNote').textContent = user
     ? 'העיצובים שמורים בחשבון שלכם בענן. אפשר גם לשמור קובץ גיבוי ולפתוח אותו בכל מקום.'
@@ -2693,7 +2771,7 @@ async function init() {
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
     else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
   });
-  document.getElementById('share').onclick = e => withBusy(e.currentTarget, 'מכין לשליחה...', share);
+  document.getElementById('share').onclick = () => share();
   document.getElementById('saveBtn2').onclick = saveNow;
   document.getElementById('backupBtn').onclick = e => withBusy(e.currentTarget, 'שומר...', backup);
   document.getElementById('restoreFile').onchange = e => { if (e.target.files[0]) restoreBackup(e.target.files[0]); e.target.value = ''; };
@@ -2709,9 +2787,9 @@ async function init() {
   };
   setupSwipe();
   setupStackSwipe();
-  document.getElementById('download').onclick = e => withBusy(e.currentTarget, 'מכין להורדה...', downloadAll);
-  document.getElementById('print').onclick = e => withBusy(e.currentTarget, 'מכין להדפסה...', printCard);
-  document.getElementById('pdfBtn').onclick = e => withBusy(e.currentTarget, 'מכין PDF...', () => downloadPdf());
+  document.getElementById('download').onclick = () => runJob('מכין להורדה', downloadAll);
+  document.getElementById('print').onclick = () => runJob('מכין להדפסה', printCard);
+  document.getElementById('pdfBtn').onclick = () => runJob('מכין קובץ PDF', () => downloadPdf());
   document.getElementById('saveBtn').onclick = saveNow;
   document.getElementById('designName').oninput = e => { state.name = e.target.value; touch(); };
   document.getElementById('addCard').onclick = addCard;
