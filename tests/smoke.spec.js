@@ -132,7 +132,7 @@ test('מעבר חלק בין אזורים, שלבים ולשוניות הגדר�
   });
   for (const sel of ['.tab[data-view=mine]', '.tab[data-view=edit]', '.step-tab[data-step=text]', '#accountBtn', '.set-tab[data-s=colors]']) {
     await page.click(sel);
-    await page.waitForTimeout(120);
+    await page.waitForTimeout(450);
   }
   const anims = await page.evaluate(() => window._anims);
   for (const a of ['view-mine:in', 'view-edit:out', 'view-edit:in', 'view-mine:out', 'view-settings:in', 'setBody:in'])
@@ -244,5 +244,51 @@ test('שורה נגללת נמתחת בקצה וחוזרת בקפיץ', async ({
   expect(r.during).toBeLessThan(-30);
   expect(r.after).toBe(0);
   expect(r.spring).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('סדרה: קביעת מספר כרטיסים והחלת עיצוב על כולם', async ({ page }) => {
+  const errors = await open(page);
+  await page.fill('#cardCount', '5');
+  await page.press('#cardCount', 'Enter');
+  await expect.poll(() => page.evaluate(() => state.cards.length)).toBe(5);
+  await expect(page.locator('#seriesPos')).toHaveText('כרטיס 1 מתוך 5');
+  // הפחתה שואלת לפני
+  await page.fill('#cardCount', '3');
+  await page.press('#cardCount', 'Enter');
+  await expect(page.locator('#dialog')).toBeVisible();
+  await page.click('#dialog .dlg-ok');
+  await expect.poll(() => page.evaluate(() => state.cards.length)).toBe(3);
+  // עיצוב שונה בכרטיס הראשון, ואז החלה על כל הסדרה
+  await page.click('.step-tab[data-step=design]');
+  await page.evaluate(() => { state.cards[1].sides.front.fields.title.text = 'שונה'; side().layers = ['frame', 'speckle']; changed(); });
+  await expect(page.locator('#applySeries')).toBeVisible();
+  await page.click('#applySeries');
+  await page.click('#dialog .dlg-ok');
+  const r = await page.evaluate(() => state.cards.map(c => c.sides.front.layers.join('+') + '|' + c.sides.front.fields.title.text));
+  expect(r[1]).toBe('frame+speckle|שונה');
+  expect(r[2].startsWith('frame+speckle|')).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('בשורה רק עיצובים בסיסיים, והשאר בחלון צף שנשאר פתוח', async ({ page }) => {
+  const errors = await open(page);
+  await page.click('.step-tab[data-step=design]');
+  const inRow = await page.locator('#layerRow .tpl:not(.tpl-more)').count();
+  expect(inRow).toBeLessThan(10);
+  await page.click('#moreLayers');
+  await expect(page.locator('#layerPanel')).toBeVisible();
+  const all = await page.locator('#layerPanel .tpl').count();
+  expect(all).toBeGreaterThan(inRow);
+  // בחירה של שני עיצובים בלי לסגור, והכרטיס נשאר גלוי
+  const ids = await page.locator('#layerPanel .tpl').evaluateAll(b => b.map(x => x.dataset.id).filter(id => !['ripples','sunrise','frame','arches','speckle','cornerlines'].includes(id)).slice(0, 2));
+  for (const id of ids) await page.click(`#layerPanel .tpl[data-id="${id}"]`);
+  await expect(page.locator('#layerPanel')).toBeVisible();
+  await expect(page.locator('#card svg')).toBeVisible();
+  expect(await page.evaluate(ids => ids.every(id => side().layers.includes(id)), ids)).toBe(true);
+  // עיצוב שנבחר מהחלון מופיע גם בשורה
+  await expect(page.locator(`#layerRow .tpl[data-id="${ids[0]}"]`)).toHaveCount(1);
+  await page.click('#layerPanelClose');
+  await expect(page.locator('#layerPanel')).toBeHidden();
   expect(errors).toEqual([]);
 });

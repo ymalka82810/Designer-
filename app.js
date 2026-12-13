@@ -432,17 +432,22 @@ async function render() {
   document.querySelectorAll('.palette').forEach(b => b.classList.toggle('active', b.dataset.id === paletteOf(state).id));
   document.querySelectorAll('.align-btn').forEach(b => b.classList.toggle('active', b.dataset.a === (s.align || 'center')));
 
-  // תמונות קטנות של כל שכבה, על הצד הנוכחי
+  // תמונות קטנות של כל שכבה, על הצד הנוכחי (בשורה, ובחלון הצף אם הוא פתוח)
+  buildLayers();
+  document.getElementById('applySeries').hidden = state.cards.length < 2;
   for (const layer of LAYERS) {
-    const btn = document.querySelector(`.tpl[data-id="${layer.id}"]`);
-    if (!btn) continue;
+    const btns = document.querySelectorAll(`.tpl[data-id="${layer.id}"]`);
+    if (!btns.length) continue;
     const preview = { ...s, layers: [layer.id], images: [] };
-    btn.querySelector('.thumb').innerHTML = cardSvg(state, preview, { rounded: false });
+    const svg = cardSvg(state, preview, { rounded: false });
     const on = s.layers.includes(layer.id);
-    btn.classList.toggle('active', on);
-    btn.querySelector('.check').textContent = on ? '✓' : '+';
     const deg = rotOf(s, layer.id);
-    btn.querySelector('.rot-btn').textContent = deg ? `⟳ ${deg}°` : '⟳';
+    for (const btn of btns) {
+      btn.querySelector('.thumb').innerHTML = svg;
+      btn.classList.toggle('active', on);
+      btn.querySelector('.check').textContent = on ? '✓' : '+';
+      btn.querySelector('.rot-btn').textContent = deg ? `⟳ ${deg}°` : '⟳';
+    }
   }
 }
 
@@ -535,6 +540,7 @@ function fadeOut(el) {
 const STEP_ORDER = () => [...document.querySelectorAll('.step-tab')].map(b => b.dataset.step);
 
 function showStep(name) {
+  if (name !== 'design') closeLayerPanel();
   const order = STEP_ORDER(), from = order.indexOf(currentStep), to = order.indexOf(name);
   currentStep = name;
   document.querySelectorAll('.step-tab').forEach(b => b.classList.toggle('active', b.dataset.step === name));
@@ -563,6 +569,7 @@ function showView(name, anim, fromHistory) {
   const oldEl = changed ? document.querySelector('.view:not([hidden])') : null;
   const swap = fade => {
     if (token !== showView.token) return;   // בינתיים נבחר אזור אחר
+    if (name !== 'edit') closeLayerPanel();
     for (const v of document.querySelectorAll('.view')) { v.getAnimations().forEach(a => a.cancel()); v.hidden = v.id !== 'view-' + name; }
     // בהגדרות מסתירים את פס האזורים: חוזרים בלחיצה על כפתור המשתמש (שמראה אז עט)
     document.body.classList.toggle('in-settings', name === 'settings');
@@ -811,25 +818,62 @@ function switchSide(key) {
   render();
 }
 
+// בשורה מוצגים רק עיצובים בסיסיים (ומה שכבר נמצא על הכרטיס). כל השאר בחלון הצף "עוד עיצובים"
+const BASIC_LAYERS = ['ripples', 'sunrise', 'frame', 'arches', 'speckle', 'cornerlines'];
+function tplButton(layer) {
+  const b = document.createElement('button');
+  b.className = 'tpl';
+  b.dataset.id = layer.id;
+  b.innerHTML = `<div class="thumb"></div><span><b class="check">+</b> ${layer.name}</span>
+    <span class="rot-btn" role="button" title="סיבוב העיצוב">⟳</span>`;
+  b.onclick = () => toggleLayer(layer.id);
+  b.querySelector('.rot-btn').onclick = e => { e.stopPropagation(); rotateLayer(layer.id); };
+  return b;
+}
+let layerRowKey = '';
 function buildLayers() {
   const row = document.getElementById('layerRow');
+  const active = side().layers;
+  const ids = [...BASIC_LAYERS, ...active.filter(id => !BASIC_LAYERS.includes(id))];
+  const key = ids.join(',');
+  if (key === layerRowKey && row.childElementCount) return;
+  layerRowKey = key;
+  const keep = row.scrollLeft;
   row.innerHTML = '';
+  for (const id of ids) { const l = LAYERS.find(x => x.id === id); if (l) row.appendChild(tplButton(l)); }
+  const more = document.createElement('button');
+  more.className = 'tpl tpl-more';
+  more.id = 'moreLayers';
+  more.innerHTML = `<div class="thumb more-thumb"><span>${LAYERS.length}</span></div><span>עוד עיצובים ›</span>`;
+  more.onclick = () => openLayerPanel();
+  row.appendChild(more);
+  row.scrollLeft = keep;
+}
+function openLayerPanel() {
+  const panel = document.getElementById('layerPanel');
+  const body = document.getElementById('layerPanelBody');
+  body.innerHTML = '';
   for (const [group, label] of [['tpl', 'תבניות'], ['tex', 'טקסטורות']]) {
     const tag = document.createElement('div');
-    tag.className = 'row-tag';
+    tag.className = 'lp-tag';
     tag.textContent = label;
-    row.appendChild(tag);
-    for (const layer of LAYERS.filter(l => l.group === group)) {
-      const b = document.createElement('button');
-      b.className = 'tpl';
-      b.dataset.id = layer.id;
-      b.innerHTML = `<div class="thumb"></div><span><b class="check">+</b> ${layer.name}</span>
-        <span class="rot-btn" role="button" title="סיבוב העיצוב">⟳</span>`;
-      b.onclick = () => toggleLayer(layer.id);
-      b.querySelector('.rot-btn').onclick = e => { e.stopPropagation(); rotateLayer(layer.id); };
-      row.appendChild(b);
-    }
+    body.appendChild(tag);
+    const grid = document.createElement('div');
+    grid.className = 'lp-grid';
+    for (const layer of LAYERS.filter(l => l.group === group)) grid.appendChild(tplButton(layer));
+    body.appendChild(grid);
   }
+  panel.hidden = false;
+  document.body.classList.add('layer-panel-open');
+  panel.animate([{ transform: 'translateY(24px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  render();
+}
+function closeLayerPanel() {
+  const panel = document.getElementById('layerPanel');
+  if (panel.hidden) return;
+  panel.hidden = true;
+  document.getElementById('layerPanelBody').innerHTML = '';
+  document.body.classList.remove('layer-panel-open');
 }
 
 // סיבוב ברבע סיבוב בכל לחיצה. עיצוב שלא היה בצד נוסף אליו.
@@ -1026,14 +1070,59 @@ function scrollBelowStage(el) {
 
 // ---------- סדרות ----------
 // כרטיס חדש בסדרה מתחיל כהעתק של הכרטיס הנוכחי, כך שהסגנון נשמר
-function addCard() {
-  state.cards.splice(cardIdx + 1, 0, structuredClone(curCard()));
-  cardIdx++;
+function addCard() { setCardCount(state.cards.length + 1); }
+
+// קובעים כמה כרטיסים יהיו בסדרה. כרטיסים חדשים הם העתק של הכרטיס הנוכחי (אותו עיצוב וטקסט),
+// והורדה מורידה כרטיסים מהסוף, עם שאלה לפני.
+const MAX_CARDS = 60;
+async function setCardCount(n) {
+  const cur = state.cards.length;
+  n = Math.max(1, Math.min(MAX_CARDS, Math.round(Number(n) || cur)));
+  if (n === cur) { renderSeries(); return; }
+  if (n < cur) {
+    const k = cur - n;
+    const ok = await ask({ title: k === 1 ? 'להסיר את הכרטיס האחרון?' : `להסיר ${k} כרטיסים?`,
+      text: k === 1 ? `כרטיס ${cur} יוסר מהסדרה. אפשר לחזור אחורה עם ↶.` : `כרטיסים ${n + 1} עד ${cur} יוסרו מהסדרה. אפשר לחזור אחורה עם ↶.`, ok: 'להסיר', danger: true });
+    if (!ok) { renderSeries(); return; }
+    state.cards.splice(n);
+    cardIdx = Math.min(cardIdx, n - 1);
+  } else {
+    const base = curCard();
+    for (let i = cur; i < n; i++) state.cards.push(structuredClone(base));
+  }
   sideKey = 'front';
   buildFields();
   buildColors();
   changed();
-  toast(`נוסף כרטיס ${cardIdx + 1} לסדרה`);
+  toast(n > cur ? `בסדרה יש עכשיו ${n} כרטיסים` : `נשארו ${n} כרטיסים בסדרה`);
+}
+
+// החלת העיצוב של הכרטיס הנוכחי על כל הכרטיסים בסדרה: צורות, סיבובים, צבעים, יישור וסגנון הטקסט.
+// הטקסט עצמו והתמונות של כל כרטיס נשארים.
+function applyToSeries() {
+  if (state.cards.length < 2) return;
+  confirmThen({ title: 'להחיל את העיצוב על כל הסדרה?',
+    text: `העיצוב של כרטיס ${cardIdx + 1} (פנים וגב) יועתק לכל ${state.cards.length} הכרטיסים. הטקסט והתמונות של כל כרטיס נשארים. אפשר לחזור אחורה עם ↶.`,
+    ok: 'להחיל על הכל' }, () => {
+    const src = curCard();
+    for (const c of state.cards) {
+      if (c === src) continue;
+      for (const key of ['front', 'back']) {
+        const from = src.sides[key], to = c.sides[key];
+        for (const prop of Object.keys(from)) {
+          if (prop === 'fields' || prop === 'images') continue;
+          to[prop] = structuredClone(from[prop]);
+        }
+        for (const prop of Object.keys(to)) if (!(prop in from) && prop !== 'fields' && prop !== 'images') delete to[prop];
+        for (const fk of FIELD_KEYS) {
+          const ff = from.fields[fk] || {}, tf = to.fields[fk] || (to.fields[fk] = { text: '' });
+          for (const prop of Object.keys(ff)) if (prop !== 'text') tf[prop] = structuredClone(ff[prop]);
+        }
+      }
+    }
+    changed();
+    toast(`העיצוב הוחל על כל ${state.cards.length} הכרטיסים`);
+  });
 }
 function removeCard() {
   if (state.cards.length < 2) return;
@@ -1061,6 +1150,10 @@ function renderSeries() {
   document.getElementById('prevCard').disabled = cardIdx === 0;
   document.getElementById('nextCard').disabled = cardIdx >= n - 1;
   document.getElementById('removeCard').hidden = !many;
+  const cnt = document.getElementById('cardCount');
+  if (document.activeElement !== cnt) cnt.value = n;
+  document.getElementById('fewerCards').disabled = n < 2;
+  document.getElementById('addCard').disabled = n >= MAX_CARDS;
   document.getElementById('swipeHint').textContent = settings.view === 'row'
     ? (many ? 'גוללים לצדדים כדי לעבור בין הכרטיסים' : '')
     : !many
@@ -2969,6 +3062,14 @@ async function init() {
   document.getElementById('saveBtn').onclick = saveNow;
   document.getElementById('designName').oninput = e => { state.name = e.target.value; touch(); };
   document.getElementById('addCard').onclick = addCard;
+  document.getElementById('fewerCards').onclick = () => setCardCount(state.cards.length - 1);
+  const cnt = document.getElementById('cardCount');
+  cnt.onchange = () => setCardCount(cnt.value);
+  // Enter מאשר את המספר. מונעים ממנו "ללחוץ" גם על כפתור בחלון השאלה שנפתח מיד אחריו
+  cnt.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); setTimeout(() => cnt.blur(), 0); } };
+  cnt.onfocus = () => cnt.select();
+  document.getElementById('applySeries').onclick = applyToSeries;
+  document.getElementById('layerPanelClose').onclick = closeLayerPanel;
   // החיצים עושים את אותה תנועה כמו ההחלקה
   const arrowMove = dir => {
     if (settings.view === 'row') return goCard(cardIdx + dir);
