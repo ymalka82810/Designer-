@@ -2,10 +2,10 @@
 // הערכים האלה ציבוריים מטבעם: מה שמגן על הנתונים הם כללי האבטחה בקובץ firestore.rules.
 // כל עוד ההגדרות ריקות, האתר עובד במצב אורח בלבד.
 window.FIREBASE_CONFIG = {
-  apiKey: '',
-  authDomain: '',
-  projectId: '',
-  storageBucket: '',
-  messagingSenderId: '',
-  appId: '',
+  apiKey: 'AIzaSyAtCdq5O-eFavo9i73R9DqHz332-CBMAVs',
+  authDomain: 'designer-13b43.firebaseapp.com',
+  projectId: 'designer-13b43',
+  storageBucket: 'designer-13b43.firebasestorage.app',
+  messagingSenderId: '138618634532',
+  appId: '1:138618634532:web:334fd547a8fbe0b04f73b1',
 };
