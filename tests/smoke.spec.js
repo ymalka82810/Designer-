@@ -292,3 +292,52 @@ test('בשורה רק עיצובים בסיסיים, והשאר בחלון צף 
   await expect(page.locator('#layerPanel')).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+test('עריכת תבנית: צביעת צורה, הסרת צבע, הזזה, ושמירה כתבנית שלי', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => { side().layers = ['floating']; changed(); });
+  await page.click('#modeBtn');
+  // בוחרים צורה גדולה שלא מכוסה בטקסט
+  const target = await page.evaluate(() => {
+    const els = [...document.querySelectorAll('#card [data-s]')];
+    const texts = [...document.querySelectorAll('#card text')].map(t => t.getBoundingClientRect());
+    const ok = els.map(el => ({ el, r: el.getBoundingClientRect() })).filter(({ el, r }) => {
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      return r.width > 12 && document.elementFromPoint(x, y) === el && !texts.some(t => x > t.left - 20 && x < t.right + 20 && y > t.top - 20 && y < t.bottom + 20);
+    }).sort((a, b) => b.r.width * b.r.height - a.r.width * a.r.height)[0];
+    return ok && { s: ok.el.dataset.s, x: ok.r.left + ok.r.width / 2, y: ok.r.top + ok.r.height / 2 };
+  });
+  expect(target).toBeTruthy();
+  await page.mouse.click(target.x, target.y);
+  await expect(page.locator('#shapeTools')).toBeVisible();
+  await expect(page.locator(`#card [data-s="${target.s}"][data-sel]`)).toHaveCount(1);
+  const [lid, i] = target.s.split(':');
+  // צבע
+  await page.click('#shapeTools .st-swatch[data-c=dark]');
+  expect(await page.evaluate(([lid, i]) => side().edits[lid][i].c, [lid, i])).toBe('dark');
+  // בלי צבע
+  await page.click('#shapeTools .st-swatch[data-c=none]');
+  expect(await page.evaluate(([lid, i]) => side().edits[lid][i].c, [lid, i])).toBe('none');
+  await page.click('#shapeTools .st-swatch[data-c=rust]');
+  // הזזה בגרירה
+  const p = await page.evaluate(s => { const r = document.querySelector(`#card [data-s="${s}"]`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, target.s);
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down();
+  await page.mouse.move(p.x + 25, p.y + 15, { steps: 5 });
+  await page.mouse.up();
+  const e = await page.evaluate(([lid, i]) => side().edits[lid][i], [lid, i]);
+  expect(Math.abs(e.dx || 0) + Math.abs(e.dy || 0)).toBeGreaterThan(5);
+  // שמירה: נוצרת "תבנית שלי"
+  await page.click('#saveBtn2');
+  await expect.poll(() => page.evaluate(() => myTemplates.length)).toBe(1);
+  await expect(page.locator('#layerRow .tpl-mine')).toHaveCount(1);
+  // ביטול השינויים ואז הפעלת התבנית שלי מחזירה אותם
+  await page.evaluate(() => { side().layers = []; delete side().edits; changed(); });
+  await page.click('.step-tab[data-step=design]');
+  await page.click('#layerRow .tpl-mine');
+  expect(await page.evaluate(([lid, i]) => side().edits[lid][i].c, [lid, i])).toBe('rust');
+  // שמירה שנייה בלי שינוי לא יוצרת כפילות
+  await page.click('#saveBtn2');
+  expect(await page.evaluate(() => myTemplates.length)).toBe(1);
+  expect(errors).toEqual([]);
+});

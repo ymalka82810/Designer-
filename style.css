@@ -1176,3 +1176,25 @@ body.in-settings .top .tabs, body.in-settings .install-btn { display: none; }
 }
 @media print { .layer-panel { display: none !important; } }
 
+/* ====== עריכת צורה בתבנית ====== */
+#card [data-s] { cursor: pointer; }
+#card [data-sel] { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 5px #E8741C); }
+.shape-tools {
+  position: fixed; z-index: 41; left: 50%; bottom: 14px; transform: translateX(-50%);
+  width: min(460px, calc(100vw - 16px)); background: var(--paper); border-radius: 22px; padding: 12px 16px 12px;
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--shade) 35%, transparent), 0 0 0 2px var(--sand);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.st-head { display: flex; align-items: center; gap: 10px; }
+.st-title { flex: 1; color: var(--brown); font-size: 16px; }
+.st-colors { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.st-swatch { width: 38px; height: 38px; border-radius: 50%; border: 3px solid var(--paper); box-shadow: 0 0 0 2px var(--sand); cursor: pointer; padding: 0; }
+.st-swatch.active { box-shadow: 0 0 0 3px var(--orange); }
+.st-none { background: repeating-linear-gradient(45deg, #fff 0 5px, #eee 5px 10px) !important; position: relative; }
+.st-none::after { content: ''; position: absolute; inset: 45% -2px; background: #C0392B; transform: rotate(-45deg); border-radius: 2px; }
+.st-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.st-hint { margin: 0; font-size: 13px; color: var(--brown); text-align: center; opacity: .85; }
+.tpl-mine .del-btn { position: absolute; top: 6px; left: 6px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--paper); color: var(--brown); box-shadow: 0 0 0 2px var(--peach); font-size: 13px; }
+.tpl-mine .del-btn:hover { background: #C0392B; color: #fff; }
+@media print { .shape-tools { display: none !important; } }
+

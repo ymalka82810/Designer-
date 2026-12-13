@@ -11,7 +11,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="כרטיסים">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=20261213225704">
+  <link rel="stylesheet" href="style.css?v=20261213230410">
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
 </head>
 <body>
@@ -248,6 +248,19 @@
     </div>
     <div id="layerPanelBody" class="lp-body"></div>
   </aside>
+  <!-- כלים לצורה שנבחרה בתבנית (במצב עריכה): צביעה, הסרת צבע, איפוס. גוררים את הצורה כדי להזיז -->
+  <aside id="shapeTools" class="shape-tools" hidden aria-label="עריכת צורה">
+    <div class="st-head">
+      <b class="st-title">צורה בתבנית</b>
+      <button class="lp-close" data-a="close" aria-label="סגירה">✕</button>
+    </div>
+    <div class="st-colors"></div>
+    <div class="st-actions">
+      <button class="btn btn-small btn-light" data-a="reset">איפוס הצורה</button>
+      <button class="btn btn-small btn-light" data-a="resetAll">ביטול כל השינויים בתבנית</button>
+    </div>
+    <p class="st-hint">גוררים את הצורה כדי להזיז אותה. בלחיצה על ✓ שמירה, התבנית הערוכה נשמרת ב"התבניות שלי".</p>
+  </aside>
   <div id="printArea" class="print-area"></div>
 
   <!-- אם משהו נשבר בטעינה: הודעה עם כפתור רענון, במקום מסך תקוע -->
@@ -270,10 +283,10 @@
       });
     })();
   </script>
-  <script src="firebase-config.js?v=20261213225704"></script>
-  <script src="cloud.js?v=20261213225704"></script>
-  <script src="fonts.js?v=20261213225704"></script>
-  <script src="templates.js?v=20261213225704"></script>
-  <script src="app.js?v=20261213225704"></script>
+  <script src="firebase-config.js?v=20261213230410"></script>
+  <script src="cloud.js?v=20261213230410"></script>
+  <script src="fonts.js?v=20261213230410"></script>
+  <script src="templates.js?v=20261213230410"></script>
+  <script src="app.js?v=20261213230410"></script>
 </body>
 </html>
