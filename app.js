@@ -510,13 +510,54 @@ function updateHistoryBtns() {
 
 // ---------- שלבי העריכה (לשוניות) ----------
 let currentStep = 'kind';
-// אנימציית כניסה עדינה לאלמנט (מעבר בין אזורים, שלבים ולשוניות הגדרות)
-function animIn(el, cls) {
-  if (!el || !cls) return;
-  el.classList.remove('from-left', 'from-right', 'rise');
-  void el.offsetWidth;
-  el.classList.add(cls);
-  el.addEventListener('animationend', () => el.classList.remove(cls), { once: true });
+// ---------- מעברים חלקים ----------
+// העבודה הכבדה (ציור הכרטיס, הגלריה) נעשית קודם, כשהמסך עדיין מראה את המצב הקודם.
+// רק אחרי שהיא נגמרה מתחילה התנועה, ורק ב-transform ו-opacity (Web Animations), כך שהדפדפן
+// מריץ אותה בלי לעצור באמצע. האזור הקודם נשאר במקומו ויוצא בעדינות בזמן שהחדש נכנס.
+const EASE = 'cubic-bezier(.2, .8, .2, 1)';
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const OFFSET = { 'from-left': [-1, 0], 'from-right': [1, 0], rise: [0, 1] };
+let pendingSlide = null;
+function slideIn(el, dir, oldEl) {
+  if (pendingSlide) pendingSlide();
+  if (!el || !OFFSET[dir] || reducedMotion()) return;
+  const [dx, dy] = OFFSET[dir];
+  let ghost = null;
+  if (oldEl) {
+    // האזור הקודם "מוקפא" במקום שבו הוא נראה עכשיו, מעל הכל, עד שהוא דוהה
+    const r = oldEl.getBoundingClientRect();
+    oldEl.hidden = false;
+    ghost = oldEl;
+    Object.assign(ghost.style, { position: 'fixed', top: r.top + 'px', left: r.left + 'px', width: r.width + 'px', margin: '0', zIndex: '3', pointerEvents: 'none' });
+    ghost.classList.add('leaving');
+    ghost.inert = true;
+  }
+  el.style.opacity = '0';
+  document.body.classList.add('sliding');
+  let anims = [], done = false;
+  const finish = () => {
+    if (done) return; done = true; pendingSlide = null;
+    cancelAnimationFrame(raf);
+    anims.forEach(a => a.cancel());
+    el.style.opacity = '';
+    if (ghost) { ghost.removeAttribute('style'); ghost.classList.remove('leaving'); ghost.inert = false; ghost.hidden = ghost.id !== 'view-' + currentView; }
+    document.body.classList.remove('sliding');
+  };
+  pendingSlide = finish;
+  // שני פריימים: הראשון מצייר את התוכן החדש (שקוף), השני מתחיל את התנועה
+  let raf = requestAnimationFrame(() => (raf = requestAnimationFrame(() => {
+    el.style.opacity = '';
+    const enter = el.animate([
+      { transform: `translate3d(${dx * 34}px, ${dy * 22}px, 0)`, opacity: 0 },
+      { transform: 'none', opacity: 1 },
+    ], { duration: 420, easing: EASE });
+    anims.push(enter);
+    if (ghost) anims.push(ghost.animate([
+      { transform: 'none', opacity: 1 },
+      { transform: `translate3d(${-dx * 26}px, ${-dy * 10}px, 0)`, opacity: 0 },
+    ], { duration: 240, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' }));
+    enter.finished.then(finish, () => {});
+  })));
 }
 const STEP_ORDER = () => [...document.querySelectorAll('.step-tab')].map(b => b.dataset.step);
 
@@ -525,9 +566,9 @@ function showStep(name) {
   currentStep = name;
   document.querySelectorAll('.step-tab').forEach(b => b.classList.toggle('active', b.dataset.step === name));
   document.querySelectorAll('.panel .step').forEach(el => (el.hidden = el.dataset.step !== name));
-  if (from >= 0 && to !== from) animIn(document.querySelector(`.panel .step[data-step="${name}"]`), to > from ? 'from-left' : 'from-right');
   if (name !== 'text' && focusField) focusField = null;
   renderStack();
+  if (from >= 0 && to !== from) slideIn(document.querySelector(`.panel .step[data-step="${name}"]`), to > from ? 'from-left' : 'from-right');
 }
 
 // ---------- אזורים (לשוניות) ----------
@@ -540,11 +581,10 @@ function showView(name, anim, fromHistory) {
     const a = VIEW_ORDER.indexOf(currentView), b = VIEW_ORDER.indexOf(name);
     anim = a < 0 || b < 0 ? 'rise' : b > a ? 'from-left' : 'from-right';
   }
+  if (pendingSlide) pendingSlide();
+  const oldEl = name !== currentView ? document.getElementById('view-' + currentView) : null;
   currentView = name;
-  for (const v of document.querySelectorAll('.view')) {
-    v.hidden = v.id !== 'view-' + name;
-    if (!v.hidden) animIn(v, anim); else v.classList.remove('from-left', 'from-right', 'rise');
-  }
+  for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== 'view-' + name;
   for (const t of document.querySelectorAll('.tab')) t.classList.toggle('active', t.dataset.view === name);
   document.getElementById('accountBtn').classList.toggle('active', name === 'settings');
   // בהגדרות מסתירים את פס האזורים: חוזרים בלחיצה על כפתור המשתמש (שמראה אז עט)
@@ -554,6 +594,7 @@ function showView(name, anim, fromHistory) {
   if (name === 'mine' || name === 'trash') renderGallery(name);
   if (name === 'edit') render();
   updateCounts();
+  if (oldEl) slideIn(document.getElementById('view-' + name), anim, oldEl);
   window.scrollTo(0, 0);
 }
 
@@ -1862,7 +1903,7 @@ function buildSettingsPage() {
     if (b.dataset.s === setSection) return;
     const ids = SET_SECTIONS.map(x => x.id), dir = ids.indexOf(b.dataset.s) > ids.indexOf(setSection) ? 'from-left' : 'from-right';
     setSection = b.dataset.s; palDraft = null; buildSettingsPage();
-    animIn(document.getElementById('setBody'), dir);
+    slideIn(document.getElementById('setBody'), dir);
   }));
   const body = document.getElementById('setBody');
   const keep = {};
