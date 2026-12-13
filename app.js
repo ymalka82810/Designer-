@@ -510,10 +510,22 @@ function updateHistoryBtns() {
 
 // ---------- שלבי העריכה (לשוניות) ----------
 let currentStep = 'kind';
+// אנימציית כניסה עדינה לאלמנט (מעבר בין אזורים, שלבים ולשוניות הגדרות)
+function animIn(el, cls) {
+  if (!el || !cls) return;
+  el.classList.remove('from-left', 'from-right', 'rise');
+  void el.offsetWidth;
+  el.classList.add(cls);
+  el.addEventListener('animationend', () => el.classList.remove(cls), { once: true });
+}
+const STEP_ORDER = () => [...document.querySelectorAll('.step-tab')].map(b => b.dataset.step);
+
 function showStep(name) {
+  const order = STEP_ORDER(), from = order.indexOf(currentStep), to = order.indexOf(name);
   currentStep = name;
   document.querySelectorAll('.step-tab').forEach(b => b.classList.toggle('active', b.dataset.step === name));
   document.querySelectorAll('.panel .step').forEach(el => (el.hidden = el.dataset.step !== name));
+  if (from >= 0 && to !== from) animIn(document.querySelector(`.panel .step[data-step="${name}"]`), to > from ? 'from-left' : 'from-right');
   if (name !== 'text' && focusField) focusField = null;
   renderStack();
 }
@@ -523,11 +535,15 @@ function showStep(name) {
 function showView(name, anim, fromHistory) {
   if (name === 'settings' && currentView !== 'settings') viewBeforeSettings = currentView;
   if (!fromHistory && name !== currentView) history.pushState({ view: name }, '');
+  // כל מעבר בין אזורים מחליק פנימה בעדינות: לפי סדר הלשוניות, וההגדרות עולות מלמטה
+  if (!anim && name !== currentView) {
+    const a = VIEW_ORDER.indexOf(currentView), b = VIEW_ORDER.indexOf(name);
+    anim = a < 0 || b < 0 ? 'rise' : b > a ? 'from-left' : 'from-right';
+  }
   currentView = name;
   for (const v of document.querySelectorAll('.view')) {
     v.hidden = v.id !== 'view-' + name;
-    v.classList.remove('from-left', 'from-right');
-    if (!v.hidden && anim) { void v.offsetWidth; v.classList.add(anim); }
+    if (!v.hidden) animIn(v, anim); else v.classList.remove('from-left', 'from-right', 'rise');
   }
   for (const t of document.querySelectorAll('.tab')) t.classList.toggle('active', t.dataset.view === name);
   document.getElementById('accountBtn').classList.toggle('active', name === 'settings');
@@ -1842,7 +1858,12 @@ const palButton = (p, active, attr = 'data-v') => `<button class="palette${activ
 function buildSettingsPage() {
   const nav = document.getElementById('setNav');
   nav.innerHTML = SET_SECTIONS.map(s => `<button class="set-tab${s.id === setSection ? ' active' : ''}" data-s="${s.id}">${s.label}</button>`).join('');
-  nav.querySelectorAll('.set-tab').forEach(b => (b.onclick = () => { setSection = b.dataset.s; palDraft = null; buildSettingsPage(); }));
+  nav.querySelectorAll('.set-tab').forEach(b => (b.onclick = () => {
+    if (b.dataset.s === setSection) return;
+    const ids = SET_SECTIONS.map(x => x.id), dir = ids.indexOf(b.dataset.s) > ids.indexOf(setSection) ? 'from-left' : 'from-right';
+    setSection = b.dataset.s; palDraft = null; buildSettingsPage();
+    animIn(document.getElementById('setBody'), dir);
+  }));
   const body = document.getElementById('setBody');
   const keep = {};
   body.querySelectorAll('.set-row').forEach(r => (keep[r.dataset.key] = r.scrollLeft));
