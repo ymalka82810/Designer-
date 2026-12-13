@@ -66,7 +66,10 @@ body {
   min-height: 100vh;
   position: relative;
   overflow-x: hidden;
+  overflow-x: clip;
 }
+/* בטלפון: תוכן שבולט הצידה (למשל בזמן מעבר בין אזורים) לא ירחיב את המסך ולא יזיז אותו */
+html { overflow-x: hidden; overflow-x: clip; }
 /* עיגולים גדולים ברקע, א-סימטריים */
 body::before, body::after {
   content: '';
@@ -658,19 +661,15 @@ button { font-family: inherit; }
 .print-area { display: none; }
 
 /* אנימציית מעבר בין אזורים והיפוך כרטיס */
-/* תנועה הרמונית: מתחילה מהר ונרגעת לאט, בלי קפיצה */
-@keyframes from-left { from { transform: translateX(-46px) scale(.985); opacity: 0; } 60% { opacity: 1; } to { transform: none; opacity: 1; } }
-@keyframes from-right { from { transform: translateX(46px) scale(.985); opacity: 0; } 60% { opacity: 1; } to { transform: none; opacity: 1; } }
-@keyframes rise { from { transform: translateY(28px) scale(.98); opacity: 0; } 60% { opacity: 1; } to { transform: none; opacity: 1; } }
+/* המעברים עצמם רצים ב-app.js (slideIn). בזמן מעבר עוצרים את תנועת הרקע כדי לא להעמיס */
+body.sliding .bgm { animation-play-state: paused; }
+.view.leaving { will-change: transform, opacity; }
+.view.leaving, .view.leaving * { pointer-events: none !important; }
 @keyframes flip { 0% { transform: rotateY(90deg); } 100% { transform: none; } }
-.from-left { animation: from-left .45s cubic-bezier(.22, .8, .28, 1); }
-.from-right { animation: from-right .45s cubic-bezier(.22, .8, .28, 1); }
-.rise { animation: rise .45s cubic-bezier(.22, .8, .28, 1); }
-.step.from-left, .step.from-right, .set-body.from-left, .set-body.from-right { animation-duration: .38s; }
 .card.flip { animation: flip .35s ease-out; }
 .swipe-hint { display: none; text-align: center; font-size: 14px; color: var(--brown); margin: 8px 0 0; }
 @media (hover: none) { .swipe-hint { display: block; } }
-@media (prefers-reduced-motion: reduce) { .from-left, .from-right, .rise, .card.flip { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .card.flip { animation: none !important; } }
 
 /* ====== אזור פרסומות עליון ====== */
 .ad-top { display: flex; justify-content: center; padding: 10px 12px 0; }

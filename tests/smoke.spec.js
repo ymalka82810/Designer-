@@ -124,20 +124,25 @@ test('תצוגת שורה מציגה את כל הכרטיסים בסדרה', asy
 
 test('מעבר חלק בין אזורים, שלבים ולשוניות הגדרות', async ({ page }) => {
   const errors = await open(page);
-  // רושמים כל אנימציה שמתחילה, כדי לוודא שהמעבר לא קופץ בבת אחת
-  await page.evaluate(() => { window._anims = []; document.addEventListener('animationstart', e => window._anims.push(e.animationName + ':' + (e.target.id || e.target.className))); });
+  // רושמים כל תנועה שמתחילה (Web Animations), כדי לוודא שהמעבר לא קופץ בבת אחת
+  await page.evaluate(() => {
+    window._anims = [];
+    const orig = Element.prototype.animate;
+    Element.prototype.animate = function (k, o) { window._anims.push((this.id || this.className) + (this.classList.contains('leaving') ? ':out' : ':in')); return orig.call(this, k, o); };
+  });
   for (const sel of ['.tab[data-view=mine]', '.tab[data-view=edit]', '.step-tab[data-step=text]', '#accountBtn', '.set-tab[data-s=colors]']) {
     await page.click(sel);
-    await page.waitForTimeout(150);
+    await page.waitForTimeout(120);
   }
   const anims = await page.evaluate(() => window._anims);
-  expect(anims).toContain('from-left:view-mine');
-  expect(anims).toContain('from-right:view-edit');
-  expect(anims.some(a => a.startsWith('from-left:') && a.includes('step'))).toBe(true);
-  expect(anims).toContain('rise:view-settings');
-  expect(anims).toContain('from-left:setBody');
-  // בסוף האנימציה לא נשאר מחלקה תלויה
-  await expect(page.locator('#view-settings')).not.toHaveClass(/rise/);
+  for (const a of ['view-mine:in', 'view-edit:out', 'view-edit:in', 'view-mine:out', 'view-settings:in', 'setBody:in'])
+    expect(anims).toContain(a);
+  expect(anims.some(a => /^step/.test(a))).toBe(true);
+  // בסוף המעבר רק אזור אחד גלוי, בלי סגנונות שנשארו תלויים
+  await page.waitForTimeout(600);
+  await expect(page.locator('.view:not([hidden])')).toHaveCount(1);
+  expect(await page.evaluate(() => document.getElementById('view-edit').getAttribute('style'))).toBeNull();
+  expect(await page.evaluate(() => document.body.classList.contains('sliding'))).toBe(false);
   expect(errors).toEqual([]);
 });
 
@@ -145,10 +150,11 @@ test('כשהמכשיר מבקש פחות תנועה, אין אנימציית מ�
   const ctx = await browser.newContext({ reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   const errors = await open(page);
-  await page.evaluate(() => { window._anims = []; document.addEventListener('animationstart', e => window._anims.push(e.animationName)); });
+  await page.evaluate(() => { window._n = 0; const o = Element.prototype.animate; Element.prototype.animate = function (...a) { window._n++; return o.apply(this, a); }; });
   await page.click('.tab[data-view=mine]');
   await expect(page.locator('#view-mine')).toBeVisible();
-  expect(await page.evaluate(() => window._anims.filter(a => /from-|rise/.test(a)))).toEqual([]);
+  await expect(page.locator('#view-edit')).toBeHidden();
+  expect(await page.evaluate(() => window._n)).toBe(0);
   expect(errors).toEqual([]);
   await ctx.close();
 });
