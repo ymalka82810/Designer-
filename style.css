@@ -961,11 +961,11 @@ body.view-row .hs.can-end > .card-row { --fe: 60px; }
 /* ====== כפתור החשבון וההגדרות ====== */
 .account-btn { position: absolute; padding: 4px; padding-inline-end: 6px; max-width: 230px; }
 .account-btn .gear-badge {
-  width: 26px; height: 26px; border-radius: 50%; flex: none;
+  width: 28px; height: 28px; border-radius: 50%; flex: none;
   display: grid; place-items: center; background: var(--cream); color: var(--brown);
   margin-inline-start: 2px;
 }
-.account-btn .gear-badge svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.account-btn .gear-badge svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 .account-btn:hover .gear-badge, .account-btn.active .gear-badge { background: var(--orange); color: #fff; }
 .account-btn.active { outline: 3px solid var(--orange); }
 @media (max-width: 900px) {
@@ -1061,3 +1061,28 @@ body.view-row .hs.can-end > .card-row { --fe: 60px; }
   box-shadow: 0 10px 30px color-mix(in srgb, var(--shade) 35%, transparent); font-size: 16px;
 }
 .crash button { font: inherit; font-weight: 700; border: none; border-radius: 999px; padding: 8px 18px; background: var(--orange); color: #fff; cursor: pointer; }
+
+/* ====== התקדמות עבודה ארוכה ====== */
+.job-bar { height: 12px; border-radius: 999px; background: var(--cream); box-shadow: inset 0 0 0 2px var(--sand); overflow: hidden; margin: 6px 0 10px; position: relative; }
+.job-bar i { display: block; height: 100%; width: 0; background: var(--orange); border-radius: 999px; transition: width .25s; }
+.job-bar.busy i { width: 35%; position: absolute; animation: job-slide 1.1s ease-in-out infinite; }
+@keyframes job-slide { from { right: -35%; } to { right: 100%; } }
+.job-cancel { width: 100%; }
+.dlg-btns { flex-wrap: wrap; }
+.dlg-btns .dlg-alt { order: 1; }
+.dlg-btns .dlg-cancel { order: 2; }
+.dlg-btns:has(.dlg-alt:not([hidden])) { flex-direction: column; }
+
+/* כפתור ההגדרות ומרווחים מהשוליים בטלפון */
+.settings-back { font-size: 17px; padding: 10px 20px; }
+@media (max-width: 900px) {
+  .tabs { max-width: calc(100% - 8px); }
+  .account-btn { left: 14px; top: 14px; }
+  .account-btn .gear-badge { bottom: -4px; left: -4px; }
+  .ad-top { padding: 10px 14px 0; }
+  .layout { padding: 0 16px 16px; }
+  .stage { margin: 0 -16px; padding: 8px 16px 10px; }
+  .gallery-view, .settings-view { padding-left: 16px; padding-right: 16px; }
+  .top { padding-left: 16px; padding-right: 16px; }
+}
+.toast { width: max-content; max-width: min(92vw, 460px); border-radius: 18px; text-align: center; line-height: 1.4; }
