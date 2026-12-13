@@ -4,6 +4,8 @@
 //   users/{uid}/designs/{id}          { json, updated, deleted }
 //   users/{uid}/fonts/{id}            { name, parts, size }
 //   users/{uid}/fonts/{id}/parts/{i}  { data } (חלקים של קובץ הגופן, כי מסמך מוגבל ל-1MB)
+//   users/{uid}/images/{id}           { name, type, ar, parts, size, created } (תמונות וציורים שהעלו לכרטיסים)
+//   users/{uid}/images/{id}/parts/{i} { data }
 
 // האם לזכור את הכניסה בין ביקורים. רק הכניסה עצמה נזכרת, לא העיצובים.
 // false = צריך להיכנס עם גוגל מחדש בכל פעם שפותחים את האתר.
@@ -101,6 +103,41 @@ const Cloud = (() => {
     return out;
   }
 
+  // תמונות: נשמרות בחלקים כמו גופנים
+  const imagesCol = () => fb.collection(db, 'users', user.uid, 'images');
+  async function saveImage(img) {
+    const bytes = new Uint8Array(img.data);
+    const parts = Math.max(1, Math.ceil(bytes.length / FONT_PART));
+    for (let i = 0; i < parts; i++) {
+      const chunk = bytes.subarray(i * FONT_PART, (i + 1) * FONT_PART);
+      await fb.setDoc(fb.doc(imagesCol(), img.id, 'parts', String(i)), { data: fb.Bytes.fromUint8Array(chunk) });
+    }
+    await fb.setDoc(fb.doc(imagesCol(), img.id), { name: img.name, type: img.type, ar: img.ar, parts, size: bytes.length, created: img.created });
+  }
+  async function loadImages() {
+    const snap = await fb.getDocs(imagesCol());
+    const out = [];
+    for (const d of snap.docs) {
+      try {
+        const { name, type, ar, parts, size, created } = d.data();
+        const all = new Uint8Array(size);
+        let at = 0;
+        for (let i = 0; i < parts; i++) {
+          const p = await fb.getDoc(fb.doc(imagesCol(), d.id, 'parts', String(i)));
+          const chunk = p.data().data.toUint8Array();
+          all.set(chunk, at);
+          at += chunk.length;
+        }
+        out.push({ id: d.id, name, type, ar, created, data: all.buffer });
+      } catch (e) { console.warn('לא הצלחתי לטעון תמונה מהענן', d.id, e); }
+    }
+    return out;
+  }
+  async function deleteImage(id, parts = 4) {
+    for (let i = 0; i < parts; i++) await fb.deleteDoc(fb.doc(imagesCol(), id, 'parts', String(i))).catch(() => {});
+    await fb.deleteDoc(fb.doc(imagesCol(), id));
+  }
+
   async function getMeta() {
     const s = await fb.getDoc(userDoc());
     return s.exists() ? s.data() : {};
@@ -109,6 +146,7 @@ const Cloud = (() => {
 
   return {
     configured, start, signIn, signOut, loadDesigns, saveDesign, deleteDesign, saveFont, loadFonts, getMeta, setMeta,
+    saveImage, loadImages, deleteImage,
     get user() { return user; },
     get auth() { return auth; },
   };

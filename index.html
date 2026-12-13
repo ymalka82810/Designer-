@@ -21,16 +21,8 @@
   </aside>
 
   <header class="top">
-    <button id="accountBtn" class="account-btn" hidden></button>
-    <button id="settingsBtn" class="settings-btn" title="הגדרות תצוגה" aria-label="הגדרות תצוגה">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>
-    </button>
-    <div id="accountMenu" class="account-menu" hidden>
-      <div id="menuWho" class="menu-who"></div>
-      <p id="menuNote" class="hint-small"></p>
-      <button id="menuSignIn" class="btn btn-main btn-google">כניסה עם Google</button>
-      <button id="menuSignOut" class="btn btn-light">יציאה מהחשבון</button>
-    </div>
+    <!-- כפתור אחד לחשבון ולהגדרות: פותח את דף ההגדרות -->
+    <button id="accountBtn" class="account-btn" title="חשבון והגדרות" hidden></button>
     <h1><span class="logo-dot"></span>סטודיו לכרטיסים<span class="logo-dot"></span></h1>
     <nav class="tabs">
       <button class="tab active" data-view="edit">עיצוב</button>
@@ -70,12 +62,15 @@
         <p class="hint-small">לחיצה מוסיפה או מסירה עיצוב. ⟳ מסובב אותו.</p>
         <!-- כל העיצובים בשורה אחת שגוללים לצדדים -->
         <div id="layerRow" class="layer-row"></div>
+        <div class="label-line">התמונות והציורים שלי</div>
+        <div id="imageRow" class="image-row"></div>
+        <div id="itemTools" class="item-tools" hidden></div>
         <div class="label-line">צבעים</div>
         <div id="palettes" class="palettes"></div>
       </div>
 
       <div class="step" data-step="text">
-        <p class="hint-small">אפשר גם ללחוץ על טקסט בכרטיס כדי לערוך אותו.</p>
+        <p class="hint-small">אפשר גם ללחוץ על טקסט בכרטיס כדי לערוך אותו, ולגרור אותו כדי להזיז.</p>
         <div id="fields"></div>
         <div class="label-line">מיקום הטקסט</div>
         <div class="chips" id="alignBtns"></div>
@@ -175,6 +170,18 @@
     <div id="trashList" class="gallery"></div>
   </main>
 
+  <!-- אזור 4: הגדרות וחשבון -->
+  <main id="view-settings" class="view settings-view" hidden>
+    <div class="gallery-head">
+      <h2>הגדרות</h2>
+      <button id="settingsBack" class="btn btn-light btn-inline">חזרה ←</button>
+    </div>
+    <div class="set-layout">
+      <nav id="setNav" class="set-nav"></nav>
+      <section id="setBody" class="set-body"></section>
+    </div>
+  </main>
+
   <!-- מסך פתיחה: כניסה עם גוגל או המשך כאורח -->
   <div id="welcome" class="welcome" hidden>
     <div class="welcome-card">
@@ -208,17 +215,7 @@
     </div>
   </div>
 
-  <!-- הגדרות תצוגה -->
-  <div id="settings" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="setTitle">
-    <div class="modal-card settings-card">
-      <button class="modal-x" id="settingsClose" aria-label="סגירה">×</button>
-      <h3 id="setTitle" class="dlg-title">הגדרות תצוגה</h3>
-      <div id="settingsBody"></div>
-      <p id="settingsNote" class="hint-small"></p>
-      <button id="settingsDone" class="btn btn-main">סיום</button>
-    </div>
-  </div>
-
+  <input type="file" id="imageFile" accept="image/*" multiple hidden>
   <div id="toast" class="toast" hidden></div>
   <div id="printArea" class="print-area"></div>
 
