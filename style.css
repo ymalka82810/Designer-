@@ -489,6 +489,16 @@ button { font-family: inherit; }
 .stack.many { margin-left: 40px; }
 .stack.many.wide { margin-left: 0; margin-top: 36px; touch-action: pan-x; }
 .stack:active { cursor: grabbing; }
+/* כרטיס מוגדל: אצבע אחת מזיזה את התצוגה, לא את הדף */
+.stack.zoomed, .stack.many.wide.zoomed { touch-action: none; cursor: move; }
+.zoom-reset {
+  position: absolute; top: 8px; left: 8px; z-index: 5;
+  border: none; border-radius: 999px; padding: 6px 12px;
+  background: rgba(78, 50, 35, 0.82); color: #fff;
+  font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; direction: ltr;
+  box-shadow: 0 3px 10px rgba(78, 50, 35, 0.3);
+}
+.zoom-reset[hidden] { display: none; }
 .card {
   position: absolute;
   inset: 0;

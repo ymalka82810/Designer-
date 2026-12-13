@@ -343,6 +343,52 @@ function renderStack() {
     stack.insertBefore(el, top);
   }
   top.innerHTML = cardSvg(state, side(), { focus: focusField, guide: !!state.bleed });
+  // הגדלה נשמרת בזמן עריכה, ומתאפסת כשעוברים לכרטיס, לצד או לעיצוב אחר
+  const key = [cardIdx, sideKey, state.size];
+  if (zoom.state !== state || zoom.key.join() !== key.join()) { zoom.z = 1; zoom.x = 0; zoom.y = 0; }
+  zoom.state = state; zoom.key = key;
+  applyZoom();
+}
+
+// ---------- הגדלת הכרטיס (שתי אצבעות בטלפון, גלגלת בעכבר) ----------
+const zoom = { z: 1, x: 0, y: 0, state: null, key: [] };
+const ZOOM_MAX = 5;
+function applyZoom() {
+  const stack = document.getElementById('stack');
+  const card = document.getElementById('card');
+  const w = card.clientWidth, h = card.clientHeight;
+  zoom.z = Math.min(ZOOM_MAX, Math.max(1, zoom.z));
+  if (zoom.z < 1.02) { zoom.z = 1; zoom.x = 0; zoom.y = 0; }
+  // לא נותנים לכרטיס לברוח מהמסגרת
+  zoom.x = Math.min(0, Math.max(w * (1 - zoom.z), zoom.x));
+  zoom.y = Math.min(0, Math.max(h * (1 - zoom.z), zoom.y));
+  const svg = card.querySelector('svg');
+  if (svg) {
+    svg.style.transformOrigin = '0 0';
+    svg.style.transform = zoom.z === 1 ? '' : `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.z})`;
+  }
+  const zoomed = zoom.z > 1;
+  stack.classList.toggle('zoomed', zoomed);
+  const btn = document.getElementById('zoomReset');
+  btn.hidden = !zoomed;
+  btn.textContent = `↺ ${Math.round(zoom.z * 100)}%`;
+}
+// מגדילים או מקטינים סביב נקודה במסך, כך שמה שמתחת לאצבע או לעכבר נשאר במקומו
+function zoomAt(z, clientX, clientY) {
+  const r = document.getElementById('card').getBoundingClientRect();
+  const px = clientX - r.left, py = clientY - r.top;
+  const nz = Math.min(ZOOM_MAX, Math.max(1, z));
+  zoom.x = px - ((px - zoom.x) / zoom.z) * nz;
+  zoom.y = py - ((py - zoom.y) / zoom.z) * nz;
+  zoom.z = nz;
+  applyZoom();
+}
+function resetZoom() {
+  zoom.z = 1;
+  const svg = document.querySelector('#card svg');
+  if (svg) svg.style.transition = 'transform .2s ease-out';
+  applyZoom();
+  setTimeout(() => { if (svg) svg.style.transition = ''; }, 220);
 }
 
 let renderToken = 0;
@@ -800,7 +846,9 @@ function buildTextPos() {
 
 // לחיצה על הכרטיס: אם לחצו על טקסט, פותחים אותו לעריכה
 function onCardTap(e) {
-  const rect = document.getElementById('card').getBoundingClientRect();
+  // לפי המיקום של הציור עצמו, כך שהקשה עובדת גם כשהכרטיס מוגדל
+  const el = document.querySelector('#card svg') || document.getElementById('card');
+  const rect = el.getBoundingClientRect();
   const { w: W, h: H } = sizeOf(state);
   const x = ((e.clientX - rect.left) / rect.width) * W, y = ((e.clientY - rect.top) / rect.height) * H;
   const s = side();
@@ -1538,21 +1586,42 @@ async function moveCard(dir, axis, sign) {
 
 function setupStackSwipe() {
   const stack = document.getElementById('stack');
-  let x0 = null, y0 = 0, t0 = 0, axis = 'x';
+  let x0 = null, y0 = 0, t0 = 0, axis = 'x', panning = false, zx = 0, zy = 0;
+  // אחרי צביטה לא מפרשים את האצבע שנשארה כהחלקה או כהקשה, עד שכל האצבעות עוזבות
+  let pinch = null, afterPinch = false;
+  const pointers = new Set();
+  const cancelSwipe = () => {
+    x0 = null;
+    document.getElementById('card').style.transform = '';
+  };
   stack.addEventListener('pointerdown', e => {
-    if (e.button > 0) return;
+    if (e.button > 0 || e.target.closest('.zoom-reset')) return;
+    pointers.add(e.pointerId);
+    if (pointers.size > 1 || afterPinch) { cancelSwipe(); return; }
     x0 = e.clientX; y0 = e.clientY; t0 = Date.now();
+    panning = zoom.z > 1;
+    zx = zoom.x; zy = zoom.y;
     axis = state.cards.length > 1 && isWide(state) ? 'y' : 'x';
     stack.setPointerCapture(e.pointerId);
     document.getElementById('card').style.transition = 'none';
   });
   stack.addEventListener('pointermove', e => {
-    if (x0 === null || state.cards.length < 2) return;
+    if (x0 === null || pinch) return;
+    if (panning) {
+      // כרטיס מוגדל: גרירה מזיזה את התצוגה במקום להחליף כרטיס
+      zoom.x = zx + e.clientX - x0;
+      zoom.y = zy + e.clientY - y0;
+      applyZoom();
+      return;
+    }
+    if (state.cards.length < 2) return;
     const d = axis === 'x' ? e.clientX - x0 : e.clientY - y0;
     const card = document.getElementById('card');
     card.style.transform = axis === 'x' ? `translateX(${d}px) rotate(${d / 40}deg)` : `translateY(${d}px)`;
   });
   const end = e => {
+    pointers.delete(e.pointerId);
+    if (pointers.size === 0) setTimeout(() => { if (!pointers.size && !pinch) afterPinch = false; }, 0);
     if (x0 === null) return;
     const dx = e.clientX - x0, dy = e.clientY - y0;
     x0 = null;
@@ -1564,6 +1633,7 @@ function setupStackSwipe() {
       onCardTap(e);
       return;
     }
+    if (panning) return;
     if (state.cards.length < 2) {
       if (swiped && axis === 'x') { switchSide(sideKey === 'front' ? 'back' : 'front'); flipAnim(); }
       return;
@@ -1579,7 +1649,51 @@ function setupStackSwipe() {
     moveCard(dir, axis, sign);
   };
   stack.addEventListener('pointerup', end);
-  stack.addEventListener('pointercancel', e => { x0 = null; document.getElementById('card').style.transform = ''; });
+  stack.addEventListener('pointercancel', e => { pointers.delete(e.pointerId); cancelSwipe(); });
+
+  // צביטה בשתי אצבעות
+  const mid = t => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2, d: Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1 });
+  stack.addEventListener('touchstart', e => {
+    if (e.touches.length !== 2) return;
+    e.preventDefault();
+    cancelSwipe();
+    afterPinch = true;
+    const m = mid(e.touches);
+    pinch = { d: m.d, z: zoom.z, x: m.x, y: m.y };
+  }, { passive: false });
+  stack.addEventListener('touchmove', e => {
+    if (!pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    const m = mid(e.touches);
+    // גם מגדילים לפי המרחק בין האצבעות וגם מזיזים לפי תנועת מרכזן
+    zoom.x += m.x - pinch.x;
+    zoom.y += m.y - pinch.y;
+    pinch.x = m.x; pinch.y = m.y;
+    zoomAt(pinch.z * (m.d / pinch.d), m.x, m.y);
+  }, { passive: false });
+  const pinchEnd = e => {
+    if (!pinch || e.touches.length >= 2) return;
+    pinch = null;
+    if (!e.touches.length) afterPinch = false;
+  };
+  stack.addEventListener('touchend', pinchEnd);
+  stack.addEventListener('touchcancel', pinchEnd);
+  stack.addEventListener('touchend', e => { if (!e.touches.length && !pinch) afterPinch = false; });
+  // ספארי באייפון: לא לתת לדף כולו להתקרב
+  stack.addEventListener('gesturestart', e => e.preventDefault());
+
+  // גלגלת העכבר (או צביטה במשטח המגע של מחשב נייד) מעל הכרטיס
+  stack.addEventListener('wheel', e => {
+    // כשהכרטיס לא מוגדל, גלילה כלפי מטה ממשיכה לגלול את הדף
+    if (zoom.z === 1 && e.deltaY > 0 && !e.ctrlKey) return;
+    e.preventDefault();
+    const step = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    zoomAt(zoom.z * Math.exp(-step * 0.002), e.clientX, e.clientY);
+  }, { passive: false });
+  stack.addEventListener('dblclick', e => { if (zoom.z > 1) resetZoom(); });
+
+  document.getElementById('zoomReset').onclick = resetZoom;
+  addEventListener('resize', applyZoom);
 }
 
 // ---------- הפעלה ----------
