@@ -1176,25 +1176,26 @@ body.in-settings .top .tabs, body.in-settings .install-btn { display: none; }
 }
 @media print { .layer-panel { display: none !important; } }
 
-/* ====== עריכת צורה בתבנית ====== */
-#card [data-s] { cursor: pointer; }
-#card [data-sel] { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 5px #E8741C); }
-.shape-tools {
-  position: fixed; z-index: 41; left: 50%; bottom: 14px; transform: translateX(-50%);
-  width: min(460px, calc(100vw - 16px)); background: var(--paper); border-radius: 22px; padding: 12px 16px 12px;
-  box-shadow: 0 18px 48px color-mix(in srgb, var(--shade) 35%, transparent), 0 0 0 2px var(--sand);
-  display: flex; flex-direction: column; gap: 10px;
-}
-.st-head { display: flex; align-items: center; gap: 10px; }
-.st-title { flex: 1; color: var(--brown); font-size: 16px; }
-.st-colors { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+/* ====== התבניות שלי (בהגדרות): יצירה ועריכה של צורות ====== */
+.tpl-edit-card { flex: 0 0 280px; position: sticky; top: 16px; touch-action: none; user-select: none; }
+.tpl-edit-card svg { width: 100%; height: auto; display: block; border-radius: 8px; box-shadow: var(--card-shadow); }
+.tpl-edit-card [data-s] { cursor: grab; }
+.tpl-edit-card [data-sel] { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 5px #E8741C); }
+.tpl-editor .pal-pick { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.st-colors { display: flex; flex-wrap: wrap; gap: 8px; }
 .st-swatch { width: 38px; height: 38px; border-radius: 50%; border: 3px solid var(--paper); box-shadow: 0 0 0 2px var(--sand); cursor: pointer; padding: 0; }
 .st-swatch.active { box-shadow: 0 0 0 3px var(--orange); }
 .st-none { background: repeating-linear-gradient(45deg, #fff 0 5px, #eee 5px 10px) !important; position: relative; }
 .st-none::after { content: ''; position: absolute; inset: 45% -2px; background: #C0392B; transform: rotate(-45deg); border-radius: 2px; }
-.st-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-.st-hint { margin: 0; font-size: 13px; color: var(--brown); text-align: center; opacity: .85; }
-.tpl-mine .del-btn { position: absolute; top: 6px; left: 6px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--paper); color: var(--brown); box-shadow: 0 0 0 2px var(--peach); font-size: 13px; }
-.tpl-mine .del-btn:hover { background: #C0392B; color: #fff; }
-@media print { .shape-tools { display: none !important; } }
+.st-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.tpl-pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin-bottom: 8px; }
+.tpl-pick-grid .tpl { width: auto; }
+.my-tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.my-tpl-item { background: var(--paper); border-radius: 18px; padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: center; box-shadow: 0 0 0 2px var(--sand); }
+.my-tpl-item .thumb { width: 100%; display: flex; justify-content: center; }
+.my-tpl-item svg { max-width: 100%; max-height: 150px; width: auto; height: auto; border-radius: 6px; box-shadow: var(--card-shadow); }
+.lp-make { display: block; margin: 16px auto 4px; }
+@media (max-width: 700px) {
+  .tpl-edit-card { position: static; flex: none; width: min(260px, 70vw); align-self: center; }
+}
 
