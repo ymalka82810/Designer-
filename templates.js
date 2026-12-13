@@ -454,6 +454,103 @@ TEMPLATES.push({
   },
 });
 
+// ורד בקו אחד עם לב במרכז (לפי ציורים של המשתמש)
+// הצורות כתובות סביב מרכז ראש הוורד (0,0) ברדיוס של כ-100, ומועתקות לכרטיס בפונקציית מיקום
+const ROSE_HEAD = [
+  ['M-98,-15 C-108,45 -65,98 0,100 C65,100 104,50 98,-12', 'rust'],
+  ['M-98,-15 C-95,-55 -70,-78 -40,-80 C-25,-96 -5,-100 10,-88 C35,-100 70,-88 82,-60 C98,-48 104,-30 98,-12', 'rust'],
+  ['M-72,10 C-70,52 -30,76 10,72 C55,68 80,38 74,0', 'orange'],
+  ['M-72,10 C-80,-30 -55,-60 -15,-58 C-5,-68 25,-70 40,-55 C65,-48 80,-25 74,0', 'orange'],
+  ['M-44,2 C-46,36 -12,52 20,44 C50,36 58,6 47,-18 C36,-42 0,-47 -22,-31 C-37,-19 -34,8 -16,19', 'rust'],
+];
+const ROSE_HEART = 'M8,16 C-12,4 -14,-12 -3,-14 C3,-15 7,-10 8,-6 C9,-10 13,-15 19,-14 C30,-12 28,4 8,16 Z';
+const ROSE_TALL = [
+  ['M-40,92 C-30,112 -15,118 0,120 C15,118 30,112 40,92', 'brown'],
+  ['M0,120 C-12,220 18,300 2,400 C-10,480 14,560 0,640', 'brown'],
+  ['M6,262 C40,215 100,200 140,210 C115,255 60,280 6,262 Z', 'brown'],
+  ['M6,262 C55,240 95,225 140,210', 'brown', 0.6],
+  ['M-2,432 C-40,385 -100,375 -140,388 C-110,435 -55,450 -2,432 Z', 'brown'],
+  ['M-2,432 C-55,415 -95,400 -140,388', 'brown', 0.6],
+  ['M0,640 C-4,690 -40,715 -70,705 C-95,695 -85,668 -62,672', 'brown'],
+];
+const ROSE_BOX = [-145, -102, 145, 718];
+function rosePath(d, f, col, sw, fill = 'none') {
+  const dd = d.replace(/(-?[\d.]+),(-?[\d.]+)/g, (m, x, y) => { const [X, Y] = f(+x, +y); return `${n(X)},${n(Y)}`; });
+  return `<path d="${dd}" fill="${fill}" stroke="${col}" stroke-width="${n(sw)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+function drawRoseHead(f, sw) {
+  return ROSE_HEAD.map(([d, c]) => rosePath(d, f, P[c], sw)).join('') + rosePath(ROSE_HEART, f, 'none', 0, P.orange);
+}
+// ורד גבוה עם שני עלים, ממוקם לפי מרכז אופקי, ראש וגובה
+function drawRoseTall(cx, top, height, k) {
+  const sc = height / (ROSE_BOX[3] - ROSE_BOX[1]);
+  const f = (x, y) => [cx + x * sc, top + (y - ROSE_BOX[1]) * sc];
+  const sw = Math.max(3 * k, 9 * sc);
+  return drawRoseHead(f, sw) + ROSE_TALL.map(([d, c, t]) => rosePath(d, f, P[c], sw * (t || 1))).join('');
+}
+const roseTallWidth = height => height * (ROSE_BOX[2] - ROSE_BOX[0]) / (ROSE_BOX[3] - ROSE_BOX[1]);
+
+TEMPLATES.push({
+  id: 'rose',
+  name: 'ורד ולב',
+  bg: P.cream,
+  shapes(w, h) {
+    const k = scaleOf(w, h);
+    if (isLandscape(w, h)) return drawRoseTall(w * 0.2, h * 0.08, h * 0.84, k);
+    if (isSquare(w, h)) return drawRoseTall(w * 0.2, h * 0.1, h * 0.8, k);
+    const hh = Math.min(h * 0.5, w * 0.42 / roseTallWidth(1));
+    return drawRoseTall(w / 2, h * 0.05, hh, k);
+  },
+  text(w, h) {
+    const k = scaleOf(w, h);
+    if (isLandscape(w, h)) return textBlock(w * 0.62, h / 2, w * 0.56, k * 0.8, FONTS_A, COLORS_A);
+    if (isSquare(w, h)) return textBlock(w * 0.62, h / 2, w * 0.56, k * 0.62, FONTS_A, COLORS_A);
+    return textBlock(w / 2, h * 0.76, w * 0.76, k * 0.85, FONTS_A, COLORS_A);
+  },
+});
+
+// ורד קטן שהגבעול שלו ממשיך לקו גלי ארוך לאורך הכרטיס
+function drawRosePath(w, h, k, hx, hy, r, baseY) {
+  const sc = r / 100;
+  const f = (x, y) => [hx + x * sc, hy + y * sc];
+  const sw = Math.max(3 * k, 9 * sc), col = P.brown;
+  let s = drawRoseHead(f, sw);
+  const sy = hy + r * 0.98;
+  const bx = hx - r * 0.35;
+  // גבעול שיורד בעיקול אל קו הבסיס, ומשם קו גלי עד הצד השני
+  const end = w - 0.07 * w, span = end - bx, a = r * 0.22;
+  let d = `M${n(hx)},${n(sy)} C${n(hx - r * 0.35)},${n(sy + (baseY - sy) * 0.3)} ${n(hx + r * 0.1)},${n(sy + (baseY - sy) * 0.65)} ${n(bx)},${n(baseY)}`;
+  d += ` C${n(bx + span * 0.08)},${n(baseY - a * 3)} ${n(bx + span * 0.22)},${n(baseY - a * 3)} ${n(bx + span * 0.3)},${n(baseY - a)}`;
+  d += ` C${n(bx + span * 0.38)},${n(baseY + a)} ${n(bx + span * 0.5)},${n(baseY + a * 0.6)} ${n(bx + span * 0.62)},${n(baseY - a * 0.6)}`;
+  d += ` C${n(bx + span * 0.74)},${n(baseY - a * 1.6)} ${n(bx + span * 0.86)},${n(baseY + a * 1.4)} ${n(end)},${n(baseY + a * 0.2)}`;
+  s += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${n(sw)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  // עלה על הגבעול
+  const ly = sy + (baseY - sy) * 0.42, lx = hx - r * 0.12;
+  const leaf = 'M0,0 C30,-40 85,-52 120,-44 C98,-8 50,12 0,0 Z';
+  const lf = (x, y) => [lx + x * sc * 0.9, ly + y * sc * 0.9];
+  s += rosePath(leaf, lf, col, sw) + rosePath('M0,0 C45,-18 85,-32 120,-44', lf, col, sw * 0.6);
+  return s;
+}
+
+TEMPLATES.push({
+  id: 'rose-path',
+  name: 'ורד ושביל',
+  bg: P.cream,
+  shapes(w, h) {
+    const k = scaleOf(w, h);
+    if (isLandscape(w, h)) { const r = h * 0.15; return drawRosePath(w, h, k, w * 0.16, h * 0.4, r, h * 0.84); }
+    if (isSquare(w, h)) { const r = h * 0.12; return drawRosePath(w, h, k, w * 0.2, h * 0.56, r, h * 0.88); }
+    const r = Math.min(w * 0.16, h * 0.1);
+    return drawRosePath(w, h, k, w * 0.26, h * 0.66, r, h * 0.88);
+  },
+  text(w, h) {
+    const k = scaleOf(w, h);
+    if (isLandscape(w, h)) return textBlock(w * 0.62, h * 0.42, w * 0.56, k * 0.78, FONTS_A, COLORS_A);
+    if (isSquare(w, h)) return textBlock(w / 2, h * 0.32, w * 0.78, k * 0.68, FONTS_A, COLORS_A);
+    return textBlock(w / 2, h * 0.32, w * 0.76, k * 0.9, FONTS_A, COLORS_A);
+  },
+});
+
 const TEXTURES = [
   {
     id: 'speckle',
