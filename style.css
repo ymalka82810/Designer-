@@ -490,7 +490,9 @@ button { font-family: inherit; }
 .stack.many.wide { margin-left: 0; margin-top: 36px; touch-action: pan-x; }
 .stack:active { cursor: grabbing; }
 /* כרטיס מוגדל: אצבע אחת מזיזה את התצוגה, לא את הדף */
-.stack.zoomed, .stack.many.wide.zoomed { touch-action: none; cursor: move; }
+.stack.zoomed, .stack.many.wide.zoomed { touch-action: none; cursor: move; z-index: 30; }
+.stack.zoomed .card:not(.behind) { will-change: auto; box-shadow: 0 18px 50px rgba(78, 50, 35, 0.35); }
+.stack.zoomed .zoom-reset { position: fixed; top: auto; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 40; font-size: 16px; padding: 10px 18px; }
 .zoom-reset {
   position: absolute; top: 8px; left: 8px; z-index: 5;
   border: none; border-radius: 999px; padding: 6px 12px;

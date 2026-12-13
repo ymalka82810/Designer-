@@ -362,11 +362,12 @@ function applyZoom() {
   // לא נותנים לכרטיס לברוח מהמסגרת
   zoom.x = Math.min(0, Math.max(w * (1 - zoom.z), zoom.x));
   zoom.y = Math.min(0, Math.max(h * (1 - zoom.z), zoom.y));
-  const svg = card.querySelector('svg');
-  if (svg) {
-    svg.style.transformOrigin = '0 0';
-    svg.style.transform = zoom.z === 1 ? '' : `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.z})`;
+  // מגדילים את הכרטיס כולו על המסך (לא רק את התוכן שבתוכו)
+  if (zoom.z > 1 || zoom.shown) {
+    card.style.transformOrigin = '0 0';
+    card.style.transform = zoom.z === 1 ? '' : `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.z})`;
   }
+  zoom.shown = zoom.z > 1;
   const zoomed = zoom.z > 1;
   stack.classList.toggle('zoomed', zoomed);
   const btn = document.getElementById('zoomReset');
@@ -375,7 +376,7 @@ function applyZoom() {
 }
 // מגדילים או מקטינים סביב נקודה במסך, כך שמה שמתחת לאצבע או לעכבר נשאר במקומו
 function zoomAt(z, clientX, clientY) {
-  const r = document.getElementById('card').getBoundingClientRect();
+  const r = document.getElementById('stack').getBoundingClientRect();
   const px = clientX - r.left, py = clientY - r.top;
   const nz = Math.min(ZOOM_MAX, Math.max(1, z));
   zoom.x = px - ((px - zoom.x) / zoom.z) * nz;
@@ -385,10 +386,10 @@ function zoomAt(z, clientX, clientY) {
 }
 function resetZoom() {
   zoom.z = 1;
-  const svg = document.querySelector('#card svg');
-  if (svg) svg.style.transition = 'transform .2s ease-out';
+  const card = document.getElementById('card');
+  card.style.transition = 'transform .2s ease-out';
   applyZoom();
-  setTimeout(() => { if (svg) svg.style.transition = ''; }, 220);
+  setTimeout(() => { card.style.transition = ''; }, 220);
 }
 
 let renderToken = 0;
@@ -1592,7 +1593,7 @@ function setupStackSwipe() {
   const pointers = new Set();
   const cancelSwipe = () => {
     x0 = null;
-    document.getElementById('card').style.transform = '';
+    if (zoom.z > 1) applyZoom(); else document.getElementById('card').style.transform = '';
   };
   stack.addEventListener('pointerdown', e => {
     if (e.button > 0 || e.target.closest('.zoom-reset')) return;
@@ -1629,7 +1630,7 @@ function setupStackSwipe() {
     const d = axis === 'x' ? dx : dy, other = axis === 'x' ? dy : dx;
     const swiped = Math.abs(d) > 50 && Math.abs(d) > Math.abs(other);
     if (Math.hypot(dx, dy) < 10 && Date.now() - t0 < 600) {
-      card.style.transform = '';
+      if (!panning) card.style.transform = '';
       onCardTap(e);
       return;
     }
