@@ -1690,6 +1690,63 @@ function setupStackSwipe() {
   addEventListener('resize', applyZoom);
 }
 
+// ---------- העברה חד-פעמית מגרסאות קודמות ----------
+// גרסאות קודמות של האתר שמרו עיצובים ב-localStorage וגופנים ב-IndexedDB.
+// בכניסה הראשונה עם גוגל מעבירים אותם לחשבון, ורק אחרי שהשמירה בענן הצליחה מוחקים אותם מהדפדפן.
+function legacyDesigns() {
+  const out = [];
+  try {
+    const list = JSON.parse(localStorage.getItem('card-studio-designs'));
+    if (Array.isArray(list)) out.push(...list);
+  } catch (e) {}
+  try {
+    const old = JSON.parse(localStorage.getItem('card-studio-v1'));
+    if (old && old.fields) out.push(old);
+  } catch (e) {}
+  return out.map(d => { const u = upgrade(d); u.saved = true; return u; });
+}
+function legacyFonts() {
+  return new Promise(resolve => {
+    if (!window.indexedDB) return resolve([]);
+    let req;
+    try { req = indexedDB.open('card-studio-fonts'); } catch (e) { return resolve([]); }
+    req.onupgradeneeded = () => req.transaction.abort(); // אין מסד ישן: לא יוצרים חדש
+    req.onerror = () => resolve([]);
+    req.onsuccess = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('fonts')) { db.close(); return resolve([]); }
+      const all = db.transaction('fonts').objectStore('fonts').getAll();
+      all.onsuccess = () => { db.close(); resolve(all.result || []); };
+      all.onerror = () => { db.close(); resolve([]); };
+    };
+  });
+}
+function clearLegacy() {
+  for (const k of ['card-studio-designs', 'card-studio-current', 'card-studio-v1', 'card-studio-last-backup']) {
+    try { localStorage.removeItem(k); } catch (e) {}
+  }
+  try { indexedDB.deleteDatabase('card-studio-fonts'); } catch (e) {}
+}
+async function importLegacy() {
+  const list = legacyDesigns();
+  const fonts = await legacyFonts();
+  if (!list.length && !fonts.length) return 0;
+  let added = 0;
+  for (const d of list) {
+    if (designs.some(x => x.id === d.id)) continue;
+    await Cloud.saveDesign(d);
+    designs.push(d);
+    added++;
+  }
+  for (const f of fonts) {
+    if (uploadedFonts.includes(f.name)) continue;
+    await Cloud.saveFont(f.name, f.data);
+    await addFontFace(f.name, f.data).catch(() => {});
+  }
+  clearLegacy();
+  return added;
+}
+
 // ---------- חשבון: כניסה עם גוגל או מצב אורח ----------
 function setupAccount() {
   document.getElementById('googleBtn').onclick = e => withBusy(e.currentTarget, 'נכנסים...', signInGoogle);
@@ -1784,13 +1841,16 @@ async function enterUser(user) {
     if (fromGuest.length) persist(...fromGuest);
     for (const [name, data] of guestFonts) Cloud.saveFont(name, data).catch(() => {});
     lastBackup = meta.lastBackup || 0;
+    await restoreUploadedFonts();
+    let imported = 0;
+    try { imported = await importLegacy(); }
+    catch (e) { console.warn('ההעברה מהדפדפן לענן נכשלה, ננסה שוב בכניסה הבאה', e); }
     if (!state.saved) {
       const latest = designs.filter(d => !d.deleted).sort((a, b) => b.updated - a.updated)[0];
       if (latest) state = latest;
     }
     sideKey = 'front';
     cardIdx = 0;
-    await restoreUploadedFonts();
     buildEditor();
     resetHistory();
     showStep(state.saved ? 'design' : 'kind');
@@ -1798,7 +1858,8 @@ async function enterUser(user) {
     showView(currentView);
     updateAccountUi();
     showWelcome(null);
-    if (fromGuest.length) toast('העיצובים שלכם עברו לחשבון ✓');
+    if (imported) toast(`${imported} עיצובים שהיו שמורים בדפדפן עברו לחשבון ✓`, 4500);
+    else if (fromGuest.length) toast('העיצובים שלכם עברו לחשבון ✓');
   } catch (e) {
     console.warn('לא הצלחתי לטעון מהענן', e);
     toast('לא הצלחתי לטעון את העיצובים מהענן. נסו לרענן את הדף', 5000);
