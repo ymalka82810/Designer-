@@ -1,0 +1,32 @@
+name: בדיקות
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+      # אם קבצי הקוד השתנו, גם הגרסה (?v=) בדף חייבת להשתנות, אחרת טלפונים יטענו קוד ישן עם דף חדש
+      - name: הגרסה בדף התעדכנה
+        run: |
+          base=${{ github.event.pull_request.base.sha || github.event.before }}
+          if ! git cat-file -e "$base" 2>/dev/null; then exit 0; fi
+          if git diff --quiet "$base" HEAD -- app.js cloud.js fonts.js templates.js style.css firebase-config.js; then exit 0; fi
+          old=$(git show "$base:index.html" | grep -o '?v=[0-9]*' | head -1)
+          new=$(grep -o '?v=[0-9]*' index.html | head -1)
+          main=$(git show origin/main:index.html | grep -o '?v=[0-9]*' | head -1)
+          echo "base $old, main $main, here $new"
+          if [ "$old" = "$new" ] || [ "$main" = "$new" ]; then echo "::error::קבצי הקוד השתנו אבל ה-?v= ב-index.html לא. צריך גרסה חדשה וייחודית."; exit 1; fi
