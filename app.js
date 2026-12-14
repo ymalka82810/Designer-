@@ -2,6 +2,18 @@
 
 const FIELD_KEYS = ['title', 'body', 'sign'];
 const FIELD_ROWS = { title: 1, body: 3, sign: 1 };
+// שמות קבועים לשלושת הטקסטים. אפשר להוסיף כותרות ואזורי טקסט נוספים (שדות עם type), שמוצגים אחרי השלושה
+const FIELD_NAMES = { title: 'כותרת', body: 'טקסט', sign: 'שורה תחתונה' };
+const fieldKeys = s => [...FIELD_KEYS, ...Object.keys(s.fields).filter(k => !FIELD_KEYS.includes(k))];
+const isExtra = key => !FIELD_KEYS.includes(key);
+// הסוג של השדה קובע את העיצוב שלו בתבנית: כותרת נוספת כמו הכותרת, טקסט נוסף כמו הטקסט
+const baseKeyOf = (s, key) => FIELD_KEYS.includes(key) ? key : (s.fields[key].type === 'title' ? 'title' : 'body');
+function fieldLabel(s, key) {
+  if (!isExtra(key)) return FIELD_NAMES[key];
+  const type = s.fields[key].type;
+  const n = fieldKeys(s).filter(k => isExtra(k) && s.fields[k].type === type).indexOf(key) + 2;
+  return (type === 'title' ? 'כותרת ' : 'טקסט ') + n;
+}
 const SIDES = { front: 'פנים', back: 'גב' };
 const TEXT_COLORS = [null, PALETTE.dark, PALETTE.brown, PALETTE.rust, PALETTE.orange, '#FFFFFF'];
 const CORNERS = [
@@ -168,7 +180,7 @@ function fieldStyle(d, s, key) {
   const { w, h } = sizeOf(d);
   const lead = leadOf(s);
   // תבנית מסובבת: הטקסט עובר למרכז, כי המקום שתוכנן לו כבר לא פנוי
-  const base = (lead && !rotOf(s, lead.id) ? lead.text(w, h) : defaultText(w, h))[key];
+  const base = (lead && !rotOf(s, lead.id) ? lead.text(w, h) : defaultText(w, h))[baseKeyOf(s, key)];
   const f = s.fields[key];
   // יישור ומיקום: כל שלושת הטקסטים זזים יחד, והיישור הוא לפי רוחב הכותרת
   const block = (lead && !rotOf(s, lead.id) ? lead.text(w, h) : defaultText(w, h)).title;
@@ -321,7 +333,7 @@ function cardSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 
   }
   const pics = imagesSvg(s);
   if (withText) {
-    for (const key of FIELD_KEYS) {
+    for (const key of fieldKeys(s)) {
       const st = fieldStyle(d, s, key);
       for (const ln of layoutText(s.fields[key].text, st)) {
         if (!ln.text) continue;
@@ -359,11 +371,11 @@ function cardSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 
   return svg + '</svg>';
 }
 
-const sideIsEmpty = s => !s.layers.length && !(s.images || []).length && FIELD_KEYS.every(k => !s.fields[k].text.trim());
+const sideIsEmpty = s => !s.layers.length && !(s.images || []).length && fieldKeys(s).every(k => !s.fields[k].text.trim());
 
 async function fontsReady(list = [state]) {
   const names = new Set();
-  for (const d of list) for (const c of d.cards) for (const s of Object.values(c.sides)) for (const key of FIELD_KEYS) names.add(fieldStyle(d, s, key).font);
+  for (const d of list) for (const c of d.cards) for (const s of Object.values(c.sides)) for (const key of fieldKeys(s)) names.add(fieldStyle(d, s, key).font);
   await Promise.all([...names].map(nm => document.fonts.load(cssFont(nm, 40), 'אבג abc').catch(() => {})));
 }
 
@@ -1016,17 +1028,21 @@ function buildFields() {
   box.innerHTML = '';
   const kind = kindOf(state);
   const s = side();
-  FIELD_KEYS.forEach((key, i) => {
+  fieldKeys(s).forEach(key => {
     const f = s.fields[key];
-    const label = kind.labels[i];
+    const label = fieldLabel(s, key);
+    const hint0 = isExtra(key) ? '' : kind.hints[FIELD_KEYS.indexOf(key)];
+    const hint = hint0 === label ? '' : hint0;
+    const rows = isExtra(key) ? (f.type === 'title' ? 1 : 3) : FIELD_ROWS[key];
     const wrap = document.createElement('div');
     wrap.className = 'field';
     wrap.dataset.key = key;
     const open = openFieldOpts.has(key);
     wrap.innerHTML = `
-      <label class="title" for="f-${key}">${label}</label>
+      <div class="field-head"><label class="title" for="f-${key}">${label}${hint ? ` <span class="field-hint">${escapeXml(hint)}</span>` : ''}</label>
+        ${isExtra(key) ? '<button class="field-del" title="להסיר את השדה">✕ הסרה</button>' : ''}</div>
       <div class="field-row">
-        <textarea id="f-${key}" rows="${FIELD_ROWS[key]}" placeholder="אפשר להשאיר ריק"></textarea>
+        <textarea id="f-${key}" rows="${rows}" placeholder="אפשר להשאיר ריק"></textarea>
         <button class="aa-btn${open ? ' active' : ''}" title="גופן וגודל">Aa</button>
       </div>
       <div class="opts"${open ? '' : ' hidden'}>
@@ -1041,6 +1057,14 @@ function buildFields() {
     ta.onfocus = () => {
       if (focusField !== key) { focusField = key; renderStack(); }
       setTimeout(() => scrollBelowStage(wrap), 350); // אחרי שהכרטיס הוקטן והמקלדת נפתחה
+    };
+    const del = wrap.querySelector('.field-del');
+    if (del) del.onclick = () => {
+      delete s.fields[key];
+      openFieldOpts.delete(key);
+      if (focusField === key) focusField = null;
+      buildFields();
+      changed();
     };
     wrap.querySelector('.aa-btn').onclick = e => {
       const btn = e.currentTarget, opts = wrap.querySelector('.opts');
@@ -1065,6 +1089,27 @@ function buildFields() {
     });
     box.appendChild(wrap);
   });
+  document.querySelectorAll('#addFields [data-t]').forEach(b => (b.onclick = () => addField(b.dataset.t)));
+}
+
+// כותרת או אזור טקסט נוסף בצד הנוכחי. מתחיל ליד השדה המקביל, ואפשר לגרור אותו בעריכה על הכרטיס
+function addField(type) {
+  const s = side();
+  const key = 'x' + Date.now().toString(36);
+  const f = { text: type === 'title' ? 'כותרת נוספת' : 'טקסט נוסף', font: null, scale: 1, type };
+  s.fields[key] = f;
+  const { h } = sizeOf(state);
+  const st = fieldStyle(state, s, key);
+  const same = fieldKeys(s).filter(k => isExtra(k) && s.fields[k].type === type).length;
+  // כותרת נוספת מעל הכותרת, טקסט נוסף מתחת לשורה התחתונה. ההזזה נשמרת כדי ש"למקום" יחזיר לכאן
+  const want = type === 'title' ? fieldStyle(state, s, 'title').y - same * st.size * 1.3
+    : fieldStyle(state, s, 'sign').y + same * st.size * 1.7;
+  const y = Math.max(st.size, Math.min(h - st.size * 0.8, want));
+  f.dy = f.dy0 = Math.round(y - st.y);
+  focusField = key;
+  buildFields();
+  changed();
+  editField(key);
 }
 
 function buildColors() {
@@ -1139,7 +1184,7 @@ function onCardTap(e) {
   const x = ((e.clientX - rect.left) / rect.width) * W, y = ((e.clientY - rect.top) / rect.height) * H;
   const s = side();
   let best = null, bestDist = Infinity;
-  for (const key of FIELD_KEYS) {
+  for (const key of fieldKeys(s)) {
     const b = fieldBox(state, s, key);
     const dx = Math.max(b.x - x, 0, x - b.x - b.w), dy = Math.max(b.y - y, 0, y - b.y - b.h);
     const dist = Math.hypot(dx, dy);
@@ -1231,9 +1276,10 @@ function applyToSeries() {
           to[prop] = structuredClone(from[prop]);
         }
         for (const prop of Object.keys(to)) if (!(prop in from) && prop !== 'fields' && prop !== 'images') delete to[prop];
-        for (const fk of FIELD_KEYS) {
-          const ff = from.fields[fk] || {}, tf = to.fields[fk] || (to.fields[fk] = { text: '' });
-          for (const prop of Object.keys(ff)) if (prop !== 'text') tf[prop] = structuredClone(ff[prop]);
+        for (const fk of Object.keys(to.fields)) if (isExtra(fk) && !(fk in from.fields)) delete to.fields[fk];
+        for (const fk of fieldKeys(from)) {
+          const ff = from.fields[fk] || {}, isNew = !to.fields[fk], tf = to.fields[fk] || (to.fields[fk] = { text: '' });
+          for (const prop of Object.keys(ff)) if (prop !== 'text' || isNew) tf[prop] = structuredClone(ff[prop]);
         }
       }
     }
@@ -1451,7 +1497,7 @@ async function sideCanvas(d, s, scale = 3, bleed = bleedOf(d), round = true, deg
   ctx.drawImage(img, -b, -b, W + 2 * b, H + 2 * b);
   ctx.textBaseline = 'alphabetic';
   ctx.direction = 'rtl';
-  for (const key of FIELD_KEYS) {
+  for (const key of fieldKeys(s)) {
     const st = fieldStyle(d, s, key);
     ctx.textAlign = st.align;
     ctx.font = cssFont(st.font, st.size);
@@ -2488,7 +2534,7 @@ function hitItem(e) {
   const p = cardPoint(e);
   if (!p) return null;
   const s = side();
-  for (const key of FIELD_KEYS) {
+  for (const key of fieldKeys(s)) {
     if (!s.fields[key].text.trim()) continue;
     const b = fieldBox(state, s, key);
     if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) return { type: 'text', key, p };
@@ -2653,7 +2699,11 @@ function resetTextPos() {
   const s = side();
   s.textDy = 0;
   s.align = 'center';
-  for (const key of FIELD_KEYS) { delete s.fields[key].dx; delete s.fields[key].dy; }
+  for (const key of fieldKeys(s)) {
+    const f = s.fields[key];
+    delete f.dx;
+    if (isExtra(key) && f.dy0) f.dy = f.dy0; else delete f.dy;
+  }
   changed();
 }
 

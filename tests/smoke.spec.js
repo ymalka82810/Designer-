@@ -377,3 +377,23 @@ test('עיצוב חדש נפתח עם עיצוב, אורח רואה "לא נשמ
   await expect(page.locator('#undo')).toHaveAttribute('data-label', 'ביטול');
   expect(errors).toEqual([]);
 });
+
+test('שמות קבועים לטקסטים, והוספה והסרה של כותרת ואזור טקסט', async ({ page }) => {
+  const errors = await open(page);
+  await page.click('.step-tab[data-step=text]');
+  await expect(page.locator('#fields .field label.title').nth(0)).toContainText('כותרת');
+  await expect(page.locator('#fields .field label.title').nth(1)).toContainText('טקסט');
+  await expect(page.locator('#fields .field label.title').nth(2)).toContainText('שורה תחתונה');
+  await page.click('#addFields [data-t=title]');
+  await page.click('#addFields [data-t=body]');
+  await expect(page.locator('#fields .field')).toHaveCount(5);
+  await expect(page.locator('#fields .field label.title').nth(3)).toContainText('כותרת 2');
+  await expect(page.locator('#fields .field label.title').nth(4)).toContainText('טקסט 2');
+  await expect(page.locator('#card svg text', { hasText: 'כותרת נוספת' }).first()).toBeVisible();
+  await page.locator('#fields .field').nth(4).locator('textarea').fill('שורה משלי');
+  await expect(page.locator('#card svg text', { hasText: 'שורה משלי' }).first()).toBeVisible();
+  await page.locator('#fields .field').nth(3).locator('.field-del').click();
+  await expect(page.locator('#fields .field')).toHaveCount(4);
+  await expect(page.locator('#fields .field label.title').nth(3)).toContainText('טקסט 2');
+  expect(errors).toEqual([]);
+});
