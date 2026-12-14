@@ -11,7 +11,9 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="כרטיסים">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=20261213232012">
+  <link rel="stylesheet" href="style.css?v=20261214170016">
+  <!-- ספריית Firebase גדולה: מתחילים להוריד אותה מיד, במקביל לשאר הדף -->
+  <link rel="preload" href="vendor/firebase-13.5.0.js" as="script">
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
 </head>
 <body>
@@ -74,17 +76,15 @@
 
       <div class="step" data-step="text">
         <p class="hint-small">אפשר גם ללחוץ על טקסט בכרטיס כדי לערוך אותו, ולגרור אותו כדי להזיז.</p>
+        <div id="readyBox">
+          <div class="label-line">ברכות מוכנות</div>
+          <div id="readyTexts" class="chips"></div>
+        </div>
         <div id="fields"></div>
         <div class="label-line">מיקום הטקסט</div>
         <div class="chips" id="alignBtns"></div>
         <div class="label-line">צבע הטקסט</div>
         <div id="colors" class="colors"></div>
-        <div class="row">
-          <label class="btn btn-light">
-            הוספת גופן מהמחשב
-            <input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2" hidden>
-          </label>
-        </div>
       </div>
 
       <div class="step" data-step="out">
@@ -112,16 +112,22 @@
 
     <section class="stage">
       <div class="stage-bar">
-        <button id="undo" class="round-btn tool-btn" title="ביטול (חזרה צעד אחורה)" disabled>↶</button>
-        <button id="redo" class="round-btn tool-btn" title="חזרה על מה שבוטל" disabled>↷</button>
+        <button id="undo" class="round-btn tool-btn" data-label="ביטול" title="ביטול (חזרה צעד אחורה)" disabled>↶</button>
+        <button id="redo" class="round-btn tool-btn" data-label="חזרה" title="חזרה על מה שבוטל" disabled>↷</button>
         <div class="side-switch">
           <button class="side-btn active" data-side="front">פנים</button>
           <button class="side-btn" data-side="back">גב</button>
         </div>
-        <button id="saveBtn2" class="round-btn tool-btn" title="שמירה">✓</button>
+        <button id="saveBtn2" class="round-btn tool-btn" data-label="שמירה" title="שמירה">✓</button>
         <!-- מצב צפייה (ברירת מחדל): אי אפשר להזיז כלום בטעות. מצב עריכה: גוררים טקסט ותמונות ונוגעים בטקסט כדי לשנות -->
-        <button id="modeBtn" class="mode-btn" aria-pressed="false" title="מעבר למצב עריכה על הכרטיס" aria-label="מעבר למצב עריכה על הכרטיס"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z"/><path d="M13.5 7l3.5 3.5"/></svg><span class="mode-label">עריכה</span></button>
+        <button id="modeBtn" class="mode-btn" data-label="עריכה" aria-pressed="false" title="מעבר למצב עריכה על הכרטיס" aria-label="מעבר למצב עריכה על הכרטיס"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z"/><path d="M13.5 7l3.5 3.5"/></svg><span class="mode-label">עריכה</span></button>
         <div id="savedNote" class="saved-note">נשמר ✓</div>
+      </div>
+      <!-- תזכורת לאורח: העיצוב לא נשמר אחרי סגירת הדף -->
+      <div id="guestNudge" class="guest-nudge" hidden>
+        <span>אורח: העיצוב יימחק בסגירת הדף</span>
+        <button id="nudgeSignIn" class="btn btn-main btn-inline">לשמירה: כניסה</button>
+        <button id="nudgeClose" class="nudge-close" title="סגירה" aria-label="סגירה">✕</button>
       </div>
       <!-- ערימת הכרטיסים: הכרטיס הנוכחי למעלה, הבאים מציצים מאחוריו -->
       <div id="stack" class="stack">
@@ -212,6 +218,9 @@
     </div>
   </div>
 
+  <!-- הוספת גופן מהמחשב: הכפתור נמצא בהגדרות > טקסט -->
+  <input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2" hidden>
+
   <!-- חלון אישור לפעולות שמוחקות או משנות הרבה -->
   <div id="dialog" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
     <div class="modal-card dlg">
@@ -270,10 +279,10 @@
       });
     })();
   </script>
-  <script src="firebase-config.js?v=20261213232012"></script>
-  <script src="cloud.js?v=20261213232012"></script>
-  <script src="fonts.js?v=20261213232012"></script>
-  <script src="templates.js?v=20261213232012"></script>
-  <script src="app.js?v=20261213232012"></script>
+  <script src="firebase-config.js?v=20261214170016"></script>
+  <script src="cloud.js?v=20261214170016"></script>
+  <script src="fonts.js?v=20261214170016"></script>
+  <script src="templates.js?v=20261214170016"></script>
+  <script src="app.js?v=20261214170016"></script>
 </body>
 </html>
