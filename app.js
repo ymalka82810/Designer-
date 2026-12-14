@@ -1328,8 +1328,7 @@ function renderSeries() {
   const mode = state.printMode || 'single';
   const popt = printOptions(state).find(o => o.id === mode) || {};
   document.getElementById('outputHint').textContent =
-    (many ? `כוללים את כל ${n} הכרטיסים בסדרה. ` : '') +
-    (mode === 'single' ? '' : many ? 'הכרטיסים מסודרים יחד על הדף. ' : 'הדף מתמלא בעותקים של הכרטיס. ') +
+    (mode === 'single' ? '' : 'הכרטיסים מסודרים יחד על הדף. ') +
     (hasBack ? 'יש גב, ולכן כדאי להדפיס דו-צדדי (היפוך לאורך הצד הארוך).' : 'הגב ריק, ולכן מודפס רק הפנים.') +
     ((mode === 'max' || mode === 'mixed') && !popt.margin ? ' כדי להכניס כמה שיותר, הכרטיסים מגיעים עד קצה הדף. רוב המדפסות הביתיות לא מדפיסות 3-4 מ"מ בקצה, אז בבית כדאי לבחור את האפשרות עם השוליים, אם יש.' : '') +
     ((mode === 'max' || mode === 'mixed') && state.bleed && popt.layout && !popt.layout.bleed ? ' הכרטיסים צמודים זה לזה עם קו חיתוך משותף, כי עם שוליים לחיתוך נפרדים נכנסים פחות.' : '') +
@@ -1713,25 +1712,64 @@ function buildPrintLayout() {
   box.innerHTML = opts.map(o => `<button class="chip print-opt${o.id === state.printMode ? ' active' : ''}" data-id="${o.id}">${o.label}</button>`).join('');
   document.getElementById('bleedBox').innerHTML = `<button class="chip bleed-opt${state.bleed ? ' active' : ''}">${state.bleed ? '✓ ' : ''}שוליים לחיתוך, 3 מ"מ מכל צד</button>`;
   box.querySelectorAll('.print-opt').forEach(b => (b.onclick = () => { state.printMode = b.dataset.id; touch(); buildPrintLayout(); renderSeries(); }));
+  buildPrintAmount();
   document.querySelector('.bleed-opt').onclick = () => { state.bleed = !state.bleed; changed(); };
+}
+
+// מה מדפיסים וכמה פעמים: הכרטיס שמוצג או כל הסדרה, ומספר עותקים. בלי מספר שנבחר, כרטיס יחיד ממלא את הדף.
+const MAX_COPIES = 200;
+function printScope() { return state.cards.length > 1 && state.printScope === 'card' ? 'card' : 'all'; }
+function printCards() { return printScope() === 'card' ? [curCard()] : state.cards; }
+// כמה פעמים מדפיסים את הרשימה: המספר שנבחר, או (כרטיס יחיד בדף עם כמה כרטיסים) כמה שנכנסים בדף
+function printCopies(mode = state.printMode) {
+  if (state.printCopies) return Math.min(MAX_COPIES, state.printCopies);
+  const opt = printOptions(state).find(o => o.id === mode);
+  return printCards().length === 1 && opt && opt.layout ? opt.layout.count : 1;
+}
+function buildPrintAmount() {
+  const n = state.cards.length;
+  document.getElementById('printScopeBox').hidden = n < 2;
+  const scope = printScope();
+  document.getElementById('printScope').innerHTML =
+    `<button class="chip scope-opt${scope === 'card' ? ' active' : ''}" data-v="card">רק כרטיס ${cardIdx + 1}</button>` +
+    `<button class="chip scope-opt${scope === 'all' ? ' active' : ''}" data-v="all">כל ${n} הכרטיסים</button>`;
+  document.querySelectorAll('.scope-opt').forEach(b => (b.onclick = () => { state.printScope = b.dataset.v; touch(); buildPrintLayout(); renderSeries(); }));
+  const c = printCopies();
+  document.getElementById('printCopies').innerHTML =
+    `<button class="round-btn copies-btn" data-d="-1" aria-label="פחות עותקים"${c <= 1 ? ' disabled' : ''}>−</button>` +
+    `<input id="copiesInput" class="count-input" type="number" inputmode="numeric" min="1" max="${MAX_COPIES}" value="${c}" aria-label="מספר עותקים">` +
+    `<button class="round-btn copies-btn" data-d="1" aria-label="עוד עותק"${c >= MAX_COPIES ? ' disabled' : ''}>+</button>`;
+  const set = v => {
+    v = Math.max(1, Math.min(MAX_COPIES, Math.round(v) || 1));
+    state.printCopies = v;
+    touch(); buildPrintLayout(); renderSeries();
+  };
+  document.querySelectorAll('.copies-btn').forEach(b => (b.onclick = () => set(printCopies() + Number(b.dataset.d))));
+  document.querySelector('#printCopies input').onchange = e => set(Number(e.target.value));
+  const pages = printPlan().length;
+  const per = printCards().length * c;
+  document.getElementById('printSummary').textContent =
+    `יודפסו ${per} ${per === 1 ? 'כרטיס' : 'כרטיסים'} על ${pages} ${pages === 1 ? 'דף' : 'דפים'}. כפתור "קובץ PDF" יוצר קובץ מוכן עם הכל.`;
 }
 
 // ---------- הדפסה: תכנון הדפים ----------
 // כל דף = { w, h (מ"מ), items: [{ s, x, y, w, h, deg, bleed, round }], marks }
-function printPlan(mode = state.printMode) {
+function printPlan(mode = state.printMode, forShare = false) {
   const bm = bleedOf(state) / 10;
+  // לשליחה: כל הסדרה פעם אחת. להדפסה: לפי "מה להדפיס" ו"כמה עותקים"
+  const cards = forShare ? state.cards : printCards();
+  const copies = forShare ? 1 : printCopies(mode);
+  const list = Array.from({ length: copies }, () => cards).flat();
   const opt = printOptions(state).find(o => o.id === mode) || { id: 'single' };
   const pages = [];
   if (opt.id === 'single') {
     const [w, h] = sizeOf(state).mm.map(v => v + 2 * bm);
-    for (const c of state.cards) for (const key of sideIsEmpty(c.sides.back) ? ['front'] : ['front', 'back'])
+    for (const c of list) for (const key of sideIsEmpty(c.sides.back) ? ['front'] : ['front', 'back'])
       pages.push({ w, h, items: [{ s: c.sides[key], x: 0, y: 0, w, h, deg: 0, bleed: bm, round: true }], marks: null });
     return pages;
   }
   // כמה כרטיסים בדף. הגב מודפס בעמוד הבא בתמונת מראה, כך שבהדפסה דו-צדדית (היפוך לאורך הצד הארוך) כל גב נופל מאחורי הפנים שלו.
   const L = opt.layout;
-  // כרטיס יחיד: ממלאים את כל הדף בעותקים
-  const list = state.cards.length === 1 ? Array(L.count).fill(state.cards[0]) : state.cards;
   for (let i = 0; i < list.length; i += L.count) {
     const chunk = list.slice(i, i + L.count);
     const withBack = chunk.some(c => !sideIsEmpty(c.sides.back));
@@ -1937,7 +1975,7 @@ async function cardImageFiles(c, idx) {
   return files;
 }
 async function seriesPdfFile() {
-  const pages = printPlan('single');
+  const pages = printPlan('single', true);
   await printImages(pages);
   const pdf = await makePdf(pages);
   const name = `cards-${state.cards.length}.pdf`;

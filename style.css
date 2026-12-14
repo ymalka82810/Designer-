@@ -1253,3 +1253,10 @@ body.in-settings .top .tabs, body.in-settings .install-btn { display: none; }
   .tabs { margin-top: 8px; }
   .account-btn { top: 6px; }
 }
+
+.copies-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.copies-row .count-input { width: 64px; text-align: center; }
+.copies-btn { width: 40px; height: 40px; font-size: 1.3rem; }
+.print-summary { margin-top: 8px; font-weight: 700; }
+#printScopeBox { margin-bottom: 8px; }
+#printScopeBox[hidden] { display: none; }

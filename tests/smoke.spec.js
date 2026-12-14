@@ -407,3 +407,25 @@ test('שדות הטקסט מוצגים בגובה מלא אחרי טעינת ה�
   }
   expect(errors).toEqual([]);
 });
+
+test('הדפסה: בוחרים מה להדפיס וכמה עותקים, והסיכום והדפים מתעדכנים', async ({ page }) => {
+  const errors = await open(page);
+  await page.click('.step-tab[data-step=out]');
+  // כרטיס יחיד: אין בחירת היקף, והדף מתמלא
+  await expect(page.locator('#printScopeBox')).toBeHidden();
+  await page.evaluate(() => { state.printMode = 'single'; state.printCopies = 0; buildPrintLayout(); });
+  await page.click('.copies-btn[data-d="1"]');
+  await page.click('.copies-btn[data-d="1"]');
+  await expect(page.locator('#copiesInput')).toHaveValue('3');
+  expect(await page.evaluate(() => printPlan().length)).toBe(3);
+  // סדרה של 3 כרטיסים
+  await page.evaluate(() => { setCardCount(3); state.printMode = 'single'; state.printCopies = 2; state.printScope = 'all'; buildPrintLayout(); });
+  await expect(page.locator('#printScopeBox')).toBeVisible();
+  expect(await page.evaluate(() => printPlan().length)).toBe(6);
+  await expect(page.locator('#printSummary')).toContainText('יודפסו 6 כרטיסים על 6 דפים');
+  await page.click('.scope-opt[data-v=card]');
+  expect(await page.evaluate(() => printPlan().length)).toBe(2);
+  // שליחה לא מושפעת
+  expect(await page.evaluate(() => printPlan('single', true).length)).toBe(3);
+  expect(errors).toEqual([]);
+});
