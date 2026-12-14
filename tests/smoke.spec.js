@@ -397,3 +397,13 @@ test('שמות קבועים לטקסטים, והוספה והסרה של כות�
   await expect(page.locator('#fields .field label.title').nth(3)).toContainText('טקסט 2');
   expect(errors).toEqual([]);
 });
+
+test('שדות הטקסט מוצגים בגובה מלא אחרי טעינת הדף ופתיחת שלב הטקסט', async ({ page }) => {
+  const errors = await open(page);
+  await page.click('.step-tab[data-step=text]');
+  for (let i = 0; i < 3; i++) {
+    const h = await page.locator('#fields textarea').nth(i).evaluate(el => el.getBoundingClientRect().height);
+    expect(h).toBeGreaterThan(30);
+  }
+  expect(errors).toEqual([]);
+});
