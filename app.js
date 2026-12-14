@@ -614,6 +614,7 @@ function showStep(name) {
   document.querySelectorAll('.panel .step').forEach(el => (el.hidden = el.dataset.step !== name));
   if (name !== 'text' && focusField) focusField = null;
   renderStack();
+  if (name === 'text') document.querySelectorAll('#fields textarea').forEach(autoGrow);
   if (from >= 0 && to !== from) slideIn(document.querySelector(`.panel .step[data-step="${name}"]`), to > from ? 'from-left' : 'from-right');
 }
 
@@ -1019,7 +1020,8 @@ function buildReadyTexts() {
 // שדה טקסט שגדל עם הכתיבה, בלי ידית לשינוי גודל
 function autoGrow(ta) {
   ta.style.height = 'auto';
-  ta.style.height = ta.scrollHeight + 4 + 'px';
+  // בשלב מוסתר (למשל אחרי ריענון) אין גובה למדוד: משאירים אוטומטי, וכשהשלב נפתח מחשבים שוב
+  if (ta.scrollHeight) ta.style.height = ta.scrollHeight + 4 + 'px';
 }
 
 function buildFields() {
