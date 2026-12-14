@@ -105,6 +105,11 @@ function touch() {
   persist();
   updateCounts();
   const el = document.getElementById('savedNote');
+  // אורח: שום דבר לא נשמר אחרי סגירת הדף, אז לא כותבים "נשמר"
+  el.textContent = account === 'guest' ? 'אורח: לא נשמר' : 'נשמר ✓';
+  if (account === 'guest') showGuestNudge();
+  // כשהתזכורת לאורח פתוחה היא כבר אומרת את זה, ולא מציגים עוד הודעה מעליה
+  if (!document.getElementById('guestNudge').hidden) return;
   el.classList.add('on');
   clearTimeout(touch.t);
   touch.t = setTimeout(() => el.classList.remove('on'), 1500);
@@ -983,7 +988,30 @@ async function toggleLayer(id) {
 }
 
 const openFieldOpts = new Set(); // שדות שבהם פתוחה שורת הגופן והגודל
+// ברכות מוכנות: לחיצה כותבת כותרת ותוכן מתאימים, והחתימה נשארת. אפשר לחזור אחורה עם ↶
+function buildReadyTexts() {
+  const list = READY_TEXTS[state.kind] || [];
+  document.getElementById('readyBox').hidden = !list.length;
+  const box = document.getElementById('readyTexts');
+  box.innerHTML = list.map(([name], i) => `<button class="chip" data-i="${i}">${escapeXml(name)}</button>`).join('');
+  box.querySelectorAll('.chip').forEach(b => (b.onclick = () => {
+    const [, title, body] = list[+b.dataset.i];
+    const f = side().fields;
+    f[FIELD_KEYS[0]].text = title;
+    f[FIELD_KEYS[1]].text = body;
+    buildFields();
+    changed();
+  }));
+}
+
+// שדה טקסט שגדל עם הכתיבה, בלי ידית לשינוי גודל
+function autoGrow(ta) {
+  ta.style.height = 'auto';
+  ta.style.height = ta.scrollHeight + 4 + 'px';
+}
+
 function buildFields() {
+  buildReadyTexts();
   const box = document.getElementById('fields');
   box.innerHTML = '';
   const kind = kindOf(state);
@@ -1008,7 +1036,8 @@ function buildFields() {
       </div>`;
     const ta = wrap.querySelector('textarea');
     ta.value = f.text;
-    ta.oninput = () => { f.text = ta.value; changed(); };
+    ta.oninput = () => { f.text = ta.value; autoGrow(ta); changed(); };
+    requestAnimationFrame(() => autoGrow(ta));
     ta.onfocus = () => {
       if (focusField !== key) { focusField = key; renderStack(); }
       setTimeout(() => scrollBelowStage(wrap), 350); // אחרי שהכרטיס הוקטן והמקלדת נפתחה
@@ -1264,7 +1293,8 @@ function renderSeries() {
 function saveNow() {
   state.name = document.getElementById('designName').value;
   touch();
-  toast('נשמר ב"העיצובים שלי" ✓');
+  if (account === 'guest') toast('במצב אורח העיצוב נמחק כשסוגרים את הדף. כדי לשמור אותו, היכנסו עם Google', 5000);
+  else toast('נשמר ב"העיצובים שלי" ✓');
 }
 
 // ---------- הצעת עיצוב (רק כשאין עיצוב בצד) ----------
@@ -2164,7 +2194,9 @@ const SECTION_HTML = {
   text() {
     return setBlock('הזזת טקסט ותמונות', 'מעל הכרטיס יש כפתור עט (עריכה). רק כשהוא דלוק אפשר לגרור טקסט ותמונות ולגעת בטקסט כדי לשנות אותו. כך שום דבר לא זז בטעות.', '') +
       setBlock('איפוס מיקום הטקסט', 'מחזיר את כל הטקסטים בצד הנוכחי של הכרטיס הנוכחי למקום המקורי שלהם.',
-        '<button class="btn btn-light set-wide" id="resetText">איפוס מיקום הטקסט</button>');
+        '<button class="btn btn-light set-wide" id="resetText">איפוס מיקום הטקסט</button>') +
+      setBlock('גופן מהמחשב', 'אפשר להוסיף קובץ גופן (ttf, otf, woff). הוא יופיע ברשימת הגופנים של כל טקסט.',
+        '<button class="btn btn-light set-wide" id="addFontBtn">הוספת גופן מהמחשב</button>');
   },
 };
 
@@ -2247,6 +2279,7 @@ const SECTION_WIRE = {
   },
   text(body) {
     body.querySelector('#resetText').onclick = () => { resetTextPos(); toast('הטקסט חזר למקום המקורי'); };
+    body.querySelector('#addFontBtn').onclick = () => document.getElementById('fontFile').click();
   },
 };
 
@@ -2443,6 +2476,7 @@ function setEditMode(on) {
   b.classList.toggle('active', editMode);
   b.setAttribute('aria-pressed', editMode);
   b.querySelector('.mode-label').textContent = editMode ? 'סיום עריכה' : 'עריכה';
+  b.dataset.label = editMode ? 'סיום' : 'עריכה';
   b.title = editMode ? 'סיום עריכה, חזרה למצב צפייה' : 'מעבר למצב עריכה על הכרטיס';
   b.setAttribute('aria-label', b.title);
   document.body.classList.toggle('edit-mode', editMode);
@@ -2724,6 +2758,9 @@ function rubberBand(el) {
 function setupScrollRows() {
   for (const id of ['kindPicker', 'corners', 'palettes', 'alignBtns', 'colors', 'printLayout', 'layerRow', 'imageRow', 'cardRow'])
     hscroll(document.getElementById(id));
+  // שורות של כפתורי מילים: בטלפון הן נשברות לשתי שורות, כדי שכל האפשרויות ייראו בלי לגלול ושום מילה לא תיחתך
+  for (const id of ['kindPicker', 'corners', 'alignBtns', 'printLayout'])
+    document.getElementById(id).parentElement.classList.add('wrap-phone');
   setupRowScroll();
 }
 
@@ -3130,7 +3167,9 @@ async function importLegacy() {
 
 // ---------- חשבון: כניסה עם גוגל או מצב אורח ----------
 function setupAccount() {
-  document.getElementById('googleBtn').onclick = e => withBusy(e.currentTarget, 'נכנסים...', signInGoogle);
+  document.getElementById('googleBtn').onclick = e => signInGoogle(e.currentTarget);
+  document.getElementById('nudgeSignIn').onclick = e => signInGoogle(e.currentTarget);
+  document.getElementById('nudgeClose').onclick = () => { guestNudgeClosed = true; document.getElementById('guestNudge').hidden = true; };
   document.getElementById('guestBtn').onclick = () => enterGuest();
   // אורח שסוגר את הדף מאבד את העיצובים, אז הדפדפן שואל לפני
   addEventListener('beforeunload', e => {
@@ -3158,15 +3197,45 @@ function showWelcome(mode) {
   document.getElementById('guestBtn').textContent = account === 'guest' ? 'חזרה כאורח' : 'המשך כאורח';
 }
 
-async function signInGoogle() {
-  try {
-    await Cloud.signIn();
-  } catch (e) {
+// אפליקציות כמו פייסבוק ואינסטגרם פותחות קישורים בדפדפן פנימי, ו-Google לא מרשה להיכנס משם
+function inAppBrowser() {
+  const ua = navigator.userAgent || '';
+  return /FBAN|FBAV|FB_IAB|Instagram|Line\/|WhatsApp|Snapchat|TikTok|musical_ly|; wv\)/i.test(ua);
+}
+
+async function inAppHelp() {
+  const android = /Android/i.test(navigator.userAgent);
+  const r = await ask({
+    title: 'צריך לפתוח את האתר בדפדפן',
+    text: 'Google לא מאפשרת להיכנס מתוך האפליקציה שבה נפתח הקישור. ' +
+      (android ? 'לחצו "פתיחה ב-Chrome", או בתפריט ⋮ בחרו "פתיחה בדפדפן".' : 'בתפריט ··· או בכפתור השיתוף בחרו "פתיחה ב-Safari", או העתיקו את הקישור והדביקו אותו ב-Safari.'),
+    ok: 'העתקת הקישור', cancel: 'סגירה', alt: android ? 'פתיחה ב-Chrome' : '',
+  });
+  if (r === 'alt') {
+    location.href = `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
+  } else if (r) {
+    try { await navigator.clipboard.writeText(location.href); toast('הקישור הועתק. הדביקו אותו בדפדפן', 4000); }
+    catch { toast(location.href, 8000); }
+  }
+}
+
+// חייב להיקרא ישר מהלחיצה, בלי לחכות לכלום לפני: אחרת ספארי ודפדפנים אחרים חוסמים את חלון הכניסה
+function signInGoogle(btn) {
+  if (inAppBrowser()) return inAppHelp();
+  let job;
+  try { job = Cloud.signIn(); } catch (e) { job = Promise.reject(e); }
+  return withBusy(btn, 'נכנסים...', () => job.catch(signInFailed));
+}
+
+function signInFailed(e) {
+  {
     const code = e && e.code || '';
     if (code.includes('popup-closed') || code.includes('cancelled-popup')) return;
     console.warn('הכניסה נכשלה', e);
     toast(code.includes('popup-blocked') ? 'הדפדפן חסם את חלון הכניסה. אפשרו חלונות קופצים ונסו שוב'
       : code.includes('unauthorized-domain') ? 'האתר עוד לא מאושר לכניסה ב-Firebase'
+      : code.includes('network-request-failed') ? 'אין חיבור לאינטרנט. בדקו את החיבור ונסו שוב'
+      : code.includes('operation-not-supported') || code.includes('web-storage-unsupported') ? 'הדפדפן הזה לא מאפשר להיכנס. נסו לפתוח את האתר ב-Chrome או ב-Safari'
       : `הכניסה לא הצליחה. נסו שוב${code ? ` (${code.replace('auth/', '')})` : ''}`, 6000);
   }
 }
@@ -3174,6 +3243,13 @@ async function signInGoogle() {
 async function signOutNow() {
   await flushSaves();
   await Cloud.signOut();
+}
+
+// פס קטן מעל הכרטיס: אורח שהתחיל לעבוד מקבל תזכורת שהעיצוב לא נשמר, עם כניסה בלחיצה אחת
+let guestNudgeClosed = false;
+function showGuestNudge() {
+  const el = document.getElementById('guestNudge');
+  el.hidden = guestNudgeClosed || account !== 'guest' || !Cloud.configured();
 }
 
 function enterGuest() {
@@ -3282,11 +3358,25 @@ function updateAccountUi() {
     ? 'העיצובים שמורים בחשבון שלכם בענן. אפשר גם לשמור קובץ גיבוי ולפתוח אותו בכל מקום.'
     : 'במצב אורח העיצובים נמחקים כשסוגרים או מרעננים את הדף. כדי לשמור אותם, היכנסו עם Google או שמרו קובץ גיבוי.';
   document.body.classList.toggle('is-guest', account === 'guest');
+  if (account !== 'guest') document.getElementById('guestNudge').hidden = true;
 }
 
 
+// עיצוב חדש לא נפתח ריק: הפנים מקבלים עיצוב מוכן מתוך הצירופים המתוכננים, ומתחת לכרטיס מוצע "הצעה אחרת"
+function dressNew() {
+  const s = state.cards[0].sides.front;
+  const r = RECIPES[Math.floor(Math.random() * RECIPES.length)];
+  s.layers = r.layers.slice();
+  s.rot = {};
+  s.seed = 0;
+  s.color = null;
+  FIELD_KEYS.forEach((key, i) => (s.fields[key].font = r.fonts[i] || null));
+  suggestion = { key: `${state.id}|0|front` };
+}
+
 function startFresh() {
   state = newDesign();
+  dressNew();
   sideKey = 'front';
   cardIdx = 0;
   buildEditor();
@@ -3305,6 +3395,7 @@ async function init() {
   buildLayers();
   buildPalettes();
   buildTextPos();
+  if (!state.saved) dressNew();
   buildEditor();
   resetHistory();
   showStep(state.saved ? 'design' : 'kind');

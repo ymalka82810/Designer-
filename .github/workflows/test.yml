@@ -27,6 +27,8 @@ jobs:
           if git diff --quiet "$base" HEAD -- app.js cloud.js fonts.js templates.js style.css firebase-config.js; then exit 0; fi
           old=$(git show "$base:index.html" | grep -o '?v=[0-9]*' | head -1)
           new=$(grep -o '?v=[0-9]*' index.html | head -1)
-          main=$(git show origin/main:index.html | grep -o '?v=[0-9]*' | head -1)
+          # ב-PR משווים גם ל-main (אולי מישהו אחר כבר מיזג את אותה גרסה). בדחיפה ל-main עצמו אין עם מה להשוות
+          main=""
+          if [ "${{ github.event_name }}" = "pull_request" ]; then main=$(git show origin/main:index.html | grep -o '?v=[0-9]*' | head -1); fi
           echo "base $old, main $main, here $new"
           if [ "$old" = "$new" ] || [ "$main" = "$new" ]; then echo "::error::קבצי הקוד השתנו אבל ה-?v= ב-index.html לא. צריך גרסה חדשה וייחודית."; exit 1; fi

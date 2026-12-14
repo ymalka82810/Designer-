@@ -22,7 +22,7 @@ test('הדף נפתח והכרטיס מצויר בלי שגיאות', async ({ p
 
 test('יצירת עיצוב, שמירה ב"העיצובים שלי" וביטול', async ({ page }) => {
   const errors = await open(page);
-  await page.click('#suggest .sg-yes');
+  await page.click('#suggest .sg-again');
   await expect.poll(() => page.evaluate(() => side().layers.length)).toBeGreaterThan(0);
   await expect(page.locator('#countMine')).toHaveText('1');
   await page.click('#suggest .sg-again');
@@ -44,7 +44,7 @@ test('כל השלבים בעורך נפתחים', async ({ page }) => {
 
 test('חלון אישור לפני ערבוב צבעים, וביטול לא משנה כלום', async ({ page }) => {
   const errors = await open(page);
-  await page.click('#suggest .sg-yes');
+  await page.click('#suggest .sg-again');
   await page.click('.step-tab[data-step=design]');
   const seed = await page.evaluate(() => side().seed);
   await page.click('#shuffle');
@@ -193,7 +193,7 @@ test('מצב צפייה: גרירה על הכרטיס לא מזיזה טקסט. 
 
 test('הסרת עיצוב בודד בלי שאלה, הסרת הכל עם שאלה', async ({ page }) => {
   const errors = await open(page);
-  await page.click('#suggest .sg-yes');
+  await page.click('#suggest .sg-again');
   await page.click('.step-tab[data-step=design]');
   const n = await page.evaluate(() => side().layers.length);
   const id = await page.evaluate(() => side().layers[0]);
@@ -360,5 +360,20 @@ test('התבניות שהכי בשימוש יוצאות לשורה', async ({ pa
   expect(ids.length).toBe(6);
   await page.evaluate(() => buildEditor());
   await expect(page.locator('#layerRow .tpl[data-id=hatch]')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('עיצוב חדש נפתח עם עיצוב, אורח רואה "לא נשמר" ותזכורת, וברכה מוכנה נכתבת בכרטיס', async ({ page }) => {
+  const errors = await open(page);
+  expect(await page.evaluate(() => side().layers.length)).toBeGreaterThan(0);
+  await expect(page.locator('#suggest .sg-again')).toBeVisible();
+  await expect(page.locator('#adTop')).toBeHidden();
+  await page.click('.step-tab[data-step=text]');
+  await page.click('#readyTexts .chip >> nth=0');
+  expect(await page.evaluate(() => side().fields.title.text)).toBe('שנה טובה');
+  await expect(page.locator('#savedNote')).toHaveText('אורח: לא נשמר');
+  await page.click('#undo');
+  expect(await page.evaluate(() => side().fields.title.text)).not.toBe('שנה טובה');
+  await expect(page.locator('#undo')).toHaveAttribute('data-label', 'ביטול');
   expect(errors).toEqual([]);
 });

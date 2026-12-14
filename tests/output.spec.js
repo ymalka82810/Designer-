@@ -16,7 +16,7 @@ async function open(page) {
   await page.route('**/firebase-config.js*', r => r.fulfill({ contentType: 'text/javascript', body: 'window.FIREBASE_CONFIG = {};' }));
   await page.goto('/index.html');
   await expect(page.locator('#card svg')).toBeVisible();
-  await page.click('#suggest .sg-yes');
+  await page.click('#suggest .sg-again');
   await page.click('.step-tab[data-step=out]');
   return errors;
 }

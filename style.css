@@ -414,7 +414,8 @@ body.edit-mode #stack #card { outline: 2px dashed color-mix(in srgb, var(--orang
   border: 2px solid var(--sand);
   border-radius: 14px;
   background: var(--paper);
-  resize: vertical;
+  resize: none;
+  overflow: hidden;
   direction: rtl;
   color: var(--dark);
 }
@@ -1199,3 +1200,51 @@ body.in-settings .top .tabs, body.in-settings .install-btn { display: none; }
   .tpl-edit-card { position: static; flex: none; width: min(260px, 70vw); align-self: center; }
 }
 
+
+/* ====== תזכורת לאורח ====== */
+.guest-nudge {
+  display: flex; align-items: center; gap: 6px; justify-content: center;
+  background: var(--paper); border: 2px dashed var(--sand); border-radius: 999px;
+  padding: 3px 4px 3px 4px; padding-inline-start: 14px; margin: 0 auto; max-width: 100%; font-size: 14px; color: var(--brown);
+}
+.guest-nudge > span { flex: 1 1 auto; min-width: 0; line-height: 1.3; }
+.guest-nudge[hidden] { display: none; }
+.guest-nudge .btn-inline { padding: 5px 12px; font-size: 14px; white-space: nowrap; flex: none; }
+.nudge-close { flex: none; border: none; background: transparent; color: var(--brown); font-size: 15px; width: 32px; height: 32px; cursor: pointer; border-radius: 50%; }
+.nudge-close:hover { background: var(--sand); }
+
+/* מילה קטנה מתחת לכל כפתור כלי מעל הכרטיס, כדי שלא צריך לנחש מה הסמל עושה */
+.stage-bar { padding-bottom: 18px; }
+.stage-bar .tool-btn, .stage-bar .mode-btn { position: relative; overflow: visible; }
+.stage-bar .tool-btn::after {
+  content: attr(data-label); position: absolute; top: calc(100% + 2px); left: 50%; transform: translateX(-50%);
+  font-size: 12px; font-weight: 400; line-height: 1.2; color: var(--brown); white-space: nowrap; pointer-events: none;
+}
+.stage-bar .tool-btn:disabled::after { opacity: .55; }
+@media (max-width: 900px) {
+  .stage-bar .mode-btn::after {
+    content: attr(data-label); position: absolute; top: calc(100% + 2px); left: 50%; transform: translateX(-50%);
+    font-size: 12px; line-height: 1.2; color: var(--brown); white-space: nowrap; pointer-events: none;
+  }
+}
+
+/* בטלפון: שורות של כפתורי מילים נשברות לכמה שורות במקום לגלול */
+@media (max-width: 900px) {
+  .hs.wrap-phone { overflow: visible; }
+  .hs.wrap-phone > .hs-track { flex-wrap: wrap !important; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+  .hs.wrap-phone > .hs-arrow { display: none !important; }
+}
+
+#readyBox[hidden] { display: none; }
+#readyTexts { margin-bottom: 6px; }
+
+/* עד שתהיה פרסומת אמיתית, לא מציגים את המקום הריק. כשמדביקים קוד פרסומת במקום .ad-label הוא יופיע */
+.ad-top:has(.ad-label) { display: none; }
+/* בטלפון: כותרת קטנה יותר, כדי שהכרטיס והעריכה ייכנסו למסך הראשון */
+@media (max-width: 900px) {
+  .top { padding-top: 10px; }
+  .top h1 { font-size: 22px; gap: 10px; }
+  .logo-dot { width: 10px; height: 10px; box-shadow: 0 0 0 4px var(--cream), 0 0 0 5px var(--peach); }
+  .tabs { margin-top: 8px; }
+  .account-btn { top: 6px; }
+}
