@@ -488,6 +488,11 @@ body.edit-mode #stack #card { outline: 2px dashed color-mix(in srgb, var(--orang
 .step > .label-line:first-child, .step > .hint-small:first-child { margin-top: 0; }
 
 /* ====== שדות טקסט ====== */
+.field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+.field-head label.title { margin-bottom: 0; }
+.field-hint { font-weight: 400; color: var(--placeholder); font-size: .85em; }
+.field-del { border: 0; background: none; color: var(--rust, #b5523b); font: inherit; font-size: .85em; cursor: pointer; padding: 2px 6px; }
+.add-fields { margin: -4px 0 14px; }
 .field-row { display: flex; gap: 8px; align-items: flex-start; }
 .field-row textarea { flex: 1; }
 .aa-btn {
