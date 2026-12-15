@@ -124,7 +124,7 @@ test('שוליים לחיתוך: כל כרטיס בדף מקבל 3 מ"מ משל�
   await page.evaluate(() => { state.kind = 'business'; state.size = 'bc'; state.printMode = 'max'; state.bleed = 0; changed(); });
   const off = await plan();
   expect(off.label).toMatch(/^12 /);
-  await page.click('.bleed-opt');
+  await page.click('.bleed-opt[data-v="3"]');
   const on = await plan();
   expect(on.bleed).toBe(3);
   expect(on.label).toMatch(/^10 /);
@@ -152,5 +152,29 @@ test('קובץ לבית דפוס: עמוד לכל צד, בגודל הכרטיס 
   expect(pdf.match(/\/Type \/Page\b/g).length).toBe(2);
   // 96×56 מ"מ בנקודות
   expect(pdf).toContain('/MediaBox [0 0 272.13 158.74]');
+  expect(errors).toEqual([]);
+});
+
+test('שוליים של 5 מ"מ, ותיקון אוטומטי שמכניס טקסט קרוב לקצה לאזור הבטוח', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => { state.kind = 'business'; state.size = 'bc'; changed(); });
+  await page.click('.bleed-opt[data-v="5"]');
+  expect(await page.evaluate(() => [bleedMm(state), printOptions(state)[0].layout.bleed])).toEqual([5, 5]);
+  // טקסט שנגרר עד הקצה, ושורה ארוכה מדי
+  await page.evaluate(() => {
+    const s = side(), keys = fieldKeys(s);
+    s.fields[keys[0]].dx = -400; s.fields[keys[0]].dy = -120;
+    s.fields[keys[1]].text = 'שורה ארוכה מאוד מאוד שלא נכנסת בכלל ברוחב של כרטיס ביקור קטן';
+    changed();
+  });
+  await expect(page.locator('#printChecks .pc-fix')).toBeVisible();
+  await page.click('#printChecks .pc-fix');
+  await expect(page.locator('#printChecks .pc-fix')).toHaveCount(0);
+  expect(await page.evaluate(() => fieldKeys(side()).some(k => textOutOfSafe(state, side(), k)))).toBe(false);
+  // אפשר לבטל
+  await page.click('#undo');
+  expect(await page.evaluate(() => fieldKeys(side()).some(k => textOutOfSafe(state, side(), k)))).toBe(true);
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('#shopPdf')]);
+  expect(dl.suggestedFilename()).toBe('print-shop-90x50mm-bleed5mm.pdf');
   expect(errors).toEqual([]);
 });

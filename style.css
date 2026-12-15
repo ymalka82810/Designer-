@@ -1640,3 +1640,4 @@ body.shared-ro .save-bar, body.shared-open .share-line { display: none !importan
 .print-checks .pc-warn .pc-mark { background: #fbe3cf; color: #b4500f; }
 .print-checks .pc-warn { font-weight: 600; }
 .print-checks .pc-info .pc-mark { background: #e2ecf5; color: #2a6a9f; }
+.print-checks .pc-fix { display: inline-flex; margin-top: 6px; font-size: 0.85rem; }
