@@ -319,6 +319,18 @@ function applyShapeEdits(svg, lid, edits, tag, selIdx) {
   });
 }
 
+// הקטנה יחסית של כל התוכן בצד (1 = רגיל). מעבר מנקודה בכרטיס לנקודה בתוכן ובחזרה.
+const fitOf = s => (s && s.fit > 0 && s.fit < 1 ? s.fit : 1);
+function fitTransform(d, s) {
+  const k = fitOf(s);
+  if (k === 1) return '';
+  const { w: W, h: H } = sizeOf(d);
+  return `translate(${n(W / 2 * (1 - k))} ${n(H / 2 * (1 - k))}) scale(${k})`;
+}
+function fromCard(d, s, x, y) {
+  const k = fitOf(s), { w: W, h: H } = sizeOf(d);
+  return { x: W / 2 + (x - W / 2) / k, y: H / 2 + (y - H / 2) / k };
+}
 let clipCounter = 0;
 const ANCHOR = { center: 'middle', right: 'start', left: 'end' }; // הכיוון הוא מימין לשמאל, ולכן "start" הוא ימין
 // bleed = שוליים לחיתוך (ביחידות של 0.1 מ"מ). הצורות מצוירות לגודל הכרטיס יחד עם השוליים, כך שמה שנוגע בקצה ממשיך אל מעבר לקו החיתוך.
@@ -331,6 +343,9 @@ function cardSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 
   let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-b} ${-b} ${W + 2 * b} ${H + 2 * b}" width="${W + 2 * b}" height="${H + 2 * b}">`;
   if (r) svg += `<defs><clipPath id="${clip}"><rect width="${W}" height="${H}" rx="${n(r)}"/></clipPath></defs><g clip-path="url(#${clip})">`;
   svg += `<rect x="${-b}" y="${-b}" width="${W + 2 * b}" height="${H + 2 * b}" fill="${bgOf(s)}"/>`;
+  // הקטנה יחסית (s.fit): כל העיצוב, התמונות והטקסט קטנים יחד סביב מרכז הכרטיס, והרקע ממשיך למלא עד הקצה
+  const ft = fitTransform(d, s);
+  if (ft) svg += `<g transform="${ft}">`;
   for (const layer of layersOf(s)) {
     const shapes = applyShapeEdits(recolor(rotated(layer, W + 2 * b, H + 2 * b, s), s.seed), layer.id,
       s.edits && s.edits[layer.id], tagShapes, selShape && selShape.lid === layer.id ? selShape.i : -1);
@@ -347,17 +362,19 @@ function cardSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 
       }
     }
   }
+  svg += '<!--pics-->';
+  if (ft) svg += '</g>';
   if (r) svg += '</g>';
   svg = applyPalette(d, svg);
   // התמונות נכנסות אחרי החלפת הצבעים, כדי שהפלטה לא תיגע בהן. הן מתחת לטקסט.
   if (pics) {
     const at = svg.indexOf('<text');
-    const end = at >= 0 ? at : r ? svg.lastIndexOf('</g>') : svg.length;
+    const end = at >= 0 ? at : svg.indexOf('<!--pics-->');
     svg = svg.slice(0, end) + pics + svg.slice(end);
   }
   if (sel >= 0 && s.images && s.images[sel]) {
     const bx = imageBox(s.images[sel]), k = scaleOf(W, H);
-    svg += `<rect class="sel-box" x="${n(bx.x)}" y="${n(bx.y)}" width="${n(bx.w)}" height="${n(bx.h)}" fill="none" stroke="#E8741C" ` +
+    svg += `<rect class="sel-box" ${ft ? `transform="${ft}" ` : ''} x="${n(bx.x)}" y="${n(bx.y)}" width="${n(bx.w)}" height="${n(bx.h)}" fill="none" stroke="#E8741C" ` +
       `stroke-width="${n(5 * k)}" stroke-dasharray="${n(18 * k)} ${n(12 * k)}"/>`;
   }
   // קו מקווקו: האזור הבטוח לטקסט כשמכינים קובץ לבית דפוס (רק במסך)
@@ -370,7 +387,7 @@ function cardSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 
   if (focus && withText) {
     const b = fieldBox(d, s, focus);
     const k = scaleOf(W, H);
-    svg += `<rect class="focus-box" x="${n(b.x)}" y="${n(b.y)}" width="${n(b.w)}" height="${n(b.h)}" rx="${n(14 * k)}" fill="rgba(232,116,28,0.08)" ` +
+    svg += `<rect class="focus-box" ${ft ? `transform="${ft}" ` : ''}x="${n(b.x)}" y="${n(b.y)}" width="${n(b.w)}" height="${n(b.h)}" rx="${n(14 * k)}" fill="rgba(232,116,28,0.08)" ` +
       `stroke="#E8741C" stroke-width="${n(5 * k)}" stroke-dasharray="${n(18 * k)} ${n(12 * k)}"/>`;
   }
   return svg + '</svg>';
@@ -1249,8 +1266,8 @@ function onCardTap(e) {
   if (!el) return;
   const rect = el.getBoundingClientRect();
   const { w: W, h: H } = sizeOf(state);
-  const x = ((e.clientX - rect.left) / rect.width) * W, y = ((e.clientY - rect.top) / rect.height) * H;
   const s = side();
+  const { x, y } = fromCard(state, s, ((e.clientX - rect.left) / rect.width) * W, ((e.clientY - rect.top) / rect.height) * H);
   let best = null, bestDist = Infinity;
   for (const key of fieldKeys(s)) {
     const b = fieldBox(state, s, key);
@@ -1656,6 +1673,8 @@ async function sideCanvas(d, s, scale = 3, bleed = bleedOf(d), round = true, deg
     ctx.clip();
   }
   ctx.drawImage(img, -b, -b, W + 2 * b, H + 2 * b);
+  const fk = fitOf(s);
+  if (fk !== 1) { ctx.translate(W / 2 * (1 - fk), H / 2 * (1 - fk)); ctx.scale(fk, fk); }
   ctx.textBaseline = 'alphabetic';
   ctx.direction = 'rtl';
   for (const key of fieldKeys(s)) {
@@ -2199,57 +2218,51 @@ async function showPrintChecks() {
   const items = await printChecks();
   if (seq !== checksSeq) return;
   box.innerHTML = items.map(it => `<li class="${it.info ? 'pc-info' : it.ok ? 'pc-ok' : 'pc-warn'}"><span class="pc-mark">${it.info ? 'ℹ' : it.ok ? '✓' : '!'}</span>` +
-    `<span>${escapeXml(it.text)}${it.fix ? `<button class="chip pc-fix" data-fix="${it.fix}">תיקון אוטומטי: להזיז את הטקסט פנימה</button>` : ''}</span></li>`).join('');
+    `<span>${escapeXml(it.text)}${it.fix ? `<button class="chip pc-fix" data-fix="${it.fix}">תיקון אוטומטי: להקטין הכל באותו יחס</button>` : ''}</span></li>`).join('');
   const fix = box.querySelector('.pc-fix[data-fix=edges]');
   if (fix) fix.onclick = () => {
     const n = fixTextEdges();
     changed();
-    toast(n ? `הטקסט סודר בתוך האזור הבטוח${n > 1 ? ` (ב-${n} צדדים)` : ''}. אפשר לבטל עם ↶` : 'לא נמצא מה לתקן');
+    toast(n ? `העיצוב והטקסט הוקטנו יחד, והכל בתוך האזור הבטוח${n > 1 ? ` (ב-${n} צדדים)` : ''}. אפשר לבטל עם ↶` : 'לא נמצא מה לתקן');
   };
 }
 
 // האם טקסט יוצא מהאזור הבטוח (בודקים את האותיות עצמן, בלי הריווח של מסגרת הסימון)
 function textExtent(d, s, k) {
   const b = fieldBox(d, s, k), pad = fieldStyle(d, s, k).size * 0.25;
-  return { x1: b.x + pad, y1: b.y + pad, x2: b.x + b.w - pad, y2: b.y + b.h - pad };
+  const f = fitOf(s), { w: W, h: H } = sizeOf(d);
+  const tx = v => W / 2 + (v - W / 2) * f, ty = v => H / 2 + (v - H / 2) * f;
+  return { x1: tx(b.x + pad), y1: ty(b.y + pad), x2: tx(b.x + b.w - pad), y2: ty(b.y + b.h - pad) };
 }
 function textOutOfSafe(d, s, k) {
   const { w: W, h: H } = sizeOf(d), m = safeEdgeOf(d);
   const e = textExtent(d, s, k);
   return e.x1 < m - 0.5 || e.y1 < m - 0.5 || e.x2 > W - m + 0.5 || e.y2 > H - m + 0.5;
 }
-// תיקון אוטומטי: מסדר את הטקסטים בכל צד כך שיהיו בתוך האזור הבטוח.
-// כל הטקסטים בצד זזים יחד למעלה או למטה (כדי שלא יעלו זה על זה), כל אחד זז לצדדים לבד,
-// ואם הטקסט רחב או גבוה מהאזור הבטוח, הוא מוקטן עד שהוא נכנס.
+// תיקון אוטומטי: מקטין את כל הצד (העיצוב, התמונות והטקסט) יחד ובאותו יחס, סביב מרכז הכרטיס,
+// עד שכל הטקסט בתוך האזור הבטוח. שום מילה לא זזה לבד, כך שהסידור נשאר כמו שהיה. הרקע ממשיך עד הקצה.
 function fixTextEdges(d = state, cards = printCards()) {
   const { w: W, h: H } = sizeOf(d), m = safeEdgeOf(d);
-  const AW = W - 2 * m, AH = H - 2 * m;
+  const cx = W / 2, cy = H / 2;
   let fixed = 0;
   for (const c of cards) for (const key of ['front', 'back']) {
     const s = c.sides[key];
     const keys = fieldKeys(s).filter(k => s.fields[k].text.trim());
     if (!keys.some(k => textOutOfSafe(d, s, k))) continue;
-    fixed++;
-    for (let round = 0; round < 12; round++) {
-      // רוחב: כל טקסט רחב מדי מוקטן, ואחר כך מוזז לצדדים
-      for (const k of keys) {
-        const f = s.fields[k];
-        let e = textExtent(d, s, k);
-        if (e.x2 - e.x1 > AW) f.scale = Math.max(0.3, (f.scale || 1) * (AW / (e.x2 - e.x1)) * 0.97);
-        e = textExtent(d, s, k);
-        if (e.x1 < m) f.dx = (f.dx || 0) + (m - e.x1) + 1;
-        else if (e.x2 > W - m) f.dx = (f.dx || 0) - (e.x2 - (W - m)) - 1;
-      }
-      // גובה: כל הבלוק יחד
-      const ex = keys.map(k => textExtent(d, s, k));
-      const top = Math.min(...ex.map(e => e.y1)), bottom = Math.max(...ex.map(e => e.y2));
-      if (bottom - top > AH) for (const k of keys) s.fields[k].scale = Math.max(0.3, (s.fields[k].scale || 1) * (AH / (bottom - top)) * 0.97);
-      else {
-        const dy = top < m ? m - top + 1 : bottom > H - m ? (H - m) - bottom - 1 : 0;
-        if (dy) for (const k of keys) s.fields[k].dy = (s.fields[k].dy || 0) + dy;
-      }
-      if (!keys.some(k => textOutOfSafe(d, s, k))) break;
+    // הגבולות של הטקסט בלי הקטנה
+    const old = fitOf(s);
+    delete s.fit;
+    let k = 1;
+    for (const key2 of keys) {
+      const e = textExtent(d, s, key2);
+      if (e.x1 < cx) k = Math.min(k, (cx - m) / (cx - e.x1));
+      if (e.x2 > cx) k = Math.min(k, (W - m - cx) / (e.x2 - cx));
+      if (e.y1 < cy) k = Math.min(k, (cy - m) / (cy - e.y1));
+      if (e.y2 > cy) k = Math.min(k, (H - m - cy) / (e.y2 - cy));
     }
+    k = Math.max(0.5, Math.floor(k * 0.99 * 1000) / 1000);
+    if (k < 1) s.fit = k;
+    if (fitOf(s) !== old) fixed++;
   }
   return fixed;
 }
@@ -2851,7 +2864,8 @@ function cardPoint(e) {
   if (!el) return null;
   const r = el.getBoundingClientRect();
   const { w: W, h: H } = sizeOf(state);
-  return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H, k: W / r.width };
+  const q = fromCard(state, side(), ((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H);
+  return { x: q.x, y: q.y, k: W / r.width / fitOf(side()) };
 }
 // מצב עריכה: רק בו אפשר לגרור טקסט ותמונות ולגעת בטקסט כדי לשנות אותו. ברירת המחדל היא צפייה
 let editMode = false;
