@@ -3657,7 +3657,9 @@ function runIntro() {
     anims.forEach(a => a.finish());
     // לאן הסמל עף: לכרטיס הפתיחה אם הוא פתוח, אחרת לסמל שבכותרת
     const welcome = document.getElementById('welcome');
-    const target = welcome && !welcome.hidden ? welcome.querySelector('.welcome-art span') : document.querySelector('.top .logo-mark i');
+    const landing = document.getElementById('landing');
+    const target = landing && !landing.hidden ? landing.querySelector('.ld-brand .logo-mark i')
+      : welcome && !welcome.hidden ? welcome.querySelector('.welcome-art span') : document.querySelector('.top .logo-mark i');
     const from = q('.im-disc').getBoundingClientRect();
     const to = target && target.getBoundingClientRect();
     const dur = (fast ? 260 : 620) / rate;
@@ -3730,7 +3732,7 @@ function setupSwipe() {
     // לא מהקצוות (שם הטלפון עושה "חזור"), ולא על הכרטיס או סביבו, כדי לא להתבלבל עם הפיכת הכרטיס
     const cx = e.touches[0].clientX;
     if (e.touches.length !== 1 || cx < 28 || cx > innerWidth - 28 || editMode
-      || t.closest('textarea, input, button, .dd-menu, .dd.open, .stage, .layer-row, .hs, .hs-track, .modal, .card-row')) { x0 = null; return; }
+      || t.closest('textarea, input, button, .dd-menu, .dd.open, .stage, .layer-row, .hs, .hs-track, .modal, .card-row, .landing')) { x0 = null; return; }
     x0 = cx;
     y0 = e.touches[0].clientY;
     t0 = Date.now();
@@ -4350,6 +4352,7 @@ function drawComments() {
 // ---------- חשבון: כניסה עם גוגל או מצב אורח ----------
 function setupAccount() {
   document.getElementById('googleBtn').onclick = e => signInGoogle(e.currentTarget);
+  setupLanding();
   document.getElementById('nudgeSignIn').onclick = e => signInGoogle(e.currentTarget);
   document.getElementById('nudgeClose').onclick = () => { guestNudgeClosed = true; document.getElementById('guestNudge').hidden = true; };
   document.getElementById('guestBtn').onclick = () => enterGuest();
@@ -4371,12 +4374,80 @@ function setupAccount() {
 
 function showWelcome(mode) {
   const el = document.getElementById('welcome');
+  // בלי חשבון מחובר, מבקר חדש מקבל את דף הנחיתה במקום חלון הבחירה
+  if (mode === 'choose' && wantsLanding()) { el.hidden = true; return showLanding(); }
+  if (mode) hideLanding();
   el.hidden = !mode;
   if (!mode) return;
   document.getElementById('welcomeLoading').hidden = mode !== 'loading';
   document.getElementById('welcomeChoose').hidden = mode === 'loading';
   document.getElementById('googleBtn').hidden = !Cloud.configured();
   document.getElementById('guestBtn').textContent = account === 'guest' ? 'חזרה כאורח' : 'המשך כאורח';
+}
+
+// ---------- דף הנחיתה ----------
+// מבקר חדש (לא מחובר, ובלי מקום שמור בכתובת) רואה קודם דף שמסביר מה אפשר לעשות באתר.
+// מי שמחובר כבר נכנס ישר לעורך, וגם ריענון (המקום שמור בכתובת) חוזר ישר לאותו מקום.
+let landingDone = false;
+const wantsLanding = () => !landingDone && !START_LOC.view;
+
+function showLanding() {
+  const el = document.getElementById('landing');
+  if (!el.hidden) return;
+  buildLandingCards();
+  document.getElementById('welcome').hidden = true;
+  el.hidden = false;
+  el.scrollTop = 0;
+  document.body.classList.add('landing-open');
+  if (!reducedMotion() && el.animate) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, easing: 'ease-out' });
+}
+
+function hideLanding() {
+  const el = document.getElementById('landing');
+  if (el.hidden) return;
+  landingDone = true;
+  document.body.classList.remove('landing-open');
+  if (reducedMotion() || !el.animate) { el.hidden = true; return; }
+  el.style.pointerEvents = 'none';
+  const done = () => { el.hidden = true; el.style.pointerEvents = ''; };
+  el.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(1.015)' }], { duration: 320, easing: 'ease-in' }).finished.then(done, done);
+}
+
+// כרטיסים לדוגמה בראש הדף, מצוירים באותו מנוע של העורך (לא נשמרים בשום מקום)
+function buildLandingCards() {
+  const box = document.getElementById('ldCards');
+  if (box.childElementCount) return;
+  const make = (kind, layers, fonts, palette, texts) => {
+    const d = newDesign(kind);
+    d.palette = palette;
+    const s = d.cards[0].sides.front;
+    s.layers = layers;
+    FIELD_KEYS.forEach((key, i) => {
+      s.fields[key].font = fonts[i] || null;
+      if (texts && texts[i] != null) s.fields[key].text = texts[i];
+    });
+    return d;
+  };
+  const samples = [
+    make('invite', ['arches'], SERIF, 'gold'),
+    make('greeting', ['ripples', 'speckle'], BOLD, 'warm', ['שנה טובה', 'מאחלים לכם\nשנה טובה ומתוקה', 'באהבה, משפחת כהן']),
+    make('thanks', ['grid', 'fadelines'], CLEAN, 'olive'),
+  ];
+  box.innerHTML = samples.map((d, i) => {
+    const { w, h } = sizeOf(d);
+    return `<div class="ld-card ld-card-${i}" style="aspect-ratio: ${w} / ${h}">${cardSvg(d, d.cards[0].sides.front)}</div>`;
+  }).join('');
+}
+
+function setupLanding() {
+  for (const b of document.querySelectorAll('#landing [data-ld]')) {
+    // הכניסה עם Google חייבת לצאת ישר מהלחיצה (אחרת הדפדפן חוסם את החלון)
+    b.onclick = e => {
+      if (b.dataset.ld === 'google') return signInGoogle(e.currentTarget);
+      hideLanding();
+      enterGuest();
+    };
+  }
 }
 
 // אפליקציות כמו פייסבוק ואינסטגרם פותחות קישורים בדפדפן פנימי, ו-Google לא מרשה להיכנס משם
