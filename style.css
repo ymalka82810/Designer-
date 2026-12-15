@@ -1539,3 +1539,94 @@ textarea:focus, input[type=text]:focus, input:not([type]):focus, .name-input:foc
 .swap-face { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .swap-cap { font-size: 12px; color: var(--brown); }
 .swap-face svg { max-width: 100%; max-height: calc(100% - 18px); width: auto; height: auto; box-shadow: 0 1px 2px rgba(0,0,0,.1), 0 3px 8px rgba(0,0,0,.1); }
+
+/* ====== שיתוף, הזמנות ותגובות ====== */
+.ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tab { position: relative; }
+.invite-dot { position: absolute; top: 4px; left: 8px; width: 10px; height: 10px; border-radius: 50%; background: var(--rust); box-shadow: 0 0 0 2px var(--paper); animation: dot-pulse 2s ease-in-out infinite; }
+@keyframes dot-pulse { 50% { transform: scale(1.25); } }
+@media (prefers-reduced-motion: reduce) { .invite-dot { animation: none; } }
+.share-badge {
+  position: absolute; bottom: 8px; right: 8px; display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 700;
+  background: color-mix(in srgb, var(--paper) 92%, transparent); color: var(--brown); box-shadow: var(--shadow);
+}
+.gthumb { position: relative; }
+.btn-people { width: 100%; }
+.share-line { margin-bottom: 4px; }
+
+/* הזמנות שמחכות לאישור */
+.invite-box { margin-bottom: 18px; }
+.invite-box .label-line { margin-top: 0; }
+.invite {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  background: var(--paper); border: 2px solid var(--peach); border-radius: 20px; padding: 12px 14px; box-shadow: var(--shadow);
+  animation: sg-in .3s ease-out;
+}
+.invite + .invite { margin-top: 10px; }
+.invite-ic { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--tint); color: var(--orange); flex: none; }
+.invite-ic .ic { width: 22px; height: 22px; }
+.invite-text { flex: 1 1 220px; line-height: 1.5; }
+.invite-btns { display: flex; gap: 8px; }
+.role-pill, .status-pill { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--sand); color: var(--brown); margin-inline-start: 4px; vertical-align: 1px; }
+.status-pill.s-accepted { background: color-mix(in srgb, var(--orange) 18%, var(--paper)); color: var(--rust); }
+.status-pill.s-declined { background: var(--danger-bg); color: var(--danger); }
+.shared-box { margin-top: 28px; }
+.sub-head { font-family: 'Suez One', serif; font-weight: normal; color: var(--brown); font-size: 22px; margin: 0 0 12px; }
+
+/* פס בראש העורך כשהעיצוב שייך למישהו אחר */
+.shared-bar {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  background: var(--tint); border: 1.5px solid var(--peach); border-radius: 18px; padding: 8px 12px; font-size: 15px;
+}
+.shared-bar .sb-ic { color: var(--orange); display: grid; }
+.shared-bar .sb-text { flex: 1 1 180px; }
+/* צפייה ותגובות: בלי כלי עריכה. רואים רק את שלב ההדפסה והשליחה */
+body.shared-ro .step-tabs, body.shared-ro #undo, body.shared-ro #redo, body.shared-ro #saveBtn2, body.shared-ro #modeBtn,
+body.shared-ro .count-step, body.shared-ro #removeCard, body.shared-ro #suggest, body.shared-ro .step[data-step=out] > .label-line:first-child,
+body.shared-ro .save-bar, body.shared-open .share-line { display: none !important; }
+
+/* כפתור התגובות */
+.comments-btn { position: relative; display: grid; place-items: center; padding: 0; }
+.comments-btn svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; }
+.cm-count {
+  position: absolute; top: -6px; left: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; line-height: 18px; background: var(--sand); color: var(--brown); box-shadow: 0 0 0 2px var(--paper);
+}
+.comments-btn.has-new .cm-count { background: var(--rust); color: #fff; }
+
+/* חלון השיתוף */
+.share-form { display: flex; flex-direction: column; gap: 10px; }
+.share-form .name-input { width: 100%; text-align: left; }
+.share-form .share-roles .chip { flex: 1; justify-content: center; }
+.share-form .share-role-hint { margin: 0; }
+.share-warn { background: var(--danger-bg); color: var(--danger); border-radius: 14px; padding: 8px 12px; font-size: 14px; }
+.share-people { display: flex; flex-direction: column; gap: 10px; }
+.person { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; padding: 10px 12px; border: 1.5px solid var(--line, var(--sand)); border-radius: 16px; }
+.person .avatar { margin-top: 2px; }
+.person-who { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 15px; }
+.person-who span[dir=ltr] { font-size: 13px; color: var(--brown); text-align: right; overflow: hidden; text-overflow: ellipsis; }
+.person-who .status-pill { align-self: flex-start; margin: 2px 0 0; }
+.person-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.role-mini .chip { padding: 3px 10px; font-size: 13px; border-width: 1.5px; }
+.role-mini .chip.active::before { display: none; }
+.person .lp-close { width: 30px; height: 30px; border-radius: 50%; border: none; background: var(--sand); color: var(--brown); cursor: pointer; font-size: 14px; }
+.person .lp-close:hover { background: var(--danger-bg); color: var(--danger); }
+
+/* תגובות */
+.comments-list { display: flex; flex-direction: column; gap: 10px; max-height: 50dvh; overflow-y: auto; margin-bottom: 12px; padding: 2px; }
+.comment { background: var(--cream); border-radius: 16px 16px 16px 4px; padding: 8px 12px; max-width: 88%; align-self: flex-end; }
+.comment.mine { background: var(--tint); border-radius: 16px 16px 4px 16px; align-self: flex-start; }
+.cm-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+.cm-time { color: var(--placeholder); font-size: 12px; }
+.cm-where { border: none; background: var(--sand); color: var(--brown); border-radius: 999px; font: inherit; font-size: 12px; padding: 1px 8px; cursor: pointer; }
+.cm-where:hover { background: var(--peach); }
+.cm-del { border: none; background: none; color: var(--placeholder); cursor: pointer; margin-inline-start: auto; font-size: 13px; }
+.cm-del:hover { color: var(--danger); }
+.cm-text { white-space: pre-wrap; line-height: 1.5; margin-top: 2px; word-break: break-word; }
+.comment-form { display: flex; gap: 8px; align-items: flex-end; }
+.comment-form textarea {
+  flex: 1; resize: none; font: inherit; font-size: 16px; color: var(--dark); background: var(--paper);
+  border: 2px solid var(--sand); border-radius: 16px; padding: 10px 14px; line-height: 1.4;
+}
+.comment-form textarea::placeholder { color: var(--placeholder); }
