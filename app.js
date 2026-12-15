@@ -1345,6 +1345,92 @@ function applyToSeries() {
     toast(`העיצוב הוחל על כל ${state.cards.length} הכרטיסים`);
   });
 }
+// ---------- חלון כללי ----------
+// פותח את #sheet עם כותרת ותוכן. מחזיר את גוף החלון, ו-closeSheet סוגר אותו
+let sheetOnClose = null;
+function openSheet(title, html, onClose = null) {
+  const el = document.getElementById('sheet');
+  el.querySelector('#sheetTitle').textContent = title;
+  const body = el.querySelector('.sheet-body');
+  body.innerHTML = html;
+  sheetOnClose = onClose;
+  el.hidden = false;
+  el.querySelector('.sheet-x').onclick = closeSheet;
+  el.onclick = e => { if (e.target === el) closeSheet(); };
+  document.addEventListener('keydown', sheetKey);
+  return body;
+}
+function sheetKey(e) { if (e.key === 'Escape') closeSheet(); }
+function closeSheet() {
+  const el = document.getElementById('sheet');
+  if (el.hidden) return;
+  el.hidden = true;
+  document.removeEventListener('keydown', sheetKey);
+  const f = sheetOnClose; sheetOnClose = null;
+  if (f) f();
+}
+
+// ---------- החלפה בין פנים לגב ----------
+// מה שבפנים עובר לגב ולהפך. בכרטיס יחיד מחליפים מיד. בסדרה בוחרים באילו כרטיסים, כדי שבהדפסה הכל יהיה מסודר
+function swapSides(idxs) {
+  for (const i of idxs) {
+    const s = state.cards[i].sides;
+    [s.front, s.back] = [s.back, s.front];
+  }
+  selImg = -1;
+  buildFields();
+  buildColors();
+  changed();
+  toast(idxs.length === 1 ? 'הפנים והגב הוחלפו. אפשר לחזור אחורה עם ↶' : `הפנים והגב הוחלפו ב-${idxs.length} כרטיסים. אפשר לחזור אחורה עם ↶`, 3500);
+}
+function openSwapSides() {
+  if (state.cards.length < 2) return swapSides([0]);
+  const picked = new Set([cardIdx]);
+  const tiles = state.cards.map((c, i) => `
+    <button class="swap-tile" data-i="${i}" aria-pressed="false">
+      <span class="swap-num">${i + 1}</span>
+      <span class="swap-faces">
+        <span class="swap-face"><span class="swap-cap">פנים</span>${cardSvg(state, c.sides.front)}</span>
+        <span class="swap-face"><span class="swap-cap">גב</span>${cardSvg(state, c.sides.back)}</span>
+      </span>
+    </button>`).join('');
+  const body = openSheet('החלפת פנים וגב', `
+    <p class="hint-small">בוחרים את הכרטיסים שבהם הפנים והגב התהפכו, ומחליפים ביניהם. כך בהדפסה כל כרטיס יודפס בצד הנכון.</p>
+    <div class="swap-quick">
+      <button class="chip" data-all="1">סימון הכל</button>
+      <button class="chip" data-all="0">ניקוי</button>
+    </div>
+    <div class="swap-grid">${tiles}</div>
+    <div class="dlg-btns"><button class="btn btn-main swap-go"></button><button class="btn btn-light btn-big-light swap-cancel">ביטול</button></div>`);
+  const sync = () => {
+    body.querySelectorAll('.swap-tile').forEach(t => {
+      const on = picked.has(+t.dataset.i);
+      t.classList.toggle('on', on);
+      t.setAttribute('aria-pressed', on);
+    });
+    const go = body.querySelector('.swap-go');
+    go.disabled = !picked.size;
+    go.textContent = picked.size === 1 ? 'החלפה בכרטיס אחד' : `החלפה ב-${picked.size} כרטיסים`;
+  };
+  body.querySelectorAll('.swap-tile').forEach(t => (t.onclick = () => {
+    const i = +t.dataset.i;
+    picked.has(i) ? picked.delete(i) : picked.add(i);
+    sync();
+  }));
+  body.querySelectorAll('[data-all]').forEach(b => (b.onclick = () => {
+    picked.clear();
+    if (b.dataset.all === '1') state.cards.forEach((_, i) => picked.add(i));
+    sync();
+  }));
+  body.querySelector('.swap-cancel').onclick = closeSheet;
+  body.querySelector('.swap-go').onclick = () => {
+    const list = [...picked].sort((a, b) => a - b);
+    closeSheet();
+    swapSides(list);
+  };
+  sync();
+}
+
 function removeCard() {
   if (state.cards.length < 2) return;
   state.cards.splice(cardIdx, 1);
@@ -3854,6 +3940,7 @@ async function init() {
   cnt.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); setTimeout(() => cnt.blur(), 0); } };
   cnt.onfocus = () => cnt.select();
   document.getElementById('applySeries').onclick = applyToSeries;
+  document.getElementById('swapSides').onclick = openSwapSides;
   document.getElementById('layerPanelClose').onclick = closeLayerPanel;
   setupLayout();
   // החיצים עושים את אותה תנועה כמו ההחלקה

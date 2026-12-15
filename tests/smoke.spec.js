@@ -484,3 +484,33 @@ test('במחשב: הכרטיס והכלים נראים יחד בלי לגלול 
   expect(m.scrolls).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('החלפת פנים וגב: בכרטיס יחיד מיד, ובסדרה רק בכרטיסים שנבחרו', async ({ page }) => {
+  const errors = await open(page);
+  await page.click('.step-tab[data-step=design]');
+  const front0 = await page.evaluate(() => JSON.stringify(state.cards[0].sides.front));
+  await page.click('#swapSides');
+  expect(await page.evaluate(() => JSON.stringify(state.cards[0].sides.back))).toBe(front0);
+  await page.click('#undo');
+  expect(await page.evaluate(() => JSON.stringify(state.cards[0].sides.front))).toBe(front0);
+  // סדרה של 3: מחליפים רק בכרטיסים 1 ו-3
+  await page.evaluate(() => setCardCount(3));
+  await page.evaluate(() => { state.cards[1].sides.back.layers = ['speckle']; render(); });
+  const before = await page.evaluate(() => state.cards.map(c => JSON.stringify(c.sides)));
+  await page.click('#swapSides');
+  await expect(page.locator('#sheet .swap-tile')).toHaveCount(3);
+  await page.click('#sheet .swap-tile[data-i="2"]');
+  await expect(page.locator('#sheet .swap-go')).toHaveText('החלפה ב-2 כרטיסים');
+  await page.click('#sheet .swap-go');
+  await expect(page.locator('#sheet')).toBeHidden();
+  // משווים את העיצוב והטקסט של כל צד
+  const key = s => JSON.stringify([s.layers, s.fields.title.text, s.fields.body.text]);
+  const after = await page.evaluate(() => state.cards.map(c => c.sides));
+  const b = before.map(x => JSON.parse(x));
+  expect(key(after[0].front)).toBe(key(b[0].back));
+  expect(key(after[0].back)).toBe(key(b[0].front));
+  expect(key(after[1].front)).toBe(key(b[1].front));
+  expect(key(after[1].back)).toBe(key(b[1].back));
+  expect(key(after[2].front)).toBe(key(b[2].back));
+  expect(errors).toEqual([]);
+});

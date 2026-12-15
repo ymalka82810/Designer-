@@ -11,7 +11,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="כרטיסים">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=20261215075129">
+  <link rel="stylesheet" href="style.css?v=20261215083748">
   <!-- ספריית Firebase גדולה: מתחילים להוריד אותה מיד, במקביל לשאר הדף -->
   <link rel="preload" href="vendor/firebase-13.5.0.js" as="script">
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
@@ -62,6 +62,7 @@
           <button id="shuffle" class="btn btn-light">ערבוב צבעים</button>
           <button id="clearSide" class="btn btn-light">הסרת הכל</button>
           <button id="applySeries" class="btn btn-light" hidden>החלה על כל הסדרה</button>
+          <button id="swapSides" class="btn btn-light" title="מה שבפנים עובר לגב, ומה שבגב עובר לפנים">⇄ החלפת פנים וגב</button>
         </div>
         <p class="hint-small"><b>ערבוב צבעים</b> מחליף בין הצבעים של הצורות בצד הזה. הצורות והטקסט נשארים כמו שהם.</p>
         <p class="hint-small">לחיצה מוסיפה או מסירה עיצוב. ⟳ מסובב אותו. כל העיצובים נמצאים ב"עוד עיצובים".</p>
@@ -264,6 +265,15 @@
     </div>
   </div>
 
+  <!-- חלון כללי עם תוכן משתנה (החלפת פנים וגב, שיתוף, תגובות) -->
+  <div id="sheet" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="modal-card sheet-card">
+      <button class="modal-x sheet-x" aria-label="סגירה">✕</button>
+      <h3 id="sheetTitle" class="dlg-title"></h3>
+      <div class="sheet-body"></div>
+    </div>
+  </div>
+
   <input type="file" id="imageFile" accept="image/*" multiple hidden>
   <div id="toast" class="toast" hidden></div>
   <!-- כל העיצובים: חלון צף שלא סוגר את הכרטיס, ונשאר פתוח בין בחירה לבחירה -->
@@ -297,10 +307,10 @@
       });
     })();
   </script>
-  <script src="firebase-config.js?v=20261215075129"></script>
-  <script src="cloud.js?v=20261215075129"></script>
-  <script src="fonts.js?v=20261215075129"></script>
-  <script src="templates.js?v=20261215075129"></script>
-  <script src="app.js?v=20261215075129"></script>
+  <script src="firebase-config.js?v=20261215083748"></script>
+  <script src="cloud.js?v=20261215083748"></script>
+  <script src="fonts.js?v=20261215083748"></script>
+  <script src="templates.js?v=20261215083748"></script>
+  <script src="app.js?v=20261215083748"></script>
 </body>
 </html>
