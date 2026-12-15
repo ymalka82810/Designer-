@@ -183,3 +183,18 @@ test('שוליים של 5 מ"מ, ותיקון אוטומטי שמכניס טקס
   expect(dl.suggestedFilename()).toBe('print-shop-90x50mm-bleed5mm.pdf');
   expect(errors).toEqual([]);
 });
+
+test('עם שוליים לחיתוך ההדפסה זהה למסך בתוך קו החיתוך', async ({ page }) => {
+  const errors = await open(page);
+  const diff = await page.evaluate(async () => {
+    const s = side();
+    const a = await sideCanvas(state, s, 1, 0, false), b = await sideCanvas(state, s, 1, 50, false);
+    const w = a.width, h = a.height;
+    const da = a.getContext('2d').getImageData(0, 0, w, h).data, db = b.getContext('2d').getImageData(50, 50, w, h).data;
+    let sum = 0;
+    for (let i = 0; i < da.length; i++) sum += Math.abs(da[i] - db[i]);
+    return sum / da.length;
+  });
+  expect(diff).toBeLessThan(2);
+  expect(errors).toEqual([]);
+});
