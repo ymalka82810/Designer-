@@ -1696,3 +1696,146 @@ body.shared-ro .save-bar, body.shared-open .share-line { display: none !importan
 @media (min-width: 1600px) { :root { --rail: 160px; } }
 .pal-item-btns { flex-wrap: wrap; align-items: center; }
 .site-theme-on { font-size: 14px; font-weight: 600; color: var(--orange); padding: 4px 8px; }
+
+/* ====== דף נחיתה ====== */
+/* מוצג למבקר חדש לפני העורך. עיגולים וקווים, באותם צבעים וגופנים של האתר */
+body.landing-open { overflow: hidden; }
+.landing {
+  position: fixed; inset: 0; z-index: 58; overflow-y: auto; overflow-x: clip;
+  background: var(--bg); color: var(--dark); -webkit-overflow-scrolling: touch;
+}
+.landing[hidden] { display: none; }
+.landing::before, .landing::after {
+  content: ''; position: fixed; border-radius: 50%; pointer-events: none; z-index: 0;
+}
+.landing::before { width: 560px; height: 560px; top: -260px; left: -200px; border: 34px solid color-mix(in srgb, var(--orange) 9%, transparent); }
+.landing::after { width: 300px; height: 300px; bottom: -150px; right: -90px; background: color-mix(in srgb, var(--peach) 22%, transparent); }
+.ld-page { position: relative; z-index: 1; max-width: 1080px; margin: 0 auto; padding: 14px 22px 60px; }
+
+.ld-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0 10px; }
+.ld-brand { display: inline-flex; align-items: center; gap: 10px; font-family: 'Suez One', serif; font-size: 22px; color: var(--brown); }
+.ld-signin { flex: none; }
+
+.ld-hero { display: grid; grid-template-columns: 1.05fr 1fr; align-items: center; gap: 30px; min-height: min(560px, calc(100vh - 90px)); padding: 10px 0 30px; }
+.ld-title { font-family: 'Suez One', serif; font-weight: normal; font-size: clamp(36px, 5.4vw, 60px); line-height: 1.12; margin: 0 0 16px; color: var(--dark); }
+.ld-lead { font-size: 19px; line-height: 1.6; margin: 0 0 24px; color: var(--brown); max-width: 30em; }
+.ld-ctas { display: flex; flex-wrap: wrap; gap: 12px; }
+.ld-ctas .btn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.ld-go { padding: 14px 34px; font-size: 20px; }
+.ld-note { font-size: 14px; color: var(--brown); opacity: .85; margin: 16px 0 0; line-height: 1.5; }
+
+/* שלושה כרטיסים מונחים זה על זה, מסובבים קצת, על רקע עיגול וקו */
+.ld-cards { position: relative; height: 430px; }
+.ld-cards::before {
+  content: ''; position: absolute; width: 330px; height: 330px; border-radius: 50%;
+  left: 50%; top: 50%; translate: -50% -50%; background: color-mix(in srgb, var(--peach) 35%, transparent);
+  box-shadow: 0 0 0 16px color-mix(in srgb, var(--bg) 100%, transparent), 0 0 0 18px var(--sand);
+}
+.ld-cards::after {
+  content: ''; position: absolute; left: 4%; right: 4%; bottom: 22px; height: 2px; border-radius: 2px; background: var(--sand);
+}
+.ld-card { position: absolute; border-radius: 10px; overflow: hidden; box-shadow: var(--card-shadow); background: #fff; animation: ldFloat 7s ease-in-out infinite; }
+.ld-card svg { display: block; width: 100%; height: 100%; }
+.ld-card-0 { width: 42%; left: 6%; top: 24px; rotate: -7deg; animation-delay: -1s; }
+.ld-card-1 { width: 40%; left: 31%; top: 70px; rotate: 3deg; z-index: 2; animation-delay: -3.4s; }
+.ld-card-2 { width: 34%; right: 2%; top: 30px; rotate: 9deg; animation-delay: -5s; }
+@keyframes ldFloat { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
+
+.ld-sec { padding: 34px 0 10px; }
+.ld-h { font-family: 'Suez One', serif; font-weight: normal; font-size: 30px; color: var(--brown); margin: 0 0 22px; text-align: center; }
+
+/* שלבים: עיגולים ממוספרים שמחוברים בקו */
+.ld-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; position: relative; }
+.ld-steps::before {
+  content: ''; position: absolute; top: 27px; left: 16%; right: 16%; height: 2px; background: var(--sand); z-index: 0;
+}
+.ld-steps li { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; }
+.ld-num {
+  width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--orange); color: #fff; font-family: 'Suez One', serif; font-size: 24px;
+  box-shadow: 0 0 0 7px var(--bg), 0 0 0 9px var(--peach); margin-bottom: 6px;
+}
+.ld-steps b { font-size: 19px; color: var(--dark); }
+.ld-steps li > span:last-child { color: var(--brown); line-height: 1.55; max-width: 22em; }
+
+.ld-feats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.ld-feat {
+  background: var(--paper); border-radius: 22px; padding: 20px 20px 18px; box-shadow: var(--shadow);
+  display: flex; flex-direction: column; gap: 6px; position: relative; overflow: hidden;
+}
+.ld-feat::after {
+  content: ''; position: absolute; width: 120px; height: 120px; border-radius: 50%; top: -70px; left: -60px;
+  border: 10px solid color-mix(in srgb, var(--orange) 8%, transparent); pointer-events: none;
+}
+.ld-feat b { font-size: 18px; color: var(--dark); }
+.ld-feat > span:last-child { color: var(--brown); line-height: 1.55; font-size: 15px; }
+
+/* סמלים קטנים מעיגולים וקווים */
+.ld-ic { position: relative; width: 48px; height: 48px; border-radius: 50%; background: var(--tint); margin-bottom: 6px; flex: none; }
+.ld-ic::before, .ld-ic::after { content: ''; position: absolute; }
+.ic-tpl::before { width: 20px; height: 20px; border-radius: 50%; left: 9px; top: 10px; background: var(--orange); box-shadow: 0 0 0 4px var(--tint), 0 0 0 6px var(--peach); }
+.ic-tpl::after { width: 8px; height: 8px; border-radius: 50%; right: 8px; top: 7px; border: 2.5px solid var(--rust); }
+.ic-series::before { width: 18px; height: 24px; border-radius: 3px; left: 9px; top: 12px; background: var(--peach); box-shadow: 7px -4px 0 -1px var(--orange); }
+.ic-series::after { width: 18px; height: 24px; border-radius: 3px; left: 21px; top: 4px; border: 2px solid var(--rust); opacity: .55; }
+.ic-sides::before { width: 15px; height: 24px; border-radius: 3px; left: 8px; top: 12px; background: var(--orange); }
+.ic-sides::after { width: 15px; height: 24px; border-radius: 3px; right: 8px; top: 12px; border: 2px solid var(--orange); box-sizing: border-box; }
+.ic-print::before { width: 26px; height: 30px; border-radius: 3px; left: 11px; top: 9px; background: #fff; box-shadow: 0 1px 4px color-mix(in srgb, var(--shade) 20%, transparent); }
+.ic-print::after { width: 8px; height: 8px; left: 15px; top: 13px; border-radius: 50%; background: var(--orange); box-shadow: 10px 0 0 var(--peach), 0 11px 0 var(--peach), 10px 11px 0 var(--orange); }
+.ic-shop::before { width: 20px; height: 20px; left: 14px; top: 14px; background: var(--orange); border-radius: 2px; }
+.ic-shop::after {
+  width: 32px; height: 32px; left: 8px; top: 8px;
+  background:
+    linear-gradient(var(--dark), var(--dark)) 0 0 / 6px 1.5px no-repeat, linear-gradient(var(--dark), var(--dark)) 0 0 / 1.5px 6px no-repeat,
+    linear-gradient(var(--dark), var(--dark)) 100% 0 / 6px 1.5px no-repeat, linear-gradient(var(--dark), var(--dark)) 100% 0 / 1.5px 6px no-repeat,
+    linear-gradient(var(--dark), var(--dark)) 0 100% / 6px 1.5px no-repeat, linear-gradient(var(--dark), var(--dark)) 0 100% / 1.5px 6px no-repeat,
+    linear-gradient(var(--dark), var(--dark)) 100% 100% / 6px 1.5px no-repeat, linear-gradient(var(--dark), var(--dark)) 100% 100% / 1.5px 6px no-repeat;
+}
+.ic-share::before { width: 12px; height: 12px; border-radius: 50%; left: 9px; top: 18px; background: var(--orange); box-shadow: 18px -9px 0 -1px var(--rust), 18px 9px 0 -1px var(--peach); }
+.ic-share::after { width: 18px; height: 2px; left: 16px; top: 18px; background: var(--sand-h); transform: rotate(-26deg); transform-origin: left; box-shadow: 0 9px 0 var(--sand-h); }
+
+.ld-end { text-align: center; padding: 46px 0 10px; }
+.ld-end p { color: var(--brown); font-size: 17px; margin: -8px 0 22px; }
+.ld-end-art { position: relative; width: 120px; height: 60px; margin: 0 auto 6px; }
+.ld-end-art i { position: absolute; border-radius: 50%; }
+.ld-end-art i:nth-child(1) { width: 34px; height: 34px; left: 43px; top: 8px; background: var(--orange); box-shadow: 0 0 0 6px var(--bg), 0 0 0 8px var(--peach); }
+.ld-end-art i:nth-child(2) { width: 12px; height: 12px; left: 86px; top: 2px; border: 3px solid var(--rust); }
+.ld-end-art i:nth-child(3) { width: 120px; height: 2px; border-radius: 2px; left: 0; top: 56px; background: var(--sand); }
+
+/* כניסה מדורגת של החלקים */
+.landing:not([hidden]) .ld-hero-text > *, .landing:not([hidden]) .ld-card { animation-fill-mode: both; }
+.landing:not([hidden]) .ld-hero-text > * { animation: ldUp .6s cubic-bezier(.2, .7, .2, 1) both; }
+.ld-hero-text > :nth-child(2) { animation-delay: .08s !important; }
+.ld-hero-text > :nth-child(3) { animation-delay: .16s !important; }
+.ld-hero-text > :nth-child(4) { animation-delay: .24s !important; }
+@keyframes ldUp { from { opacity: 0; translate: 0 14px; } }
+
+@media (max-width: 900px) {
+  .ld-hero { grid-template-columns: 1fr; min-height: 0; gap: 6px; padding-top: 4px; text-align: center; }
+  .ld-hero-text { order: 2; }
+  .ld-lead { margin-inline: auto; font-size: 17px; }
+  .ld-ctas { justify-content: center; }
+  .ld-cards { height: 300px; max-width: 430px; width: 100%; margin: 0 auto; }
+  .ld-cards::before { width: 240px; height: 240px; }
+  .ld-feats { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 600px) {
+  .ld-page { padding: 10px 16px 44px; }
+  .ld-brand { font-size: 19px; }
+  .ld-cards { height: 270px; }
+  .ld-cards::before { width: 200px; height: 200px; }
+  .ld-card-0 { width: 36%; left: 5%; top: 14px; }
+  .ld-card-1 { width: 34%; left: 33%; top: 40px; }
+  .ld-card-2 { width: 30%; right: 3%; top: 18px; }
+  .ld-cards::after { bottom: 8px; }
+  .ld-ctas { flex-direction: column; align-items: stretch; }
+  /* בטלפון השלבים אחד מתחת לשני: העיגולים בצד, מחוברים בקו אנכי */
+  .ld-steps { grid-template-columns: 1fr; gap: 20px; }
+  .ld-steps::before { top: 30px; bottom: 30px; left: auto; right: 26px; width: 2px; height: auto; }
+  .ld-steps li { display: grid; grid-template-columns: 54px 1fr; column-gap: 16px; row-gap: 2px; align-items: start; text-align: right; }
+  .ld-num { grid-row: span 2; margin: 0; }
+  .ld-steps b { padding-top: 4px; }
+  .ld-feats { grid-template-columns: 1fr; }
+  .ld-h { font-size: 26px; }
+}
+@media (prefers-reduced-motion: reduce) { .ld-card, .ld-hero-text > * { animation: none !important; } }
+@media print { .landing { display: none !important; } }
