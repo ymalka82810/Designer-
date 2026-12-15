@@ -47,7 +47,7 @@ function newDesign(kindId = 'greeting') {
   const kind = KINDS.find(k => k.id === kindId) || KINDS[0];
   return {
     id: newId(), name: '', created: Date.now(), updated: Date.now(), deleted: null, saved: false,
-    kind: kind.id, size: kind.size, corners: 0, cards: [newCard(kind)],
+    kind: kind.id, size: kind.size, corners: 0, cards: [newCard(kind)], ...(kind.oneSided ? { oneSided: true } : {}),
   };
 }
 
@@ -73,7 +73,7 @@ let focusField = null; // הטקסט שעורכים עכשיו, מסומן על 
 let sideKey = 'front'; // הצד שעורכים עכשיו
 let cardIdx = 0; // הכרטיס שעורכים עכשיו (בסדרה)
 const curCard = () => state.cards[Math.min(cardIdx, state.cards.length - 1)];
-const side = () => curCard().sides[sideKey];
+const side = () => curCard().sides[state.oneSided ? 'front' : sideKey];
 const uploadedFonts = [];
 const uploadedFontData = {}; // שם גופן -> הקובץ, לקובץ הגיבוי
 
@@ -168,8 +168,10 @@ async function addFontFace(name, data) {
 // ---------- מידות, שכבות ומיקום הטקסט ----------
 const measureCtx = document.createElement('canvas').getContext('2d');
 
+const customSize = d => ({ id: 'custom', name: 'גודל אחר', mm: d.mm || [100, 150], note: '' });
+const knownSize = d => d.size === 'custom' || SIZES.some(s => s.id === d.size);
 function sizeOf(d) {
-  const sz = SIZES.find(s => s.id === d.size) || SIZES[0];
+  const sz = d.size === 'custom' ? customSize(d) : SIZES.find(s => s.id === d.size) || SIZES[0];
   return { ...sz, w: sz.mm[0] * 10, h: sz.mm[1] * 10 };
 }
 const kindOf = d => KINDS.find(k => k.id === d.kind) || KINDS[0];
@@ -179,7 +181,7 @@ const leadOf = s => layersOf(s).find(l => l.text);
 const bgOf = s => layersOf(s).find(l => l.bg)?.bg || P.cream;
 const cornerRadius = d => (CORNERS[d.corners || 0]?.r || 0) * scaleOf(sizeOf(d).w, sizeOf(d).h);
 
-function fieldStyle(d, s, key) {
+function rawFieldStyle(d, s, key) {
   const { w, h } = sizeOf(d);
   const lead = leadOf(s);
   // תבנית מסובבת: הטקסט עובר למרכז, כי המקום שתוכנן לו כבר לא פנוי
@@ -198,6 +200,56 @@ function fieldStyle(d, s, key) {
   };
 }
 const MIN_BASE_TEXT = 24;
+
+// ---------- טקסט שמתאים את עצמו ----------
+// טקסט שלא נכנס למקום שלו קטן מעצמו: מילה ארוכה מרוחב השורה, כותרת או שורה תחתונה שנשברות ליותר משתי שורות,
+// או טקסט ארוך שהיה עולה על הכותרת או על השורה התחתונה. לא קטן מתחת ל-55% ולא מתחת לגודל שקריא בהדפסה.
+const FIT_MIN = 0.55;
+const fitCache = new Map();
+function fieldStyle(d, s, key) {
+  const st = rawFieldStyle(d, s, key);
+  const text = (s.fields[key].text || '').trim();
+  if (!text) return st;
+  const { h } = sizeOf(d);
+  const base = baseKeyOf(s, key);
+  const maxLines = base === 'body' ? Infinity : 2;
+  let maxH = Infinity;
+  if (key === 'body') {
+    // המקום בין הכותרת לשורה התחתונה (או קצה הכרטיס, אם הן ריקות או הוזזו לצד השני)
+    let top = h * 0.06, bottom = h * 0.94;
+    if (s.fields.title && s.fields.title.text.trim()) {
+      const t = rawFieldStyle(d, s, 'title');
+      const tl = layoutText(s.fields.title.text, t).filter(l => l.text);
+      const tb = tl.length ? tl[tl.length - 1].y + t.size * 0.3 : t.y;
+      if (tb < st.y) top = Math.max(top, tb);
+    }
+    if (s.fields.sign && s.fields.sign.text.trim()) {
+      const g = rawFieldStyle(d, s, 'sign');
+      const gl = layoutText(s.fields.sign.text, g).filter(l => l.text);
+      const gt = gl.length ? gl[0].y - g.size * 1.05 : g.y;
+      if (gt > st.y) bottom = Math.min(bottom, gt);
+    }
+    maxH = Math.max(h * 0.12, 2 * Math.min(st.y - top, bottom - st.y));
+  }
+  const ck = [text, st.font, st.size, Math.round(st.w), maxLines, Math.round(maxH)].join('|');
+  let size = fitCache.get(ck);
+  if (size == null) {
+    size = st.size;
+    const floor = Math.min(st.size, Math.max(MIN_TEXT, st.size * FIT_MIN));
+    const words = text.split(/\s+/).filter(Boolean);
+    for (;;) {
+      measureCtx.font = cssFont(st.font, size);
+      const wide = words.some(wd => measureCtx.measureText(wd).width > st.w);
+      const lines = wide ? [] : layoutText(text, { ...st, size });
+      if (!wide && lines.length <= maxLines && lines.length * size * LINE_HEIGHT <= maxH) break;
+      if (size <= floor) { size = floor; break; }
+      size = Math.max(floor, Math.round(size * 0.94));
+    }
+    if (fitCache.size > 800) fitCache.clear();
+    fitCache.set(ck, size);
+  }
+  return size === st.size ? st : { ...st, size, fitted: true };
+}
 const TEXT_STEP = 0.04; // כל לחיצה על "למעלה" או "למטה" מזיזה את הטקסט ב-4% מגובה הכרטיס
 
 // ---------- פלטות צבע ----------
@@ -234,20 +286,48 @@ function fieldBox(d, s, key) {
 const cssFont = (name, size) => `${size}px "${name}"`;
 
 // מפרק טקסט לשורות לפי רוחב, ומחזיר שורות עם גובה (קו בסיס) לכל אחת
-function layoutText(text, st) {
+// שבירת שורות מאוזנת: כשפסקה נשברת לכמה שורות, מצמצמים את הרוחב כל עוד מספר השורות לא גדל,
+// כך שהשורות יוצאות באורך דומה ולא נשארת מילה אחת לבד בשורה האחרונה
+function wrapPara(words, width) {
+  const out = [];
+  let cur = words[0];
+  for (const w of words.slice(1)) {
+    const test = cur + ' ' + w;
+    if (measureCtx.measureText(test).width > width) { out.push(cur); cur = w; }
+    else cur = test;
+  }
+  out.push(cur);
+  return out;
+}
+const wrapCache = new Map();
+// מדידות שנעשו לפני שהגופן נטען לא נכונות: כשגופן נטען מוחקים את מה שנשמר
+if (document.fonts) document.fonts.addEventListener('loadingdone', () => { wrapCache.clear(); fitCache.clear(); });
+function wrapText(text, st) {
+  const ck = [text, st.font, st.size, Math.round(st.w)].join('|');
+  const hit = wrapCache.get(ck);
+  if (hit) return hit;
   measureCtx.font = cssFont(st.font, st.size);
   const lines = [];
   for (const para of (text || '').split('\n')) {
     const words = para.split(/\s+/).filter(Boolean);
     if (!words.length) { lines.push(''); continue; }
-    let cur = words[0];
-    for (const w of words.slice(1)) {
-      const test = cur + ' ' + w;
-      if (measureCtx.measureText(test).width > st.w) { lines.push(cur); cur = w; }
-      else cur = test;
+    let best = wrapPara(words, st.w);
+    if (best.length > 1) {
+      let lo = st.w * 0.45, hi = st.w;
+      for (let i = 0; i < 9; i++) {
+        const mid = (lo + hi) / 2;
+        if (wrapPara(words, mid).length === best.length) hi = mid; else lo = mid;
+      }
+      best = wrapPara(words, hi);
     }
-    lines.push(cur);
+    lines.push(...best);
   }
+  if (wrapCache.size > 800) wrapCache.clear();
+  wrapCache.set(ck, lines);
+  return lines;
+}
+function layoutText(text, st) {
+  const lines = wrapText(text, st);
   const lh = st.size * LINE_HEIGHT;
   const top = st.y - (lines.length * lh) / 2;
   return lines.map((t, i) => ({ text: t, y: top + lh * i + lh / 2 + st.size * 0.35 }));
@@ -375,6 +455,7 @@ function cardSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 
     const end = at >= 0 ? at : svg.indexOf('<!--pics-->');
     svg = svg.slice(0, end) + pics + svg.slice(end);
   }
+  svg += qrSvg(d, s);
   if (sel >= 0 && s.images && s.images[sel]) {
     const bx = imageBox(s.images[sel]), k = scaleOf(W, H);
     svg += `<rect class="sel-box" ${ft ? `transform="${ft}" ` : ''} x="${n(bx.x)}" y="${n(bx.y)}" width="${n(bx.w)}" height="${n(bx.h)}" fill="none" stroke="#E8741C" ` +
@@ -396,9 +477,13 @@ function cardSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 
   return svg + '</svg>';
 }
 
-const sideIsEmpty = s => !s.layers.length && !Object.keys(s.items || {}).length && !(s.images || []).length && fieldKeys(s).every(k => !s.fields[k].text.trim());
+// כרטיס חד צדדי (d.oneSided): אין לו גב. מה שהיה בגב נשמר, וחוזר אם עוברים שוב לדו צדדי
+const noBack = (d, c) => !!d.oneSided || sideIsEmpty(c.sides.back);
+const sidesOf = (d, c) => (noBack(d, c) ? ['front'] : ['front', 'back']);
+const sideIsEmpty = s => !s.layers.length && !Object.keys(s.items || {}).length && !(s.images || []).length && !(s.qr && s.qr.text) && fieldKeys(s).every(k => !s.fields[k].text.trim());
 
 async function fontsReady(list = [state]) {
+  await qrReady(list);
   const names = new Set();
   for (const d of list) for (const c of d.cards) for (const s of Object.values(c.sides)) for (const key of fieldKeys(s)) names.add(fieldStyle(d, s, key).font);
   await Promise.all([...names].map(nm => document.fonts.load(cssFont(nm, 40), 'אבג abc').catch(() => {})));
@@ -554,6 +639,7 @@ function resetZoom() {
 
 let renderToken = 0;
 async function render() {
+  if (state.oneSided && sideKey === 'back') sideKey = 'front';
   syncLoc();
   const token = ++renderToken;
   await fontsReady();
@@ -573,6 +659,9 @@ async function render() {
   document.querySelectorAll('.kind-chip').forEach(b => b.classList.toggle('active', b.dataset.id === state.kind));
   document.querySelectorAll('.corner-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.c) === (state.corners || 0)));
   document.querySelectorAll('.side-btn').forEach(b => b.classList.toggle('active', b.dataset.side === sideKey));
+  document.querySelectorAll('.faces-btn').forEach(b => b.classList.toggle('active', b.dataset.faces === (state.oneSided ? '1' : '2')));
+  document.querySelector('.side-switch').hidden = !!state.oneSided;
+  document.getElementById('swapSides').hidden = !!state.oneSided;
   document.querySelectorAll('.palette').forEach(b => b.classList.toggle('active', b.dataset.id === paletteOf(state).id));
   document.querySelectorAll('.align-btn').forEach(b => b.classList.toggle('active', b.dataset.a === (s.align || 'center')));
 
@@ -895,7 +984,7 @@ async function renderGallery(which) {
     item.className = 'gitem' + (mine && d.id === state.id ? ' current' : '');
     const daysLeft = d.deleted ? Math.max(1, Math.ceil(TRASH_DAYS - (Date.now() - d.deleted) / 864e5)) : 0;
     const c0 = d.cards[0];
-    const hasBack = !sideIsEmpty(c0.sides.back);
+    const hasBack = !noBack(d, c0);
     const count = d.cards.length;
     item.innerHTML = `
       <div class="gthumb">
@@ -1055,12 +1144,16 @@ function sizeIcon(sz) {
 }
 
 function buildSizePicker() {
-  const opts = SIZES.map(sz => ({
+  const cur = customSize(state);
+  const opts = [...SIZES, cur].map(sz => ({
     value: sz.id,
-    label: sz.name,
-    html: `${sizeIcon(sz)}<span class="dd-text"><b>${sz.name}</b><small>${sz.mm[0] / 10}×${sz.mm[1] / 10} ס"מ${sz.note ? ' · ' + sz.note : ''}</small></span>`,
+    label: sz.id === 'custom' ? `גודל אחר (${sz.mm[0] / 10}×${sz.mm[1] / 10})` : sz.name,
+    html: `${sizeIcon(sz)}<span class="dd-text"><b>${sz.id === 'custom' ? 'גודל אחר' : sz.name}</b><small>${sz.id === 'custom' && state.size !== 'custom' ? 'כל מידה במילימטרים' : `${sz.mm[0] / 10}×${sz.mm[1] / 10} ס"מ${sz.note ? ' · ' + sz.note : ''}`}</small></span>`,
   }));
-  dropdown(document.getElementById('sizePicker'), opts, state.size, v => { state.size = v; changed(); });
+  dropdown(document.getElementById('sizePicker'), opts, state.size, v => {
+    if (v === 'custom') return openCustomSize();
+    state.size = v; changed();
+  });
 }
 
 function buildSelects() {
@@ -1078,9 +1171,17 @@ function buildSelects() {
     }
     state.kind = kind.id;
     state.size = kind.size;
+    // חד צדדי או דו צדדי לפי הסוג, רק כשאין עדיין כלום בגב
+    if (!state.cards.some(c => !sideIsEmpty(c.sides.back))) { if (kind.oneSided) state.oneSided = true; else delete state.oneSided; }
+    if (state.oneSided) sideKey = 'front';
     buildFields();
     changed();
   }));
+
+  const fbox = document.getElementById('faces');
+  fbox.innerHTML = [['2', 'דו צדדי', 'פנים וגב'], ['1', 'חד צדדי', 'רק פנים']].map(([v, l, sm]) =>
+    `<button class="chip faces-btn" data-faces="${v}"><span class="faces-ico faces-${v}"></span>${l}<small>${sm}</small></button>`).join('');
+  fbox.querySelectorAll('.faces-btn').forEach(b => (b.onclick = () => setOneSided(b.dataset.faces === '1')));
 
   const cbox = document.getElementById('corners');
   cbox.innerHTML = CORNERS.map((c, i) =>
@@ -1090,7 +1191,19 @@ function buildSelects() {
   document.querySelectorAll('.side-btn').forEach(b => (b.onclick = () => switchSide(b.dataset.side)));
 }
 
+// חד צדדי או דו צדדי. במעבר לחד צדדי הגב לא נמחק: הוא פשוט לא מוצג, לא מודפס ולא נשלח
+function setOneSided(on) {
+  if (!!state.oneSided === on) return;
+  if (on) state.oneSided = true; else delete state.oneSided;
+  if (on && sideKey === 'back') sideKey = 'front';
+  buildFields();
+  buildColors();
+  changed();
+  if (on && state.cards.some(c => !sideIsEmpty(c.sides.back))) toast('הכרטיס חד צדדי. מה שעיצבתם בגב נשמר, ויחזור אם תבחרו שוב דו צדדי', 4000);
+}
+
 function switchSide(key) {
+  if (state.oneSided && key === 'back') return;
   sideKey = key;
   selImg = -1;
   buildFields();
@@ -1239,6 +1352,8 @@ function autoGrow(ta) {
 
 function buildFields() {
   buildReadyTexts();
+  buildQuickFill();
+  buildQrPanel();
   const box = document.getElementById('fields');
   box.innerHTML = '';
   const kind = kindOf(state);
@@ -1630,9 +1745,9 @@ function renderSeries() {
     ? 'לחיצה על כרטיס פותחת אותו לעריכה. בכפתור "פריסה" בוחרים מה להשוות'
     
     : !many
-    ? 'החלקה על הכרטיס הופכת בין פנים לגב'
+    ? (state.oneSided ? '' : 'החלקה על הכרטיס הופכת בין פנים לגב')
     : isWide(state) ? 'החלקה למעלה לכרטיס הבא, ולמטה לקודם' : 'החלקה ימינה לכרטיס הבא, ושמאלה לקודם';
-  const hasBack = state.cards.some(c => !sideIsEmpty(c.sides.back));
+  const hasBack = state.cards.some(c => !noBack(state, c));
   const mode = state.printMode || 'single';
   const popt = printOptions(state).find(o => o.id === mode) || {};
   document.getElementById('outputHint').textContent =
@@ -1916,14 +2031,14 @@ function saveFile(blob, name) {
 }
 
 // הורדה: כל הכרטיסים, כל צד שאינו ריק. כל תמונה יורדת כקובץ נפרד (בלי קובץ דחוס).
-const facesOf = d => d.cards.reduce((t, c) => t + (sideIsEmpty(c.sides.back) ? 1 : 2), 0);
+const facesOf = d => d.cards.reduce((t, c) => t + (noBack(d, c) ? 1 : 2), 0);
 async function downloadAll() {
   const files = [];
   const many = state.cards.length > 1;
   const total = facesOf(state);
   for (let i = 0; i < state.cards.length; i++) {
     const c = state.cards[i];
-    for (const key of sideIsEmpty(c.sides.back) ? ['front'] : ['front', 'back']) {
+    for (const key of sidesOf(state, c)) {
       progress(files.length + 1, total);
       const blob = await sideBlob(state, c.sides[key]);
       const name = many ? `card-${String(i + 1).padStart(2, '0')}-${key}.png` : `card-${key}.png`;
@@ -2082,7 +2197,7 @@ function printPlan(mode = state.printMode, forShare = false) {
   const pages = [];
   if (opt.id === 'single') {
     const [w, h] = sizeOf(state).mm.map(v => v + 2 * bm);
-    for (const c of list) for (const key of sideIsEmpty(c.sides.back) ? ['front'] : ['front', 'back'])
+    for (const c of list) for (const key of sidesOf(state, c))
       pages.push({ w, h, items: [{ s: c.sides[key], x: 0, y: 0, w, h, deg: 0, bleed: bm, round: true }], marks: null });
     return pages;
   }
@@ -2090,7 +2205,7 @@ function printPlan(mode = state.printMode, forShare = false) {
   const L = opt.layout;
   for (let i = 0; i < list.length; i += L.count) {
     const chunk = list.slice(i, i + L.count);
-    const withBack = chunk.some(c => !sideIsEmpty(c.sides.back));
+    const withBack = chunk.some(c => !noBack(state, c));
     for (const key of withBack ? ['front', 'back'] : ['front']) {
       const items = [];
       chunk.forEach((c, j) => {
@@ -2295,7 +2410,7 @@ function shopPlan() {
   const [w, h] = sizeOf(state).mm.map(v => v + 2 * bm);
   const pw = w + 2 * SHOP_MARGIN, ph = h + 2 * SHOP_MARGIN;
   const pages = [];
-  for (const c of printCards()) for (const key of sideIsEmpty(c.sides.back) ? ['front'] : ['front', 'back'])
+  for (const c of printCards()) for (const key of sidesOf(state, c))
     pages.push({ w: pw, h: ph, items: [{ s: c.sides[key], x: SHOP_MARGIN, y: SHOP_MARGIN, w, h, deg: 0, bleed: bm, round: false }], marks: shopMarks(pw, ph, bm) });
   return pages;
 }
@@ -2330,7 +2445,7 @@ async function printChecks(d = state, cards = printCards()) {
   const small = new Set(), pale = new Set(), edge = new Set(), fonts = new Set();
   const many = d.cards.length > 1;
   const where = (c, key) => (many ? `כרטיס ${d.cards.indexOf(c) + 1}, ` : '') + (key === 'front' ? 'פנים' : 'גב');
-  for (const c of cards) for (const key of ['front', 'back']) {
+  for (const c of cards) for (const key of sidesOf(d, c)) {
     const s = c.sides[key];
     const bg = palColor(d, bgOf(s));
     for (const k of fieldKeys(s)) {
@@ -2421,7 +2536,7 @@ function fixTextEdges(d = state, cards = printCards()) {
 // ההכנה לוקחת זמן, והדפדפן מרשה לפתוח את חלון השיתוף רק מיד אחרי לחיצה, ולכן בסוף ההכנה לוחצים "שליחה".
 async function cardImageFiles(c, idx) {
   const files = [];
-  const keys = sideIsEmpty(c.sides.back) ? ['front'] : ['front', 'back'];
+  const keys = sidesOf(state, c);
   for (const key of keys) {
     progress(files.length + 1, keys.length);
     const canvas = await sideCanvas(state, c.sides[key], 2, 0);
@@ -3449,7 +3564,7 @@ function renderGrid() {
   grid.style.setProperty('--ratio', (sz.w / sz.h).toFixed(4));
   grid.style.setProperty('--r', `${(r / sz.w) * 100}% / ${(r / sz.h) * 100}%`);
   const list = cmpList();
-  const sides = cmp.both ? ['front', 'back'] : [sideKey];
+  const sides = cmp.both && !state.oneSided ? ['front', 'back'] : [sideKey];
   grid.classList.toggle('both', cmp.both);
   // מיקום קודם של כל כרטיס, כדי שכרטיסים שנשארים יחליקו למקום החדש במקום לקפוץ
   const visible = grid.getClientRects().length > 0;
@@ -4152,7 +4267,7 @@ function renderSharedList() {
     const c0 = d.cards[0];
     item.innerHTML = `
       <div class="gthumb"><div class="gface">${cardSvg(d, c0.sides.front)}</div>
-        ${!sideIsEmpty(c0.sides.back) ? `<div class="gface gback">${cardSvg(d, c0.sides.back)}</div>` : ''}
+        ${!noBack(d, c0) ? `<div class="gface gback">${cardSvg(d, c0.sides.back)}</div>` : ''}
         <span class="share-badge">${ICON_PEOPLE} ${roleName(sh.role)}</span></div>
       <div class="gname">${escapeXml(designName(d))}</div>
       <div class="gmeta">מאת ${escapeXml(sh.ownerName || sh.ownerEmail)}</div>
@@ -4614,7 +4729,7 @@ async function enterUser(user) {
     const expired = all.filter(d => d.deleted && Date.now() - d.deleted >= TRASH_DAYS * 864e5);
     designs = all.filter(d => !expired.includes(d));
     removeFromCloud(expired.map(d => d.id));
-    for (const d of designs) if (!SIZES.some(s => s.id === d.size)) d.size = 'a6';
+    for (const d of designs) if (!knownSize(d)) d.size = 'a6';
     // מה שעוצב כאורח עובר לחשבון
     for (const d of fromGuest) if (!designs.some(x => x.id === d.id)) designs.push(d);
     if (fromGuest.length) persist(...fromGuest);
@@ -4645,7 +4760,7 @@ async function enterUser(user) {
     // אחרי ריענון: חוזרים לעיצוב, לכרטיס ולצד שהיו פתוחים
     const back = locDesign();
     if (back) { state = back; setSharedCtx(null); }
-    sideKey = back && START_LOC.side === 'back' ? 'back' : 'front';
+    sideKey = back && START_LOC.side === 'back' && !back.oneSided ? 'back' : 'front';
     cardIdx = back ? Math.min(START_LOC.card, state.cards.length - 1) : 0;
     buildEditor();
     resetHistory();
@@ -4713,7 +4828,7 @@ function startFresh() {
 // ---------- הפעלה ----------
 async function init() {
   runIntro();
-  for (const d of designs) if (!SIZES.some(s => s.id === d.size)) d.size = 'a6';
+  for (const d of designs) if (!knownSize(d)) d.size = 'a6';
   applySettings(false);
   setupScrollRows();
   setupSettings();
