@@ -1871,7 +1871,7 @@ body.no-motion .bloomed { animation: none; }
 .splitter { display: none; }
 @media (min-width: 901px) {
   body.desk-fit #view-edit.layout { gap: 0; }
-  body.desk-fit .panel { flex: 0 0 clamp(340px, var(--panel-w, 460px), calc(100% - 408px)); }
+  body.desk-fit .panel { flex: 0 0 clamp(240px, var(--panel-w, 460px), calc(100% - 408px)); }
   body.desk-fit .stage { flex: 1 1 0; min-width: 0; }
   body.desk-fit .splitter {
     display: flex; align-items: center; justify-content: center;
@@ -1919,3 +1919,17 @@ body.no-motion .bloomed { animation: none; }
 
 /* הגדרות > התמונות שלי: רווח בין כפתור ההעלאה לבין מה שמתחתיו */
 .set-wide + .empty, .set-wide + .img-grid { margin-top: 14px; }
+
+/* לשוניות השלבים כשורה נגללת: כשהמקום צר (לוח כלים מוקטן או טלפון צר) גוללים או לוחצים על החצים */
+.hs:has(> .step-tabs) { flex: none; overflow-clip-margin: 10px; }
+.step-tabs.hs-track { display: flex; margin: 0; padding: 5px; scroll-padding-inline: 40px; -webkit-mask-image: none; mask-image: none; }
+.hs.can-start > .step-tabs { padding-right: 38px; }
+.hs.can-end > .step-tabs { padding-left: 38px; }
+.step-tabs.hs-track > .step-tab { flex: 1 0 auto; white-space: nowrap; }
+.hs:has(> .step-tabs) > .hs-arrow { width: 30px; height: 30px; margin-top: -15px; }
+.hs:has(> .step-tabs) > .hs-start { right: -6px; }
+.hs:has(> .step-tabs) > .hs-end { left: -6px; }
+/* לוח כלים צר מאוד: הכפתורים והתיבות לא בורחים החוצה */
+body.desk-fit .panel .btn { max-width: 100%; white-space: normal; }
+body.desk-fit .panel .save-bar { flex-wrap: wrap; }
+body.desk-fit .panel .actions { flex-wrap: wrap; }
