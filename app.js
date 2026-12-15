@@ -394,12 +394,60 @@ function styleStack(el, d) {
   el.classList.toggle('many', d.cards.length > 1 && settings.peek);
 }
 
+// ---------- סביבת עבודה במחשב ----------
+// במחשב העורך ממלא בדיוק את גובה המסך: הכרטיס והכלים נראים יחד בלי לגלול את הדף.
+// רק לוח הכלים נגלל בתוכו, והכרטיס מקבל את כל הגובה שנשאר אחרי הכפתורים שמעליו ומתחתיו.
+const deskMQ = matchMedia('(min-width: 901px)');
+let fitQueued = false;
+function fitSoon() {
+  if (fitQueued) return;
+  fitQueued = true;
+  requestAnimationFrame(() => { fitQueued = false; fitWorkspace(); });
+}
+function fitWorkspace() {
+  const lay = document.getElementById('view-edit');
+  const stage = lay.querySelector('.stage');
+  const desk = deskMQ.matches;
+  document.body.classList.toggle('desk-fit', desk);
+  if (!desk) { stage.style.removeProperty('--maxh'); return; }
+  if (lay.hidden) return;
+  // כמה מקום תופסים הכותרת והפרסומת מעל העורך
+  const head = Math.round(lay.getBoundingClientRect().top + scrollY);
+  document.documentElement.style.setProperty('--head-h', head + 'px');
+  const rowMode = settings.view === 'row';
+  const cs = getComputedStyle(stage);
+  const gap = parseFloat(cs.rowGap) || 0;
+  let used = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom), n = 1;
+  for (const el of stage.children) {
+    if (el.id === 'stack' || el.querySelector('#cardRow') || !el.getClientRects().length) continue;
+    used += el.offsetHeight; n++;
+  }
+  used += gap * (n - 1);
+  const stack = document.getElementById('stack');
+  if (rowMode) used += 26;                                   // ריווח השורה הנגללת
+  else if (stack.classList.contains('many') && stack.classList.contains('wide')) used += 36;  // כרטיסים מציצים מלמעלה
+  const k = Math.min(1, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-k')) || 1);
+  const free = Math.max(200, stage.clientHeight - used - 6);
+  const v = Math.round(free * k) + 'px';
+  if (stage.style.getPropertyValue('--maxh') !== v) { stage.style.setProperty('--maxh', v); applyZoom(); }
+}
+function setupWorkspace() {
+  const ro = new ResizeObserver(fitSoon);
+  const stage = document.querySelector('#view-edit .stage');
+  [stage, document.querySelector('.top'), document.getElementById('adTop'), ...stage.children]
+    .forEach(el => { if (el && el.id !== 'stack' && !el.querySelector('#cardRow')) ro.observe(el); });
+  deskMQ.addEventListener('change', fitSoon);
+  addEventListener('resize', fitSoon);
+  fitWorkspace();
+}
+
 // הכרטיסים הבאים בסדרה מציצים מאחורי הכרטיס הנוכחי, באותו צד
 function renderStack() {
   const stack = document.getElementById('stack');
   const rowMode = settings.view === 'row';
   stack.hidden = rowMode;
   document.getElementById('cardRow').closest('.hs').hidden = !rowMode;
+  fitSoon();
   if (rowMode) { renderRow(); return; }
   styleStack(stack, state);
   stack.querySelectorAll('.behind').forEach(el => el.remove());
@@ -615,6 +663,8 @@ function showStep(name) {
   if (name !== 'text' && focusField) focusField = null;
   renderStack();
   if (name === 'text') document.querySelectorAll('#fields textarea').forEach(autoGrow);
+  // במחשב לוח הכלים נגלל בתוכו: שלב חדש נפתח מלמעלה
+  if (from >= 0 && to !== from) document.querySelector('.panel').scrollTop = 0;
   if (from >= 0 && to !== from) slideIn(document.querySelector(`.panel .step[data-step="${name}"]`), to > from ? 'from-left' : 'from-right');
 }
 
@@ -643,7 +693,7 @@ function showView(name, anim, fromHistory) {
     document.body.classList.toggle('in-settings', name === 'settings');
     if (name === 'settings') buildSettingsPage();
     if (name === 'mine' || name === 'trash') renderGallery(name);
-    if (name === 'edit') render();
+    if (name === 'edit') { render(); fitSoon(); }
     updateCounts();
     window.scrollTo(0, 0);
     if (oldEl) slideIn(document.getElementById('view-' + name), anim);
@@ -3493,6 +3543,7 @@ async function init() {
   updateBackupAge();
   setupInstall();
   setupBgMotion();
+  setupWorkspace();
 
   document.querySelectorAll('.step-tab').forEach(b => (b.onclick = () => showStep(b.dataset.step)));
   document.getElementById('undo').onclick = undo;
