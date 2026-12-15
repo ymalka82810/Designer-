@@ -336,7 +336,7 @@ test('בשורה רק עיצובים בסיסיים, והשאר בחלון צף 
   expect(errors).toEqual([]);
 });
 
-test('התבניות שלי בהגדרות: יצירה מתבנית מוכנה בלי לשנות אותה, צביעה, הזזה, עריכה ושימוש בכרטיס', async ({ page }) => {
+test('התבניות שלי: עורך במסך מלא, מתבנית מוכנה בלי לשנות אותה, צביעה, הזזה, עריכה ושימוש בכרטיס', async ({ page }) => {
   const errors = await open(page);
   await page.evaluate(() => { side().layers = []; changed(); });
   const before = await page.evaluate(() => LAYERS.find(l => l.id === 'floating').shapes(1050, 1480));
@@ -344,8 +344,8 @@ test('התבניות שלי בהגדרות: יצירה מתבנית מוכנה �
   await page.click('.set-tab[data-s=templates]');
   await page.click('#tplNew');
   await page.click('.tpl-pick[data-base=floating]');
+  await expect(page.locator('#studio')).toBeVisible();
   await expect(page.locator('#tplCard svg')).toBeVisible();
-  // במצב רגיל אין סימון צורות בכרטיס עצמו
   await expect(page.locator('#card [data-s]')).toHaveCount(0);
   const target = await page.evaluate(() => {
     const els = [...document.querySelectorAll('#tplCard [data-s]')];
@@ -370,10 +370,9 @@ test('התבניות שלי בהגדרות: יצירה מתבנית מוכנה �
   expect(Math.abs(e.dx || 0) + Math.abs(e.dy || 0)).toBeGreaterThan(5);
   await page.fill('#tplName', 'הבועות שלי');
   await page.click('#tplSave');
+  await expect(page.locator('#studio')).toBeHidden();
   await expect(page.locator('.my-tpl-item')).toHaveCount(1);
-  // התבנית המוכנה לא השתנתה
   expect(await page.evaluate(() => LAYERS.find(l => l.id === 'floating').shapes(1050, 1480))).toBe(before);
-  // שימוש בכרטיס
   await page.click('#accountBtn');
   await page.click('.step-tab[data-step=design]');
   await page.click('#layerRow .tpl-mine');
@@ -382,12 +381,87 @@ test('התבניות שלי בהגדרות: יצירה מתבנית מוכנה �
   await page.click('#accountBtn');
   await page.click('.set-tab[data-s=templates]');
   await page.click('.my-tpl-item [data-edit]');
-  await page.mouse.click(target.x, target.y).catch(() => {});
-  await page.evaluate(i => { tplDraft.sel = i; buildSettingsPage(); }, i);
+  await page.evaluate(i => { studio.sel = { type: 'base', i }; studioRender(); }, i);
   await page.click('.tpl-editor .st-swatch[data-c=rust]');
   await page.click('#tplSave');
   expect(await page.evaluate(() => myTemplates.length)).toBe(1);
   expect(await page.evaluate(i => side().edits.floating[i].c, i)).toBe('rust');
+  expect(errors).toEqual([]);
+});
+
+test('עורך התבניות: צורות, הזזה עם הצמדה, שינוי גודל, ביטול, ציור מתמונה לקווים וגזירת אובייקט', async ({ page }) => {
+  const errors = await open(page);
+  await page.click('#accountBtn');
+  await page.click('.set-tab[data-s=templates]');
+  await page.click('#tplNew');
+  await page.click('.tpl-pick[data-base=""]');
+  await page.click('[data-shape=circle]');
+  await expect(page.locator('.sd-box')).toBeVisible();
+  const it0 = await page.evaluate(() => ({ ...sdItem() }));
+  // גרירה קרובה לאמצע נצמדת בדיוק לאמצע
+  const box = await page.locator('.sd-box').boundingBox();
+  const st = await page.locator('#tplCard').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(st.x + st.width / 2 + 2, st.y + st.height * 0.3, { steps: 6 });
+  await page.mouse.up();
+  const moved = await page.evaluate(() => ({ ...sdItem() }));
+  expect(moved.x).toBeCloseTo(0.5, 5);
+  expect(moved.y).toBeLessThan(it0.y);
+  // שינוי גודל מהפינה
+  const se = await page.locator('.sd-h.se').boundingBox();
+  await page.mouse.move(se.x + se.width / 2, se.y + se.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(se.x + 40, se.y + 40, { steps: 4 });
+  await page.mouse.up();
+  const big = await page.evaluate(() => sdItem().w);
+  expect(Math.abs(big - moved.w)).toBeGreaterThan(0.02);
+  await page.click('.st-swatch[data-c=orange]');
+  expect(await page.evaluate(() => sdItem().c)).toBe('orange');
+  await page.click('#studio [data-a=undo]');
+  expect(await page.evaluate(() => sdItem().c)).toBe('brown');
+  // ציור לקווים, מתמונה שמצוירת כאן
+  const png = await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 300; c.height = 240;
+    const x = c.getContext('2d'); x.fillStyle = '#eee'; x.fillRect(0, 0, 300, 240);
+    x.strokeStyle = '#223'; x.lineWidth = 4; x.beginPath(); x.arc(110, 120, 60, 0, Math.PI * 2); x.stroke();
+    x.beginPath(); x.moveTo(190, 60); x.bezierCurveTo(240, 100, 200, 160, 270, 200); x.stroke();
+    return c.toDataURL('image/png');
+  });
+  await page.click('[data-a=deselect]');
+  await page.click('[data-tab=image]');
+  await page.evaluate(src => startPic({ src, name: 'ציור' }), png);
+  await expect(page.locator('[data-a=addPic]')).toBeEnabled({ timeout: 15000 });
+  const parts = await page.evaluate(() => studio.pic.item.parts);
+  expect(parts.some(p => p.o)).toBe(true); // העיגול זוהה כעיגול מדויק
+  expect(parts.some(p => p.p)).toBe(true);
+  await page.click('[data-a=addPic]');
+  // גזירת אובייקט
+  await page.click('[data-a=deselect]');
+  await page.click('[data-tab=image]');
+  const obj = await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 300; c.height = 240;
+    const x = c.getContext('2d'); x.fillStyle = '#dde'; x.fillRect(0, 0, 300, 240);
+    x.fillStyle = '#d9822b'; x.beginPath(); x.arc(150, 120, 70, 0, Math.PI * 2); x.fill();
+    return c.toDataURL('image/png');
+  });
+  await page.evaluate(src => startPic({ src, name: 'עיגול' }), obj);
+  await expect(page.locator('[data-a=addPic]')).toBeEnabled({ timeout: 15000 });
+  await page.click('[data-mode=cut]');
+  await expect(page.locator('[data-a=addPic]')).toBeEnabled({ timeout: 15000 });
+  const cw = await page.evaluate(() => [studio.pic.canvas.width, studio.pic.canvas.height]);
+  expect(cw[0]).toBeLessThan(200);
+  await page.click('[data-a=addPic]');
+  await expect.poll(() => page.evaluate(() => studio.d.items.map(i => i.type))).toEqual(['shape', 'trace', 'cut']);
+  await page.fill('#tplName', 'משלי');
+  await page.click('#tplSave');
+  await page.click('#accountBtn');
+  await page.click('.step-tab[data-step=design]');
+  await page.click('#layerRow .tpl-mine');
+  await expect(page.locator('#card svg image')).toHaveCount(1);
+  expect(await page.evaluate(() => Object.values(side().items)[0].length)).toBe(3);
+  await page.click('#layerRow .tpl-mine');
+  expect(await page.evaluate(() => side().items)).toBeUndefined();
   expect(errors).toEqual([]);
 });
 
