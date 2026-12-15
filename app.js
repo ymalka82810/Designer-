@@ -468,6 +468,16 @@ function setupWorkspace() {
 }
 
 // הכרטיסים הבאים בסדרה מציצים מאחורי הכרטיס הנוכחי, באותו צד
+// מחליפים את הציור רק אם הוא באמת השתנה: בכל הקלדה מצוירים מחדש הכרטיס, הכרטיסים שמאחוריו והתמונות הקטנות,
+// ורובם לא משתנים. (מזהה ה-clipPath משתנה בכל ציור, ולכן לא משווים אותו.)
+function setSvg(el, svg) {
+  const key = svg.replace(/(id="|#)c\d+/g, '$1');
+  if (el._svgKey === key) return false;
+  el._svgKey = key;
+  el.innerHTML = svg;
+  return true;
+}
+
 function renderStack() {
   const stack = document.getElementById('stack');
   const rowMode = settings.view === 'row', gridMode = settings.view === 'grid';
@@ -478,20 +488,21 @@ function renderStack() {
   if (rowMode) { renderRow(); return; }
   if (gridMode) { renderGrid(); return; }
   styleStack(stack, state);
-  stack.querySelectorAll('.behind').forEach(el => el.remove());
   const top = document.getElementById('card');
   const wide = isWide(state);
+  const old = [...stack.querySelectorAll('.behind')];
+  old.forEach(el => el.remove());
   for (let i = settings.peek ? 2 : 0; i >= 1; i--) {
     const c = state.cards[cardIdx + i];
     if (!c) continue;
-    const el = document.createElement('div');
+    const el = old.shift() || document.createElement('div');
     el.className = 'card behind';
-    el.innerHTML = cardSvg(state, c.sides[sideKey]);
+    setSvg(el, cardSvg(state, c.sides[sideKey]));
     el.style.transform = wide ? `translateY(${-i * 16}px) scale(${1 - i * 0.04})` : `translateX(${-i * 18}px) scale(${1 - i * 0.04})`;
     el.style.opacity = 1 - i * 0.18;
     stack.insertBefore(el, top);
   }
-  top.innerHTML = cardSvg(state, side(), { focus: focusField, guide: !!state.bleed, sel: currentStep === 'design' ? selImg : -1 });
+  setSvg(top, cardSvg(state, side(), { focus: focusField, guide: !!state.bleed, sel: currentStep === 'design' ? selImg : -1 }));
   // הגדלה נשמרת בזמן עריכה, ומתאפסת כשעוברים לכרטיס, לצד או לעיצוב אחר
   const key = [cardIdx, sideKey, state.size];
   if (zoom.state !== state || zoom.key.join() !== key.join()) { zoom.z = 1; zoom.x = 0; zoom.y = 0; }
@@ -574,7 +585,7 @@ async function render() {
     const svg = cardSvg(state, tplSide(t, s), { rounded: false });
     const on = myTplActive(s, t);
     for (const btn of btns) {
-      btn.querySelector('.thumb').innerHTML = svg;
+      setSvg(btn.querySelector('.thumb'), svg);
       btn.classList.toggle('active', on);
       btn.querySelector('.check').textContent = on ? '✓' : '+';
     }
@@ -587,7 +598,7 @@ async function render() {
     const on = s.layers.includes(layer.id);
     const deg = rotOf(s, layer.id);
     for (const btn of btns) {
-      btn.querySelector('.thumb').innerHTML = svg;
+      setSvg(btn.querySelector('.thumb'), svg);
       btn.classList.toggle('active', on);
       btn.querySelector('.check').textContent = on ? '✓' : '+';
       btn.querySelector('.rot-btn').textContent = deg ? `⟳ ${deg}°` : '⟳';
@@ -598,6 +609,7 @@ async function render() {
 // כל שינוי בעיצוב עובר כאן: שומר צעד לביטול, מצייר ושומר
 function changed() {
   if (!keepSuggestion) suggestion = null;
+  maybeKeepVersion();
   recordHistory();
   render();
   touch();
@@ -655,6 +667,73 @@ function redo() {
 function updateHistoryBtns() {
   document.getElementById('undo').disabled = !hist.undo.length;
   document.getElementById('redo').disabled = !hist.redo.length;
+}
+
+// ---------- גרסאות קודמות ----------
+// ביטול וחזרה נשמרים רק בזיכרון. כדי שאפשר יהיה לחזור אחורה גם אחרי רענון, שומרים גרסה של העיצוב בענן:
+// לפני כל שינוי גורף (החלה על הסדרה, החלפת פנים וגב, תיקון אוטומטי וכו'), ובעבודה רגילה פעם בעשר דקות.
+// אורח: הגרסאות נשמרות רק בזיכרון, עד סגירת הדף.
+const VERSION_EVERY = 10 * 60e3;
+const VERSIONS_MAX = 30;
+const guestVersions = {};
+const versionMark = {}; // מזהה עיצוב -> { at, json } של הגרסה האחרונה שנשמרה
+function keepVersion(reason = '', d = state, json = null) {
+  if (!d || !d.saved || (sharedCtx && sharedCtx.role !== 'edit')) return;
+  json = json || JSON.stringify(d, (k, v) => (k === 'updated' || k === 'saved' ? undefined : v));
+  const mark = versionMark[d.id];
+  if (mark && mark.json === json) return;
+  versionMark[d.id] = { at: Date.now(), json };
+  if (account === 'user') {
+    Cloud.saveVersion(d.id, json, reason, sharedCtx ? sharedCtx.owner : undefined).catch(e => console.warn('שמירת גרסה נכשלה', e));
+  } else {
+    const list = guestVersions[d.id] || (guestVersions[d.id] = []);
+    list.unshift({ id: String(Date.now()), at: Date.now(), json, reason });
+    list.splice(VERSIONS_MAX);
+  }
+}
+// בעבודה רגילה: שומרים את המצב שלפני השינוי, אם עברו עשר דקות מהגרסה הקודמת
+function maybeKeepVersion() {
+  const mark = versionMark[state.id];
+  if (!mark) { versionMark[state.id] = { at: Date.now(), json: '' }; return keepVersion('', state, hist.base); }
+  if (Date.now() - mark.at > VERSION_EVERY) keepVersion('', state, hist.base);
+}
+
+async function openVersions() {
+  const body = openSheet('גרסאות קודמות', '<p class="hint-small">טוען...</p>');
+  let list = [];
+  try {
+    list = account === 'user' ? await Cloud.listVersions(state.id, sharedCtx ? sharedCtx.owner : undefined) : (guestVersions[state.id] || []);
+  } catch (e) {
+    console.warn(e);
+    body.innerHTML = '<p class="empty small">לא הצלחתי לטעון את הגרסאות.</p>';
+    return;
+  }
+  if (!list.length) {
+    body.innerHTML = '<p class="empty small">עוד אין גרסאות קודמות. גרסה נשמרת לפני כל שינוי גורף, ופעם בעשר דקות של עבודה.</p>';
+    return;
+  }
+  body.innerHTML = `<p class="hint-small">בחרו גרסה כדי לחזור אליה. המצב של עכשיו נשמר קודם כגרסה, כך שאפשר לחזור גם אליו.</p>
+    <div class="versions">${list.map((v, i) => {
+      let d = null;
+      try { d = upgrade(JSON.parse(v.json)); } catch (e) { return ''; }
+      const c = d.cards[0];
+      return `<button class="version" data-i="${i}"><span class="v-thumb" style="aspect-ratio:${sizeOf(d).w}/${sizeOf(d).h}">${cardSvg(d, c.sides.front, { rounded: false })}</span>
+        <span class="v-text"><b>${escapeXml(formatDate(v.at))}</b><span>${escapeXml(v.reason || 'שמירה במהלך העבודה')}</span>
+        <span>${d.cards.length > 1 ? `${d.cards.length} כרטיסים` : 'כרטיס אחד'}</span></span></button>`;
+    }).join('')}</div>`;
+  for (const b of body.querySelectorAll('.version')) b.onclick = () => {
+    const v = list[Number(b.dataset.i)];
+    closeSheet();
+    confirmThen({ title: 'לחזור לגרסה הזו?', text: `העיצוב יחזור למצב של ${formatDate(v.at)}. המצב של עכשיו נשמר כגרסה, ואפשר גם ↶.`, ok: 'לחזור לגרסה' }, () => {
+      keepVersion('לפני חזרה לגרסה קודמת');
+      const keepId = state.id;
+      const json = JSON.stringify({ ...upgrade(JSON.parse(v.json)), id: keepId });
+      hist.undo.push(snap());
+      hist.redo = [];
+      restoreSnapshot(json);
+      toast('חזרתם לגרסה הקודמת');
+    });
+  };
 }
 
 // ---------- שלבי העריכה (לשוניות) ----------
@@ -1383,6 +1462,7 @@ async function setCardCount(n) {
     const ok = await ask({ title: k === 1 ? 'להסיר את הכרטיס האחרון?' : `להסיר ${k} כרטיסים?`,
       text: k === 1 ? `כרטיס ${cur} יוסר מהסדרה. אפשר לחזור אחורה עם ↶.` : `כרטיסים ${n + 1} עד ${cur} יוסרו מהסדרה. אפשר לחזור אחורה עם ↶.`, ok: 'להסיר', danger: true });
     if (!ok) { renderSeries(); return; }
+    keepVersion('לפני הקטנת הסדרה');
     state.cards.splice(n);
     cardIdx = Math.min(cardIdx, n - 1);
   } else {
@@ -1403,6 +1483,7 @@ function applyToSeries() {
   confirmThen({ title: 'להחיל את העיצוב על כל הסדרה?',
     text: `העיצוב של כרטיס ${cardIdx + 1} (פנים וגב) יועתק לכל ${state.cards.length} הכרטיסים. הטקסט והתמונות של כל כרטיס נשארים. אפשר לחזור אחורה עם ↶.`,
     ok: 'להחיל על הכל' }, () => {
+    keepVersion('לפני החלה על כל הסדרה');
     const src = curCard();
     for (const c of state.cards) {
       if (c === src) continue;
@@ -1453,6 +1534,7 @@ function closeSheet() {
 // ---------- החלפה בין פנים לגב ----------
 // מה שבפנים עובר לגב ולהפך. בכרטיס יחיד מחליפים מיד. בסדרה בוחרים באילו כרטיסים, כדי שבהדפסה הכל יהיה מסודר
 function swapSides(idxs) {
+  keepVersion('לפני החלפת פנים וגב');
   for (const i of idxs) {
     const s = state.cards[i].sides;
     [s.front, s.back] = [s.back, s.front];
@@ -1513,6 +1595,7 @@ function openSwapSides() {
 
 function removeCard() {
   if (state.cards.length < 2) return;
+  keepVersion('לפני הסרת כרטיס');
   state.cards.splice(cardIdx, 1);
   cardIdx = Math.max(0, cardIdx - 1);
   buildFields();
@@ -1682,6 +1765,7 @@ function shuffle() {
 function clearSide() {
   if (!side().layers.length) return;
   confirmThen({ title: 'להסיר את כל העיצובים?', text: `כל הצורות והטקסטורות יוסרו מה${SIDES[sideKey]} של הכרטיס. הטקסט נשאר. אפשר לחזור אחורה עם ↶.`, ok: 'להסיר הכל', danger: true }, () => {
+    keepVersion('לפני הסרת כל העיצובים מצד');
     side().layers = [];
     dismissed.add(dismissKey());
     changed();
@@ -2305,6 +2389,7 @@ function textOutOfSafe(d, s, k) {
 // תיקון אוטומטי: מקטין את כל הצד (העיצוב, התמונות והטקסט) יחד ובאותו יחס, סביב מרכז הכרטיס,
 // עד שכל הטקסט בתוך האזור הבטוח. שום מילה לא זזה לבד, כך שהסידור נשאר כמו שהיה. הרקע ממשיך עד הקצה.
 function fixTextEdges(d = state, cards = printCards()) {
+  keepVersion('לפני תיקון אוטומטי', d);
   const { w: W, h: H } = sizeOf(d), m = safeEdgeOf(d);
   const cx = W / 2, cy = H / 2;
   let fixed = 0;
@@ -2958,6 +3043,7 @@ function hitItem(e) {
 function dragPreview(item, dx, dy) {
   const svg = document.querySelector('#card svg');
   if (!svg) return;
+  document.getElementById('card')._svgKey = null; // הציור במסך שונה מהשמור: בציור הבא מציירים מחדש
   const sel = item.type === 'text' ? `text[data-f="${item.key}"]` : `image[data-im="${item.i}"]`;
   svg.querySelectorAll(sel).forEach(el => {
     if (!el.dataset.t0) el.dataset.t0 = el.getAttribute('transform') || '';
@@ -4333,10 +4419,17 @@ function setupAccount() {
 
   if (!Cloud.configured()) { enterGuest(); return; }
   showWelcome('loading');
-  Cloud.start(onAuth).catch(err => {
+  const startCloud = () => Cloud.start(onAuth).catch(err => {
     console.warn('החיבור ל-Firebase נכשל', err);
-    showWelcome('choose');
+    if (!account) showWelcome('choose');
     toast('לא הצלחתי להתחבר לענן. אפשר להמשיך כאורח', 4000);
+  });
+  // מי שכבר נכנס בעבר: מתחברים מיד. מבקר חדש רואה מיד את דף הנחיתה, ו-Firebase נטען ברקע
+  Cloud.hasSavedLogin().then(saved => {
+    if (saved) return startCloud();
+    if (!account) showWelcome('choose');
+    const later = () => (window.requestIdleCallback ? requestIdleCallback(startCloud, { timeout: 2500 }) : setTimeout(startCloud, 800));
+    if (document.readyState === 'complete') later(); else addEventListener('load', later, { once: true });
   });
 }
 
@@ -4669,6 +4762,7 @@ async function init() {
   document.getElementById('pdfBtn').onclick = () => runJob('מכין קובץ PDF', () => downloadPdf());
   document.getElementById('shopPdf').onclick = () => runJob('מכין קובץ לבית דפוס', () => downloadShopPdf());
   document.getElementById('saveBtn').onclick = saveNow;
+  document.getElementById('versionsBtn').onclick = openVersions;
   document.getElementById('designName').oninput = e => { state.name = e.target.value; touch(); };
   document.getElementById('addCard').onclick = addCard;
   document.getElementById('fewerCards').onclick = () => setCardCount(state.cards.length - 1);
