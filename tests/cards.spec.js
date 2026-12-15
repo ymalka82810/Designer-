@@ -123,3 +123,25 @@ test('כרטיס ישיבה: שולחני, דף אחד בגובה כפול', asy
   expect(await page.evaluate(() => [state.fold, sizeOf(out()).mm, facesOf(out())])).toEqual(['tent', [90, 100], 1]);
   expect(errors).toEqual([]);
 });
+
+test('עריכה משותפת: מיזוג שומר שינויים של שני הצדדים', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(() => {
+    const base = structuredClone(state);
+    base.cards.push(structuredClone(base.cards[0]));
+    const ours = structuredClone(base), theirs = structuredClone(base);
+    ours.cards[0].sides.front.fields.title.text = 'שלי';
+    theirs.cards[0].sides.front.fields.body.text = 'של השותף';
+    theirs.cards[1].sides.front.layers = ['speckle'];
+    theirs.name = 'שם חדש';
+    const m = merge3(base, ours, theirs);
+    // אותו שדה ששנינו שינינו: השינוי שלנו קובע
+    const ours2 = structuredClone(base), theirs2 = structuredClone(base);
+    ours2.cards[0].sides.front.fields.title.text = 'א';
+    theirs2.cards[0].sides.front.fields.title.text = 'ב';
+    const m2 = merge3(base, ours2, theirs2);
+    return [m.cards[0].sides.front.fields.title.text, m.cards[0].sides.front.fields.body.text, m.cards[1].sides.front.layers, m.name, m2.cards[0].sides.front.fields.title.text];
+  });
+  expect(r).toEqual(['שלי', 'של השותף', ['speckle'], 'שם חדש', 'א']);
+  expect(errors).toEqual([]);
+});
