@@ -6,6 +6,7 @@
 //   users/{uid}/fonts/{id}/parts/{i}  { data } (חלקים של קובץ הגופן, כי מסמך מוגבל ל-1MB)
 //   users/{uid}/images/{id}           { name, type, ar, parts, size, created } (תמונות וציורים שהעלו לכרטיסים)
 //   users/{uid}/images/{id}/parts/{i} { data }
+//   users/{uid}/designs/{id}/versions/{at}  { json, at, reason } (גרסאות קודמות, עד 30)
 //   users/{uid}/designs/{id}/comments/{cid}  { uid, name, text, created, card, side } (תגובות על עיצוב)
 //   shares/{owner}__{designId}__{email}       { owner, ownerName, ownerEmail, designId, designName, email, role, status, uid, name, created }
 //     role: 'view' צפייה, 'comment' צפייה ותגובות, 'edit' עריכה. status: 'pending' עד שהמוזמן מאשר, 'accepted', 'declined'
@@ -31,8 +32,40 @@ const Cloud = (() => {
     });
   }
 
-  // מתחיל את החיבור. onUser נקרא בכל פעם שמישהו נכנס או יוצא (null = אין משתמש)
-  async function start(onUser) {
+  // האם יש בדפדפן כניסה שמורה של Firebase, בלי לטעון את Firebase עצמו (קובץ גדול).
+  // מבקר בלי כניסה שמורה רואה את האתר מיד, ו-Firebase נטען ברקע.
+  // לא יוצרים את מסד הנתונים של Firebase אם הוא לא קיים: אם נוצר ריק, Firebase לא יוכל לשמור בו את הכניסה.
+  async function hasSavedLogin() {
+    if (!REMEMBER_LOGIN || !window.indexedDB || !indexedDB.databases) return true; // לא יודעים: טוענים כרגיל
+    try {
+      const dbs = await indexedDB.databases();
+      if (!dbs.some(d => d.name === 'firebaseLocalStorageDb')) return false;
+      return await new Promise(resolve => {
+        const req = indexedDB.open('firebaseLocalStorageDb');
+        req.onupgradeneeded = () => { req.transaction.abort(); resolve(true); };
+        req.onerror = () => resolve(true);
+        req.onsuccess = () => {
+          const idb = req.result;
+          if (!idb.objectStoreNames.contains('firebaseLocalStorage')) { idb.close(); return resolve(false); }
+          const keys = idb.transaction('firebaseLocalStorage', 'readonly').objectStore('firebaseLocalStorage').getAllKeys();
+          keys.onsuccess = () => { idb.close(); resolve(keys.result.some(k => String(k).startsWith('firebase:authUser:'))); };
+          keys.onerror = () => { idb.close(); resolve(true); };
+        };
+      });
+    } catch (e) {
+      return true;
+    }
+  }
+
+  // מתחיל את החיבור (פעם אחת). onUser נקרא בכל פעם שמישהו נכנס או יוצא (null = אין משתמש)
+  let started = null, onUserCb = null;
+  function start(onUser) {
+    if (onUser) onUserCb = onUser;
+    if (!started) started = connect().catch(e => { started = null; throw e; });
+    return started;
+  }
+  const ready = () => !!auth;
+  async function connect() {
     if (!configured()) return false;
     await loadSdk();
     fb = window.FB;
@@ -45,11 +78,13 @@ const Cloud = (() => {
       fb.connectFirestoreEmulator(db, '127.0.0.1', 8080);
     }
     if (!REMEMBER_LOGIN) await fb.setPersistence(auth, fb.inMemoryPersistence);
-    fb.onAuthStateChanged(auth, u => { user = u; onUser(u); });
+    fb.onAuthStateChanged(auth, u => { user = u; if (onUserCb) onUserCb(u); });
     return true;
   }
 
   async function signIn() {
+    // אם Firebase עוד לא נטען (מבקר שלחץ מהר מאוד): טוענים ואז נכנסים
+    if (!auth) await start();
     const provider = new fb.GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
     await fb.signInWithPopup(auth, provider);
@@ -70,6 +105,23 @@ const Cloud = (() => {
     return fb.setDoc(fb.doc(designsCol(), d.id), { json: JSON.stringify(d), updated: d.updated || Date.now(), deleted: d.deleted || null });
   }
   const deleteDesign = id => fb.deleteDoc(fb.doc(designsCol(), id));
+
+  // גרסאות קודמות של עיצוב: users/{uid}/designs/{id}/versions/{at} { json, at, reason }
+  // שומרים עד VERSIONS_MAX גרסאות, והישנות נמחקות
+  const VERSIONS_MAX = 30;
+  const versionsCol = (owner, id) => fb.collection(db, 'users', owner || user.uid, 'designs', id, 'versions');
+  async function listVersions(id, owner) {
+    const snap = await fb.getDocs(versionsCol(owner, id));
+    const list = [];
+    snap.forEach(x => list.push({ id: x.id, ...x.data() }));
+    return list.sort((a, b) => b.at - a.at);
+  }
+  async function saveVersion(id, json, reason, owner) {
+    const at = Date.now();
+    await fb.setDoc(fb.doc(versionsCol(owner, id), String(at)), { json, at, reason: reason || '' });
+    const list = await listVersions(id, owner);
+    await Promise.all(list.slice(VERSIONS_MAX).map(v => fb.deleteDoc(fb.doc(versionsCol(owner, id), v.id))));
+  }
 
   // שם גופן יכול להכיל כל תו, אבל מזהה מסמך לא יכול להכיל /
   const fontId = name => encodeURIComponent(name).replace(/\./g, '%2E').slice(0, 300);
@@ -191,7 +243,7 @@ const Cloud = (() => {
   const setMeta = data => fb.setDoc(userDoc(), data, { merge: true });
 
   return {
-    configured, start, signIn, signOut, loadDesigns, saveDesign, deleteDesign, saveFont, loadFonts, getMeta, setMeta,
+    configured, hasSavedLogin, start, ready, signIn, signOut, loadDesigns, saveDesign, deleteDesign, listVersions, saveVersion, saveFont, loadFonts, getMeta, setMeta,
     saveImage, loadImages, deleteImage,
     myShares, myInvites, watchMyShares, watchInvites, invite, setShareRole, removeShare, answerInvite, loadShared, saveShared, watchDesign,
     watchComments, addComment, deleteComment,
