@@ -1630,3 +1630,13 @@ body.shared-ro .save-bar, body.shared-open .share-line { display: none !importan
   border: 2px solid var(--sand); border-radius: 16px; padding: 10px 14px; line-height: 1.4;
 }
 .comment-form textarea::placeholder { color: var(--placeholder); }
+
+/* בדיקה לפני הדפסה (בשלב "שליחה והדפסה", לבית דפוס) */
+.print-checks { list-style: none; margin: 6px 0 10px; padding: 0; display: grid; gap: 6px; }
+.print-checks li { display: flex; gap: 8px; align-items: flex-start; font-size: 0.88rem; line-height: 1.45; color: var(--dark); }
+.print-checks .pc-mark { flex: none; width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 0.75rem; font-weight: 700; margin-top: 1px; }
+.print-checks .pc-ok .pc-mark { background: #e3efe0; color: #3d7a3a; }
+.print-checks .pc-ok { opacity: 0.8; }
+.print-checks .pc-warn .pc-mark { background: #fbe3cf; color: #b4500f; }
+.print-checks .pc-warn { font-weight: 600; }
+.print-checks .pc-info .pc-mark { background: #e2ecf5; color: #2a6a9f; }

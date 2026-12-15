@@ -11,7 +11,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="כרטיסים">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=20261215084811">
+  <link rel="stylesheet" href="style.css?v=20261215085733">
   <!-- ספריית Firebase גדולה: מתחילים להוריד אותה מיד, במקביל לשאר הדף -->
   <link rel="preload" href="vendor/firebase-13.5.0.js" as="script">
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
@@ -120,13 +120,17 @@
         <div class="hint-small">סידור על הדף</div>
         <div id="printLayout" class="chips"></div>
         <p id="printSummary" class="hint-small print-summary"></p>
-        <div class="label-line">לבית דפוס</div>
+        <div class="label-line">שוליים לחיתוך</div>
         <div id="bleedBox" class="chips"></div>
         <div class="actions">
           <button id="print" class="btn btn-main">הדפסה</button>
           <button id="pdfBtn" class="btn btn-light btn-big-light">קובץ PDF</button>
         </div>
         <p id="outputHint" class="hint-small"></p>
+        <div class="label-line">לבית דפוס</div>
+        <p class="hint-small">קובץ PDF כמו שבתי דפוס מבקשים: כרטיס בכל עמוד (פנים ואחריו גב), בגודל הכרטיס ועוד 3 מ"מ לחיתוך מכל צד, פינות ישרות. את מספר העותקים אומרים לבית הדפוס.</p>
+        <ul id="printChecks" class="print-checks" aria-label="בדיקה לפני הדפסה"></ul>
+        <button id="shopPdf" class="btn btn-light btn-big-light">קובץ לבית דפוס</button>
       </div>
     </section>
 
@@ -323,10 +327,10 @@
       });
     })();
   </script>
-  <script src="firebase-config.js?v=20261215084811"></script>
-  <script src="cloud.js?v=20261215084811"></script>
-  <script src="fonts.js?v=20261215084811"></script>
-  <script src="templates.js?v=20261215084811"></script>
-  <script src="app.js?v=20261215084811"></script>
+  <script src="firebase-config.js?v=20261215085733"></script>
+  <script src="cloud.js?v=20261215085733"></script>
+  <script src="fonts.js?v=20261215085733"></script>
+  <script src="templates.js?v=20261215085733"></script>
+  <script src="app.js?v=20261215085733"></script>
 </body>
 </html>

@@ -113,3 +113,44 @@ test('שליחת תמונה: שם קובץ באנגלית', async ({ page }) => 
   expect(await page.evaluate(() => window.__shared[0][0].name)).toMatch(/^[\w.-]+\.jpg$/);
   expect(errors).toEqual([]);
 });
+
+test('שוליים לחיתוך: כל כרטיס בדף מקבל 3 מ"מ משלו, עם רווח בין הכרטיסים', async ({ page }) => {
+  const errors = await open(page);
+  const plan = () => page.evaluate(() => {
+    const opt = printOptions(state).find(o => o.id === state.printMode);
+    const pages = printPlan();
+    return { label: opt.label, bleed: opt.layout ? opt.layout.bleed : null, items: pages[0].items.map(it => ({ x: it.x, y: it.y, w: it.w, h: it.h, b: it.bleed })) };
+  });
+  await page.evaluate(() => { state.kind = 'business'; state.size = 'bc'; state.printMode = 'max'; state.bleed = 0; changed(); });
+  const off = await plan();
+  expect(off.label).toMatch(/^12 /);
+  await page.click('.bleed-opt');
+  const on = await plan();
+  expect(on.bleed).toBe(3);
+  expect(on.label).toMatch(/^10 /);
+  // אין שני כרטיסים שקווי החיתוך שלהם נוגעים זה בזה: בין כרטיס לכרטיס יש לפחות 6 מ"מ
+  const trims = on.items.map(it => ({ x1: it.x + it.b, y1: it.y + it.b, x2: it.x + it.w - it.b, y2: it.y + it.h - it.b }));
+  for (const a of trims) for (const c of trims) {
+    if (a === c) continue;
+    const gapX = Math.max(c.x1 - a.x2, a.x1 - c.x2), gapY = Math.max(c.y1 - a.y2, a.y1 - c.y2);
+    expect(Math.max(gapX, gapY)).toBeGreaterThanOrEqual(5.99);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('קובץ לבית דפוס: עמוד לכל צד, בגודל הכרטיס ועוד 3 מ"מ, ובדיקה לפני הדפסה', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => { state.kind = 'business'; state.size = 'bc'; state.corners = 1; const c = curCard(); c.sides.back.layers = ['grid']; changed(); });
+  await expect(page.locator('#printChecks li')).toHaveCount(5);
+  await expect(page.locator('#printChecks .pc-warn')).toHaveCount(0);
+  // טקסט בהיר על רקע בהיר מסומן
+  await page.evaluate(() => { side().color = '#FBF3E6'; changed(); });
+  await expect(page.locator('#printChecks .pc-warn')).toContainText('בהיר');
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('#shopPdf')]);
+  expect(dl.suggestedFilename()).toBe('print-shop-90x50mm-bleed3mm.pdf');
+  const pdf = require('fs').readFileSync(await dl.path(), 'latin1');
+  expect(pdf.match(/\/Type \/Page\b/g).length).toBe(2);
+  // 96×56 מ"מ בנקודות
+  expect(pdf).toContain('/MediaBox [0 0 272.13 158.74]');
+  expect(errors).toEqual([]);
+});
