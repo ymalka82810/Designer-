@@ -11,7 +11,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="כרטיסים">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=20261215064247">
+  <link rel="stylesheet" href="style.css?v=20261215073921">
   <!-- ספריית Firebase גדולה: מתחילים להוריד אותה מיד, במקביל לשאר הדף -->
   <link rel="preload" href="vendor/firebase-13.5.0.js" as="script">
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
@@ -133,7 +133,10 @@
         <button id="saveBtn2" class="round-btn tool-btn" data-label="שמירה" title="שמירה">✓</button>
         <!-- מצב צפייה (ברירת מחדל): אי אפשר להזיז כלום בטעות. מצב עריכה: גוררים טקסט ותמונות ונוגעים בטקסט כדי לשנות -->
         <button id="modeBtn" class="mode-btn" data-label="עריכה" aria-pressed="false" title="מעבר למצב עריכה על הכרטיס" aria-label="מעבר למצב עריכה על הכרטיס"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z"/><path d="M13.5 7l3.5 3.5"/></svg><span class="mode-label">עריכה</span></button>
+        <!-- פריסת הכרטיסים: ערימה, שורה, או השוואה של כמה כרטיסים זה לצד זה -->
+        <button id="layoutBtn" class="round-btn tool-btn layout-btn" data-label="פריסה" title="פריסת הכרטיסים והשוואה" aria-label="פריסת הכרטיסים והשוואה" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="7" height="9" rx="1.6"/><rect x="13.5" y="4" width="7" height="9" rx="1.6"/><path d="M4 17.5h16M4 20.5h10"/></svg></button>
         <div id="savedNote" class="saved-note">נשמר ✓</div>
+        <div id="layoutMenu" class="layout-menu" hidden role="dialog" aria-label="פריסת הכרטיסים"></div>
       </div>
       <!-- תזכורת לאורח: העיצוב לא נשמר אחרי סגירת הדף -->
       <div id="guestNudge" class="guest-nudge" hidden>
@@ -148,6 +151,9 @@
       </div>
       <!-- תצוגה של שורה נגללת: כל הכרטיסים בסדרה זה לצד זה -->
       <div id="cardRow" class="card-row"></div>
+      <!-- השוואה: כמה כרטיסים (כל הסדרה, טווח או בחירה) זה לצד זה -->
+      <div id="cardGrid" class="card-grid" hidden></div>
+      <i id="gridProbe" class="grid-probe" aria-hidden="true"></i>
       <div id="suggest" class="suggest" hidden></div>
       <p id="swipeHint" class="hint-small stack-hint"></p>
       <div class="series-bar">
@@ -291,10 +297,10 @@
       });
     })();
   </script>
-  <script src="firebase-config.js?v=20261215064247"></script>
-  <script src="cloud.js?v=20261215064247"></script>
-  <script src="fonts.js?v=20261215064247"></script>
-  <script src="templates.js?v=20261215064247"></script>
-  <script src="app.js?v=20261215064247"></script>
+  <script src="firebase-config.js?v=20261215073921"></script>
+  <script src="cloud.js?v=20261215073921"></script>
+  <script src="fonts.js?v=20261215073921"></script>
+  <script src="templates.js?v=20261215073921"></script>
+  <script src="app.js?v=20261215073921"></script>
 </body>
 </html>

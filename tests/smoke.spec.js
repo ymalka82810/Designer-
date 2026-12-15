@@ -122,6 +122,45 @@ test('תצוגת שורה מציגה את כל הכרטיסים בסדרה', asy
   expect(errors).toEqual([]);
 });
 
+test('כפתור פריסה: מעבר להשוואה, טווח ובחירה של כרטיסים', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => setCardCount(5));
+  await page.click('#layoutBtn');
+  await expect(page.locator('#layoutMenu')).toBeVisible();
+  await page.click('.lm-opt[data-v=grid]');
+  await expect(page.locator('#cardGrid')).toBeVisible();
+  await expect(page.locator('#stack')).toBeHidden();
+  await expect(page.locator('#cardGrid .grid-card')).toHaveCount(5);
+  // כל הכרטיסים נכנסים ברוחב, בלי שהדף יתרחב
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // טווח: מכרטיס 1 עד 2, ואז עד 3
+  await page.click('.lm-modes [data-mode=range]');
+  await expect(page.locator('#cardGrid .grid-card')).toHaveCount(2);
+  await page.click('[data-step=to][data-d="1"]');
+  await expect(page.locator('#cardGrid .grid-card')).toHaveCount(3);
+  // בחירה: כרטיסים 1, 2 ו-5
+  await page.click('.lm-modes [data-mode=pick]');
+  await page.click('[data-pick="4"]');
+  await expect(page.locator('#cardGrid .grid-item')).toHaveCount(3);
+  await expect(page.locator('#cardGrid .grid-num')).toHaveText(['1', '2', '5']);
+  // פנים וגב יחד
+  await page.click('[data-both]');
+  await expect(page.locator('#cardGrid .grid-card')).toHaveCount(6);
+  // לחיצה על כרטיס בהשוואה פותחת אותו לעריכה
+  await page.click('[data-close]');
+  await expect(page.locator('#layoutMenu')).toBeHidden();
+  await page.click('#cardGrid .grid-card[data-i="4"][data-side="back"]');
+  await expect.poll(() => page.evaluate(() => [cardIdx, sideKey].join())).toBe('4,back');
+  await expect(page.locator('#cardGrid .grid-card.current')).toHaveCount(1);
+  // חזרה לערימה דרך הכפתור, וההגדרה נשמרת גם בדף ההגדרות
+  await page.click('#layoutBtn');
+  await page.click('.lm-opt[data-v=stack]');
+  await expect(page.locator('#stack')).toBeVisible();
+  await expect(page.locator('#cardGrid')).toBeHidden();
+  expect(await page.evaluate(() => settings.view)).toBe('stack');
+  expect(errors).toEqual([]);
+});
+
 test('מעבר חלק בין אזורים, שלבים ולשוניות הגדרות', async ({ page }) => {
   const errors = await open(page);
   // רושמים כל תנועה שמתחילה (Web Animations), כדי לוודא שהמעבר לא קופץ בבת אחת
