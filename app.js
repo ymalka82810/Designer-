@@ -547,6 +547,62 @@ function fitWorkspace() {
   if (stage.style.getPropertyValue('--maxh') !== v) { stage.style.setProperty('--maxh', v); applyZoom(); }
   sizeGrid();
 }
+// ---------- פס גרירה בין לוח הכלים לכרטיס (במחשב) ----------
+// כמו בפאוורפוינט: גוררים את הפס כדי לתת יותר מקום לכרטיס או לכלים. הגודל נשמר בהגדרות.
+const PANEL_W = { def: 460, min: 340, stageMin: 380 };
+function panelMax() {
+  const lay = document.getElementById('view-edit');
+  const cs = getComputedStyle(lay);
+  const inner = lay.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  return Math.max(PANEL_W.min, inner - PANEL_W.stageMin - 28);
+}
+function applyPanelW() {
+  const w = settings.panelW;
+  if (w) document.documentElement.style.setProperty('--panel-w', w + 'px');
+  else document.documentElement.style.removeProperty('--panel-w');
+}
+function setupSplitter() {
+  const bar = document.getElementById('splitter');
+  const panel = document.querySelector('#view-edit .panel');
+  const setW = w => {
+    w = Math.round(Math.max(PANEL_W.min, Math.min(panelMax(), w)));
+    settings.panelW = Math.abs(w - PANEL_W.def) < 6 ? 0 : w;
+    applyPanelW();
+    fitSoon();
+  };
+  let start = null;
+  bar.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    bar.setPointerCapture(e.pointerId);
+    // האתר מימין לשמאל: הכלים מימין, אז גרירה שמאלה מגדילה אותם
+    start = { x: e.clientX, w: panel.getBoundingClientRect().width };
+    document.body.classList.add('splitting');
+  });
+  bar.addEventListener('pointermove', e => {
+    if (!start) return;
+    const rtl = getComputedStyle(bar.parentElement).direction === 'rtl';
+    setW(start.w + (rtl ? start.x - e.clientX : e.clientX - start.x));
+  });
+  const end = () => {
+    if (!start) return;
+    start = null;
+    document.body.classList.remove('splitting');
+    saveSettings();
+  };
+  bar.addEventListener('pointerup', end);
+  bar.addEventListener('pointercancel', end);
+  bar.addEventListener('dblclick', () => { settings.panelW = 0; applyPanelW(); fitSoon(); saveSettings(); });
+  bar.addEventListener('keydown', e => {
+    const step = e.shiftKey ? 60 : 20;
+    const dir = { ArrowLeft: 1, ArrowRight: -1 }[e.key];
+    if (!dir) return;
+    e.preventDefault();
+    setW(panel.getBoundingClientRect().width + dir * step);
+    saveSettings();
+  });
+}
+
 function setupWorkspace() {
   const ro = new ResizeObserver(fitSoon);
   const stage = document.querySelector('#view-edit .stage');
@@ -554,6 +610,7 @@ function setupWorkspace() {
     .forEach(el => { if (el && el.id !== 'stack' && el.id !== 'cardGrid' && !el.querySelector('#cardRow')) ro.observe(el); });
   deskMQ.addEventListener('change', fitSoon);
   addEventListener('resize', fitSoon);
+  setupSplitter();
   fitWorkspace();
 }
 
@@ -872,7 +929,11 @@ function showStep(name) {
   renderStack();
   if (name === 'text') document.querySelectorAll('#fields textarea').forEach(autoGrow);
   // במחשב לוח הכלים נגלל בתוכו: שלב חדש נפתח מלמעלה
-  if (from >= 0 && to !== from) document.querySelector('.panel').scrollTop = 0;
+  if (from >= 0 && to !== from) {
+    document.querySelector('.panel').scrollTop = 0;
+    const st = document.querySelector(`.panel .step[data-step="${name}"]`);
+    if (st) st.scrollTop = 0;
+  }
   if (from >= 0 && to !== from) slideIn(document.querySelector(`.panel .step[data-step="${name}"]`), to > from ? 'from-left' : 'from-right');
 }
 
@@ -1500,11 +1561,12 @@ function buildTextPos() {
     `<span class="chip-sep"></span>
     <button class="chip move-btn" data-dy="-1" title="להזיז למעלה">▲ למעלה</button>
     <button class="chip move-btn" data-dy="1" title="להזיז למטה">▼ למטה</button>
-    <button class="chip move-btn" data-dy="0" title="חזרה למקום המקורי">למקום</button>`;
+    <button class="chip move-btn" data-dy="0" title="מבטל את ההזזה למעלה ולמטה. טקסט שגררתם נשאר במקומו">באמצע</button>`;
   box.querySelectorAll('.align-btn').forEach(b => (b.onclick = () => { side().align = b.dataset.a; changed(); }));
   document.querySelectorAll('.move-btn').forEach(b => (b.onclick = () => {
     const d = Number(b.dataset.dy), s = side();
-    if (!d) return resetTextPos();
+    // רק מבטל את ההזזה של החצים. מיקומים שהמשתמש גרר ביד לא נמחקים אף פעם
+    if (!d) { if (!s.textDy) return; s.textDy = 0; return changed(); }
     s.textDy = Math.max(-12, Math.min(12, (s.textDy || 0) + d));
     changed();
   }));
@@ -1771,11 +1833,44 @@ function renderSeries() {
 
 // ---------- שמירה ----------
 // הכל נשמר אוטומטית. הכפתור שומר מיד ונותן לדעת שזה נשמר.
-function saveNow() {
+function saveNow(e) {
   state.name = document.getElementById('designName').value;
   touch();
-  if (account === 'guest') toast('במצב אורח העיצוב נמחק כשסוגרים את הדף. כדי לשמור אותו, היכנסו עם Google', 5000);
-  else toast('נשמר ב"העיצובים שלי" ✓');
+  const btn = e && e.currentTarget;
+  const msg = account === 'guest' ? 'נשמר עד שסוגרים את הדף' : 'נשמר ✓';
+  if (btn) bloomFrom(btn, msg); else toast(msg);
+}
+// הודעה קטנה שפורחת מתוך הכפתור עצמו ונעלמת, במקום הודעה בצד המסך
+function bloomFrom(btn, msg) {
+  document.querySelectorAll('.save-bloom').forEach(x => x.remove());
+  const r = btn.getBoundingClientRect();
+  const b = document.createElement('div');
+  b.className = 'save-bloom';
+  b.setAttribute('role', 'status');
+  b.textContent = msg;
+  document.body.appendChild(b);
+  // מעל הכפתור, ואם אין מקום, מתחתיו. לא יוצא מהמסך לצדדים
+  const w = b.offsetWidth, h = b.offsetHeight;
+  const up = r.top > h + 18;
+  const x = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+  const y = up ? r.top - h - 10 : r.bottom + 10;
+  b.style.left = x + 'px';
+  b.style.top = y + 'px';
+  b.style.transformOrigin = `${r.left + r.width / 2 - x}px ${up ? h + 10 : -10}px`;
+  btn.classList.remove('bloomed'); void btn.offsetWidth; btn.classList.add('bloomed');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches || settings.motion === false;
+  const dy = up ? -6 : 6;
+  const a = b.animate(still
+    ? [{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .85 }, { opacity: 0 }]
+    : [
+      { opacity: 0, transform: 'scale(.2)' },
+      { opacity: 1, transform: `translateY(${dy}px) scale(1.06)`, offset: .14 },
+      { opacity: 1, transform: `translateY(${dy}px) scale(1)`, offset: .22 },
+      { opacity: 1, transform: `translateY(${dy}px) scale(1)`, offset: .82 },
+      { opacity: 0, transform: `translateY(${dy * 2.5}px) scale(.96)` },
+    ], { duration: 1900, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
+  a.finished.then(() => b.remove(), () => b.remove());
+  setTimeout(() => btn.classList.remove('bloomed'), 700);
 }
 
 // ---------- הצעת עיצוב (רק כשאין עיצוב בצד) ----------
@@ -2693,6 +2788,7 @@ function applySettings(redraw = true) {
   document.body.classList.toggle('view-row', settings.view === 'row');
   document.body.classList.toggle('view-grid', settings.view === 'grid');
   document.body.classList.toggle('no-motion', settings.motion === false);
+  applyPanelW();
   if (redraw) { buildColors(); render(); }
 }
 
@@ -2857,8 +2953,6 @@ const SECTION_HTML = {
   },
   text() {
     return setBlock('הזזת טקסט ותמונות', 'מעל הכרטיס יש כפתור עט (עריכה). רק כשהוא דלוק אפשר לגרור טקסט ותמונות ולגעת בטקסט כדי לשנות אותו. כך שום דבר לא זז בטעות.', '') +
-      setBlock('איפוס מיקום הטקסט', 'מחזיר את כל הטקסטים בצד הנוכחי של הכרטיס הנוכחי למקום המקורי שלהם.',
-        '<button class="btn btn-light set-wide" id="resetText">איפוס מיקום הטקסט</button>') +
       setBlock('גופן מהמחשב', 'אפשר להוסיף קובץ גופן (ttf, otf, woff). הוא יופיע ברשימת הגופנים של כל טקסט.',
         '<button class="btn btn-light set-wide" id="addFontBtn">הוספת גופן מהמחשב</button>');
   },
@@ -2952,7 +3046,6 @@ const SECTION_WIRE = {
     body.querySelectorAll('[data-del]').forEach(b => (b.onclick = () => removeImage(b.dataset.del)));
   },
   text(body) {
-    body.querySelector('#resetText').onclick = () => { resetTextPos(); toast('הטקסט חזר למקום המקורי'); };
     body.querySelector('#addFontBtn').onclick = () => document.getElementById('fontFile').click();
   },
 };
@@ -3309,17 +3402,6 @@ function saveMyTemplate(d) {
   layerRowKey = '';
   render();
   return t;
-}
-function resetTextPos() {
-  const s = side();
-  s.textDy = 0;
-  s.align = 'center';
-  for (const key of fieldKeys(s)) {
-    const f = s.fields[key];
-    delete f.dx;
-    if (isExtra(key) && f.dy0) f.dy = f.dy0; else delete f.dy;
-  }
-  changed();
 }
 
 // ---------- שורות שגוללים לצדדים ----------
@@ -3885,9 +3967,11 @@ function setupInstall() {
     if (!settings.installed) { settings.installed = true; saveSettings(); }
   };
   if (standalone) { markInstalled(); return; }
+  // ההצעה להתקין היא לטלפון ולטאבלט בלבד. במחשב (עכבר) לא מציגים אותה
+  const touchDevice = () => matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine) and (min-width: 901px)').matches;
   addEventListener('appinstalled', markInstalled);
   const offer = async () => {
-    if (settings.installed) return;
+    if (settings.installed || !touchDevice()) return;
     if (navigator.getInstalledRelatedApps) {
       try { if ((await navigator.getInstalledRelatedApps()).length) return markInstalled(); } catch (e) {}
     }

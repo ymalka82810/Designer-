@@ -553,13 +553,39 @@ test('במחשב: הכרטיס והכלים נראים יחד בלי לגלול 
   await page.click('.step-tab[data-step=text]');
   const m = await page.evaluate(() => {
     const r = s => document.querySelector(s).getBoundingClientRect();
-    return { doc: document.documentElement.scrollHeight, h: innerHeight, card: r('#stack').bottom, series: r('.series-bar').bottom, panel: r('.panel').bottom, scrolls: document.querySelector('.panel').scrollHeight > document.querySelector('.panel').clientHeight };
+    return { doc: document.documentElement.scrollHeight, h: innerHeight, card: r('#stack').bottom, series: r('.series-bar').bottom, panel: r('.panel').bottom, scrolls: (st => st.scrollHeight > st.clientHeight)(document.querySelector('.step[data-step=text]')) };
   });
   expect(m.doc).toBeLessThanOrEqual(m.h + 1);
   expect(m.card).toBeLessThanOrEqual(m.h);
   expect(m.series).toBeLessThanOrEqual(m.h);
   expect(m.panel).toBeLessThanOrEqual(m.h);
   expect(m.scrolls).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('במחשב: פס הגרירה משנה את רוחב לוח הכלים, ולחיצה כפולה מחזירה', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'רק במחשב');
+  const errors = await open(page);
+  await expect(page.locator('#intro')).toHaveCount(0, { timeout: 8000 });
+  const w0 = await page.locator('.panel').evaluate(e => e.getBoundingClientRect().width);
+  const b = await page.locator('#splitter').boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x - 100, b.y + b.height / 2, { steps: 4 });
+  await page.mouse.up();
+  const w1 = await page.locator('.panel').evaluate(e => e.getBoundingClientRect().width);
+  expect(w1).toBeGreaterThan(w0 + 60);
+  await page.locator('#splitter').dblclick();
+  await expect.poll(() => page.locator('.panel').evaluate(e => Math.round(e.getBoundingClientRect().width))).toBe(Math.round(w0));
+  await expect(page.locator('#installBtn')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('שמירה: "נשמר" פורח מהכפתור', async ({ page }) => {
+  const errors = await open(page);
+  await page.click('#saveBtn2');
+  await expect(page.locator('.save-bloom')).toBeVisible();
+  await expect(page.locator('#toast')).toBeHidden();
   expect(errors).toEqual([]);
 });
 

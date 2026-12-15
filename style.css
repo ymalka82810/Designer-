@@ -1880,3 +1880,72 @@ body.landing-open { overflow: hidden; }
 .fold-ico.fold-tent::after { content: ''; position: absolute; left: -1px; right: -1px; top: 50%; border-top: 1.6px dashed currentColor; }
 .side-btn[hidden] { display: none !important; }
 .faces-wrap[hidden] { display: none !important; }
+/* ====== שבעה תיקונים (2026-12-15) ====== */
+
+/* שמירה: "נשמר" פורח מתוך הכפתור עצמו (bloomFrom ב-app.js) */
+.save-bloom {
+  position: fixed; z-index: 200; pointer-events: none;
+  padding: 7px 16px; border-radius: 999px; white-space: nowrap;
+  background: var(--orange); color: #fff; font-weight: 700; font-size: 15px;
+  box-shadow: var(--glow), var(--shadow-lift);
+}
+.bloomed { animation: save-ring .65s var(--ease); }
+@keyframes save-ring {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--orange) 55%, transparent); }
+  100% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--orange) 0%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .bloomed { animation: none; } }
+body.no-motion .bloomed { animation: none; }
+
+/* פס הגרירה בין הכלים לכרטיס: רק במחשב */
+.splitter { display: none; }
+@media (min-width: 901px) {
+  body.desk-fit #view-edit.layout { gap: 0; }
+  body.desk-fit .panel { flex: 0 0 clamp(340px, var(--panel-w, 460px), calc(100% - 408px)); }
+  body.desk-fit .stage { flex: 1 1 0; min-width: 0; }
+  body.desk-fit .splitter {
+    display: flex; align-items: center; justify-content: center;
+    flex: 0 0 28px; align-self: stretch; cursor: col-resize; touch-action: none;
+    position: relative; z-index: 7; outline: none;
+  }
+  .splitter i {
+    width: 6px; height: 56px; border-radius: 6px;
+    background: color-mix(in srgb, var(--peach) 55%, transparent);
+    transition: background .2s, height .25s var(--ease), box-shadow .2s;
+  }
+  .splitter:hover i, .splitter:focus-visible i, body.splitting .splitter i {
+    background: var(--orange); height: 96px; box-shadow: var(--glow);
+  }
+  body.splitting, body.splitting * { cursor: col-resize !important; user-select: none !important; }
+}
+
+/* ההצעה להתקין באפליקציה בטלפון לא מוצגת במחשב */
+@media (min-width: 901px) and (any-pointer: fine) {
+  .install-btn { display: none !important; }
+}
+
+/* במחשב: שורת האזורים למעלה (עיצוב, העיצובים שלי, פח) בגודל רגיל ולא עבה */
+@media (min-width: 901px) {
+  .tabs { padding: 3px; gap: 2px; }
+  .tab { font-size: 16px; padding: 5px 16px; line-height: 1.4; }
+  .tab .count { font-size: 13px; min-width: 20px; padding: 0 6px; }
+  .tab.active { box-shadow: 0 2px 8px color-mix(in srgb, var(--orange) 28%, transparent); }
+  body.desk-fit .top { padding-top: 12px; }
+  body.desk-fit .top h1 { font-size: 28px; }
+}
+
+/* במחשב: לשוניות השלבים נשארות מעוגלות. הגלילה קורית בתוך לוח השלב, מתחת ללשוניות,
+   כך ששום דבר לא עובר מאחורי הפינות שלהן ולא גורם להן להיראות מרובעות */
+@media (min-width: 901px) {
+  body.desk-fit .panel { overflow: hidden; padding-top: 6px; }
+  body.desk-fit .panel > .step {
+    flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    scrollbar-width: thin; scrollbar-color: var(--peach) transparent;
+  }
+  body.desk-fit .panel > .step::-webkit-scrollbar { width: 8px; }
+  body.desk-fit .panel > .step::-webkit-scrollbar-thumb { background: var(--peach); border-radius: 8px; }
+  body.desk-fit .step-tabs { position: relative; }
+}
+
+/* הגדרות > התמונות שלי: רווח בין כפתור ההעלאה לבין מה שמתחתיו */
+.set-wide + .empty, .set-wide + .img-grid { margin-top: 14px; }
