@@ -1,31 +1,85 @@
 rules_version = '2';
 
 // כל משתמש רואה ומשנה רק את הנתונים שלו, תחת users/{uid}. אורחים לא נוגעים בענן בכלל.
+// שיתוף: בעל העיצוב יוצר הזמנה ב-shares/{owner}__{designId}__{email}. רק אחרי שהמוזמן מאשר (status 'accepted')
+// הוא יכול לקרוא את העיצוב, להגיב עליו (תפקיד comment או edit) ולשנות אותו (תפקיד edit).
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function verified() { return signedIn() && request.auth.token.email != null && request.auth.token.email_verified == true; }
+    function sharePath(owner, designId) {
+      return /databases/$(database)/documents/shares/$(owner + '__' + designId + '__' + myEmail());
+    }
+    // ההזמנה של המשתמש הנוכחי לעיצוב הזה, אם קיימת ואושרה
+    function accepted(owner, designId) {
+      return verified() && exists(sharePath(owner, designId)) && get(sharePath(owner, designId)).data.status == 'accepted';
+    }
+    function shareRole(owner, designId) { return get(sharePath(owner, designId)).data.role; }
+
     match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, write: if signedIn() && request.auth.uid == uid;
 
       match /designs/{designId} {
-        allow read, delete: if request.auth != null && request.auth.uid == uid;
-        allow create, update: if request.auth != null && request.auth.uid == uid
+        allow read: if (signedIn() && request.auth.uid == uid) || accepted(uid, designId);
+        allow delete: if signedIn() && request.auth.uid == uid;
+        allow create: if signedIn() && request.auth.uid == uid
           && request.resource.data.json is string
           && request.resource.data.json.size() < 900000;
+        allow update: if request.resource.data.json is string
+          && request.resource.data.json.size() < 900000
+          && ((signedIn() && request.auth.uid == uid)
+            // שותף עם הרשאת עריכה: משנה רק את העיצוב עצמו, לא מעביר לפח
+            || (accepted(uid, designId) && shareRole(uid, designId) == 'edit'
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['json', 'updated'])));
+
+        // תגובות על העיצוב
+        match /comments/{commentId} {
+          allow read: if (signedIn() && request.auth.uid == uid) || accepted(uid, designId);
+          allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+            && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
+            && (request.auth.uid == uid || (accepted(uid, designId) && shareRole(uid, designId) in ['comment', 'edit']));
+          allow delete: if signedIn() && (request.auth.uid == uid || resource.data.uid == request.auth.uid);
+        }
       }
 
       match /images/{imageId} {
-        allow read, write: if request.auth != null && request.auth.uid == uid;
+        allow read, write: if signedIn() && request.auth.uid == uid;
         match /parts/{part} {
-          allow read, write: if request.auth != null && request.auth.uid == uid;
+          allow read, write: if signedIn() && request.auth.uid == uid;
         }
       }
 
       match /fonts/{fontId} {
-        allow read, write: if request.auth != null && request.auth.uid == uid;
+        allow read, write: if signedIn() && request.auth.uid == uid;
         match /parts/{part} {
-          allow read, write: if request.auth != null && request.auth.uid == uid;
+          allow read, write: if signedIn() && request.auth.uid == uid;
         }
       }
+    }
+
+    // הזמנות לשיתוף
+    match /shares/{shareId} {
+      // בעל העיצוב רואה את ההזמנות ששלח, והמוזמן רואה את ההזמנות שלו
+      allow read: if signedIn() && (resource.data.owner == request.auth.uid || (verified() && resource.data.email == myEmail()));
+      // רק בעל העיצוב יוצר הזמנה, והמזהה בנוי מהבעלים, העיצוב והמייל
+      allow create: if signedIn() && request.resource.data.owner == request.auth.uid
+        && shareId == request.auth.uid + '__' + request.resource.data.designId + '__' + request.resource.data.email
+        && request.resource.data.email is string && request.resource.data.email == request.resource.data.email.lower()
+        && request.resource.data.role in ['view', 'comment', 'edit']
+        && request.resource.data.status == 'pending'
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid)/designs/$(request.resource.data.designId));
+      // הבעלים משנה הרשאה או שם. המוזמן רק מאשר או דוחה
+      allow update: if signedIn() && (
+        (resource.data.owner == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'designName', 'ownerName'])
+          && request.resource.data.role in ['view', 'comment', 'edit'])
+        || (verified() && resource.data.email == myEmail()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'uid', 'name', 'answered'])
+          && request.resource.data.status in ['accepted', 'declined']
+          && request.resource.data.uid == request.auth.uid));
+      // הבעלים מבטל שיתוף, והמוזמן יכול לצאת ממנו
+      allow delete: if signedIn() && (resource.data.owner == request.auth.uid || (verified() && resource.data.email == myEmail()));
     }
   }
 }

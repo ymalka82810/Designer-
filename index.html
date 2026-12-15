@@ -11,7 +11,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="כרטיסים">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=20261215084128">
+  <link rel="stylesheet" href="style.css?v=20261215084811">
   <!-- ספריית Firebase גדולה: מתחילים להוריד אותה מיד, במקביל לשאר הדף -->
   <link rel="preload" href="vendor/firebase-13.5.0.js" as="script">
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
@@ -39,6 +39,8 @@
   <!-- אזור 1: עיצוב -->
   <main id="view-edit" class="view layout">
     <section class="panel">
+      <!-- כשפותחים עיצוב שמישהו שיתף: של מי הוא ומה מותר -->
+      <div id="sharedBar" class="shared-bar" hidden></div>
       <!-- שלבי העריכה כלשוניות: רואים שלב אחד בכל פעם, והכרטיס נשאר מול העיניים -->
       <nav class="step-tabs" id="stepTabs">
         <button class="step-tab" data-step="kind"><span class="num">1</span>סוג וגודל</button>
@@ -103,6 +105,11 @@
           <button id="share" class="btn btn-main btn-share">שליחה בוואטסאפ</button>
           <button id="download" class="btn btn-light btn-big-light">הורדה</button>
         </div>
+        <div class="share-line">
+          <div class="label-line">שיתוף עם אנשים</div>
+          <p class="hint-small">מזמינים בני משפחה או חברים לצפות, להגיב או לערוך יחד.</p>
+          <button id="shareDesign" class="btn btn-light btn-big-light btn-people">שיתוף העיצוב</button>
+        </div>
         <div class="label-line">הדפסה</div>
         <div id="printScopeBox">
           <div class="hint-small">מה להדפיס</div>
@@ -136,6 +143,8 @@
         <button id="modeBtn" class="mode-btn" data-label="עריכה" aria-pressed="false" title="מעבר למצב עריכה על הכרטיס" aria-label="מעבר למצב עריכה על הכרטיס"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z"/><path d="M13.5 7l3.5 3.5"/></svg><span class="mode-label">עריכה</span></button>
         <!-- פריסת הכרטיסים: ערימה, שורה, או השוואה של כמה כרטיסים זה לצד זה -->
         <button id="layoutBtn" class="round-btn tool-btn layout-btn" data-label="פריסה" title="פריסת הכרטיסים והשוואה" aria-label="פריסת הכרטיסים והשוואה" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="7" height="9" rx="1.6"/><rect x="13.5" y="4" width="7" height="9" rx="1.6"/><path d="M4 17.5h16M4 20.5h10"/></svg></button>
+        <!-- תגובות: מופיע רק בעיצוב משותף -->
+        <button id="commentsBtn" class="round-btn tool-btn comments-btn" data-label="תגובות" title="תגובות" aria-label="תגובות" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5z"/><path d="M8 8.5h8M8 11.5h5"/></svg><span class="cm-count" hidden></span></button>
         <div id="savedNote" class="saved-note">נשמר ✓</div>
         <div id="layoutMenu" class="layout-menu" hidden role="dialog" aria-label="פריסת הכרטיסים"></div>
       </div>
@@ -180,6 +189,8 @@
       <button id="newDesign2" class="btn btn-main btn-inline">+ עיצוב חדש</button>
     </div>
     <p class="hint">כל עיצוב נשמר כאן אוטומטית. לחיצה על כרטיס פותחת אותו לעריכה.</p>
+    <!-- הזמנות לשיתוף שמחכות לאישור -->
+    <div id="inviteBox" class="invite-box" hidden></div>
     <div class="backup-box">
       <div>
         <b>גיבוי</b>
@@ -193,6 +204,11 @@
     </div>
     <p id="mineEmpty" class="empty" hidden>עוד אין עיצובים שמורים. כל שינוי בעיצוב נשמר כאן מעצמו.</p>
     <div id="mineList" class="gallery"></div>
+    <!-- עיצובים שאנשים אחרים שיתפו איתי ואישרתי -->
+    <div id="sharedBox" class="shared-box" hidden>
+      <h3 class="sub-head">משותפים איתי</h3>
+      <div id="sharedList" class="gallery"></div>
+    </div>
   </main>
 
   <!-- אזור 3: פח -->
@@ -307,10 +323,10 @@
       });
     })();
   </script>
-  <script src="firebase-config.js?v=20261215084128"></script>
-  <script src="cloud.js?v=20261215084128"></script>
-  <script src="fonts.js?v=20261215084128"></script>
-  <script src="templates.js?v=20261215084128"></script>
-  <script src="app.js?v=20261215084128"></script>
+  <script src="firebase-config.js?v=20261215084811"></script>
+  <script src="cloud.js?v=20261215084811"></script>
+  <script src="fonts.js?v=20261215084811"></script>
+  <script src="templates.js?v=20261215084811"></script>
+  <script src="app.js?v=20261215084811"></script>
 </body>
 </html>

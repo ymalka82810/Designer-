@@ -6,6 +6,9 @@
 //   users/{uid}/fonts/{id}/parts/{i}  { data } (חלקים של קובץ הגופן, כי מסמך מוגבל ל-1MB)
 //   users/{uid}/images/{id}           { name, type, ar, parts, size, created } (תמונות וציורים שהעלו לכרטיסים)
 //   users/{uid}/images/{id}/parts/{i} { data }
+//   users/{uid}/designs/{id}/comments/{cid}  { uid, name, text, created, card, side } (תגובות על עיצוב)
+//   shares/{owner}__{designId}__{email}       { owner, ownerName, ownerEmail, designId, designName, email, role, status, uid, name, created }
+//     role: 'view' צפייה, 'comment' צפייה ותגובות, 'edit' עריכה. status: 'pending' עד שהמוזמן מאשר, 'accepted', 'declined'
 
 // האם לזכור את הכניסה בין ביקורים. רק הכניסה עצמה נזכרת, לא העיצובים.
 // false = צריך להיכנס עם גוגל מחדש בכל פעם שפותחים את האתר.
@@ -138,6 +141,49 @@ const Cloud = (() => {
     await fb.deleteDoc(fb.doc(imagesCol(), id));
   }
 
+  // ---------- שיתוף ----------
+  const sharesCol = () => fb.collection(db, 'shares');
+  const myEmail = () => (user && user.email || '').toLowerCase();
+  const shareId = (owner, designId, email) => `${owner}__${designId}__${email}`;
+  const listOf = snap => snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  // ההזמנות ששלחתי (לכל העיצובים שלי)
+  const myShares = async () => listOf(await fb.getDocs(fb.query(sharesCol(), fb.where('owner', '==', user.uid))));
+  // ההזמנות שקיבלתי
+  const myInvites = async () => myEmail() ? listOf(await fb.getDocs(fb.query(sharesCol(), fb.where('email', '==', myEmail())))) : [];
+  // מעקב חי: ההזמנות ששלחתי ושקיבלתי מתעדכנות לבד (אישור, הרשאה חדשה, ביטול)
+  const watchMyShares = (fn, onErr) => fb.onSnapshot(fb.query(sharesCol(), fb.where('owner', '==', user.uid)), s => fn(listOf(s)), onErr);
+  const watchInvites = (fn, onErr) => fb.onSnapshot(fb.query(sharesCol(), fb.where('email', '==', myEmail())), s => fn(listOf(s)), onErr);
+  async function invite(design, designName, email, role) {
+    email = email.trim().toLowerCase();
+    const id = shareId(user.uid, design.id, email);
+    const data = { owner: user.uid, ownerName: user.displayName || '', ownerEmail: user.email || '', designId: design.id, designName,
+      email, role, status: 'pending', uid: null, name: '', created: Date.now() };
+    await fb.setDoc(fb.doc(sharesCol(), id), data);
+    return { id, ...data };
+  }
+  const setShareRole = (id, role) => fb.updateDoc(fb.doc(sharesCol(), id), { role });
+  const removeShare = id => fb.deleteDoc(fb.doc(sharesCol(), id));
+  const answerInvite = (id, yes) => fb.updateDoc(fb.doc(sharesCol(), id),
+    { status: yes ? 'accepted' : 'declined', uid: user.uid, name: user.displayName || '', answered: Date.now() });
+  // עיצוב של מישהו אחר ששותף איתי
+  async function loadShared(owner, designId) {
+    const s = await fb.getDoc(fb.doc(db, 'users', owner, 'designs', designId));
+    return s.exists() ? JSON.parse(s.data().json) : null;
+  }
+  // שותף עם הרשאת עריכה שומר רק את העיצוב עצמו (לא מוחק, לא מעביר לפח)
+  const saveShared = (owner, d) => fb.updateDoc(fb.doc(db, 'users', owner, 'designs', d.id), { json: JSON.stringify(d), updated: d.updated || Date.now() });
+  // מעקב חי אחרי עיצוב משותף: כשמישהו אחר משנה אותו, מקבלים את הגרסה החדשה
+  const watchDesign = (owner, designId, fn) => fb.onSnapshot(fb.doc(db, 'users', owner, 'designs', designId),
+    s => { if (s.exists() && !s.metadata.hasPendingWrites) { try { fn(JSON.parse(s.data().json)); } catch (e) {} } }, () => {});
+
+  // ---------- תגובות ----------
+  const commentsCol = (owner, designId) => fb.collection(db, 'users', owner, 'designs', designId, 'comments');
+  const watchComments = (owner, designId, fn, onErr = () => {}) => fb.onSnapshot(commentsCol(owner, designId),
+    snap => fn(listOf(snap).sort((a, b) => a.created - b.created)), onErr);
+  const addComment = (owner, designId, c) => fb.addDoc(commentsCol(owner, designId),
+    { uid: user.uid, name: user.displayName || user.email || '', text: c.text, card: c.card ?? null, side: c.side || null, created: Date.now() });
+  const deleteComment = (owner, designId, id) => fb.deleteDoc(fb.doc(commentsCol(owner, designId), id));
+
   async function getMeta() {
     const s = await fb.getDoc(userDoc());
     return s.exists() ? s.data() : {};
@@ -147,6 +193,8 @@ const Cloud = (() => {
   return {
     configured, start, signIn, signOut, loadDesigns, saveDesign, deleteDesign, saveFont, loadFonts, getMeta, setMeta,
     saveImage, loadImages, deleteImage,
+    myShares, myInvites, watchMyShares, watchInvites, invite, setShareRole, removeShare, answerInvite, loadShared, saveShared, watchDesign,
+    watchComments, addComment, deleteComment,
     get user() { return user; },
     get auth() { return auth; },
   };
