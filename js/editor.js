@@ -1,0 +1,1020 @@
+// העורך: אזורים, חלונות אישור, בניית שלבי העריכה, סדרות, החלפת צדדים, שמירה והצעת עיצוב.
+// חלק מקוד האתר (לפני כן app.js אחד). כל הקבצים חולקים את אותם משתנים גלובליים, ונטענים לפי הסדר ב-index.html.
+
+// ---------- אזורים (לשוניות) ----------
+// כל מעבר בין אזורים נרשם בהיסטוריה, כך שכפתור "חזרה" של הטלפון חוזר לאזור הקודם
+function showView(name, anim, fromHistory) {
+  if (name === 'settings' && currentView !== 'settings') viewBeforeSettings = currentView;
+  if (!fromHistory && name !== currentView) history.pushState({ view: name }, '', location.hash);
+  // כל מעבר בין אזורים מחליק פנימה בעדינות: לפי סדר הלשוניות, וההגדרות עולות מלמטה
+  if (!anim && name !== currentView) {
+    const a = VIEW_ORDER.indexOf(currentView), b = VIEW_ORDER.indexOf(name);
+    anim = a < 0 || b < 0 ? 'rise' : b > a ? 'from-left' : 'from-right';
+  }
+  const changed = name !== currentView;
+  currentView = name;
+  const token = showView.token = (showView.token || 0) + 1;
+  for (const t of document.querySelectorAll('.tab')) t.classList.toggle('active', t.dataset.view === name);
+  document.getElementById('accountBtn').classList.toggle('active', name === 'settings');
+  setAccountTitle();
+  const oldEl = changed ? document.querySelector('.view:not([hidden])') : null;
+  const swap = fade => {
+    if (token !== showView.token) return;   // בינתיים נבחר אזור אחר
+    if (name !== 'edit') closeLayerPanel();
+    for (const v of document.querySelectorAll('.view')) { v.getAnimations().forEach(a => a.cancel()); v.hidden = v.id !== 'view-' + name; }
+    // בהגדרות מסתירים את פס האזורים: חוזרים בלחיצה על כפתור המשתמש (שמראה אז עט)
+    document.body.classList.toggle('in-settings', name === 'settings');
+    if (name === 'settings') buildSettingsPage();
+    if (name === 'mine' || name === 'trash') renderGallery(name);
+    if (name === 'edit') { render(); fitSoon(); }
+    updateCounts();
+    syncLoc();
+    window.scrollTo(0, 0);
+    if (oldEl) slideIn(document.getElementById('view-' + name), anim);
+  };
+  if (oldEl && oldEl.id !== 'view-' + name) fadeOut(oldEl).then(swap); else swap();
+}
+
+function setAccountTitle() {
+  const back = { edit: 'לעיצוב', mine: 'לעיצובים שלי', trash: 'לפח' }[viewBeforeSettings] || 'לעיצוב';
+  const t = currentView === 'settings' ? `חזרה ${back}` : 'חשבון והגדרות';
+  const btn = document.getElementById('accountBtn');
+  btn.title = t; btn.setAttribute('aria-label', t);
+}
+
+function updateCounts() {
+  document.getElementById('countMine').textContent = designs.filter(d => !d.deleted).length;
+  document.getElementById('countTrash').textContent = designs.filter(d => d.deleted).length;
+}
+
+function designName(d) {
+  if (d.name && d.name.trim()) return d.name.trim();
+  const f = d.cards[0].sides.front.fields;
+  const first = (f.title.text || f.body.text || '').split('\n')[0].trim();
+  return first || 'ללא שם';
+}
+function formatDate(ts) {
+  return new Date(ts).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+async function renderGallery(which) {
+  const mine = which === 'mine';
+  const box = document.getElementById(mine ? 'mineList' : 'trashList');
+  const list = designs
+    .filter(d => (mine ? !d.deleted : d.deleted))
+    .sort((a, b) => (mine ? b.updated - a.updated : b.deleted - a.deleted));
+  await fontsReady(list);
+  box.innerHTML = '';
+  document.getElementById(mine ? 'mineEmpty' : 'trashEmpty').hidden = list.length > 0;
+  if (!mine) document.getElementById('emptyTrash').hidden = list.length === 0;
+  for (const d of list) {
+    const item = document.createElement('div');
+    item.className = 'gitem' + (mine && d.id === state.id ? ' current' : '');
+    const daysLeft = d.deleted ? Math.max(1, Math.ceil(TRASH_DAYS - (Date.now() - d.deleted) / 864e5)) : 0;
+    const c0 = d.cards[0];
+    const hasBack = !noBack(d, c0);
+    const count = d.cards.length;
+    item.innerHTML = `
+      <div class="gthumb">
+        <div class="gface">${cardSvg(d, c0.sides.front)}</div>
+        ${count > 1 ? `<div class="gface gback">${cardSvg(d, d.cards[1].sides.front)}</div>` :
+          hasBack ? `<div class="gface gback">${cardSvg(d, c0.sides.back)}</div>` : ''}
+        ${count > 1 ? `<span class="series-badge">סדרה · ${count} כרטיסים</span>` : ''}
+      </div>
+      <div class="gname">${escapeXml(designName(d))}</div>
+      <div class="gmeta">${escapeXml(kindOf(d).name)} · ${escapeXml(sizeOf(d).name)}${hasBack ? ' · פנים וגב' : ''}</div>
+      <div class="gmeta">${mine ? 'עודכן ' + formatDate(d.updated) : `יימחק לגמרי בעוד ${daysLeft} ימים`}</div>
+      <div class="gbtns"></div>`;
+    const btns = item.querySelector('.gbtns');
+    const add = (label, cls, fn) => {
+      const b = document.createElement('button');
+      b.className = 'btn btn-small ' + cls;
+      b.textContent = label;
+      b.onclick = e => fn(e.currentTarget);
+      btns.appendChild(b);
+    };
+    const people = mine ? sharesOf(d.id).filter(x => x.status !== 'declined').length : 0;
+    if (people) item.querySelector('.gthumb').insertAdjacentHTML('beforeend', `<span class="share-badge">${ICON_PEOPLE} משותף עם ${people}</span>`);
+    if (mine) {
+      item.querySelector('.gthumb').onclick = () => openDesign(d.id);
+      add('פתיחה', '', () => openDesign(d.id));
+      if (account === 'user') add('שיתוף', 'btn-light', () => openShareSheet(d));
+      add('שכפול', 'btn-light', () => duplicateDesign(d.id));
+      add('לפח', 'btn-danger', () => confirmThen({
+        title: 'להעביר את העיצוב לפח?', text: `"${designName(d)}" יעבור לפח, ואפשר לשחזר אותו משם במשך ${TRASH_DAYS} יום.`, ok: 'להעביר לפח', danger: true,
+      }, () => trashDesign(d.id)));
+    } else {
+      add('שחזור', '', () => restoreDesign(d.id));
+      add('מחיקה לצמיתות', 'btn-danger', () => confirmThen({
+        title: 'למחוק לצמיתות?', text: `"${designName(d)}" יימחק לגמרי, ולא יהיה אפשר להחזיר אותו.`, ok: 'למחוק לצמיתות', danger: true,
+      }, () => deleteForever(d.id)));
+    }
+    box.appendChild(item);
+  }
+  if (mine) { renderInvites(); renderSharedList(); }
+}
+
+function refreshGallery(which, ...changed) {
+  persist(...changed);
+  renderGallery(which);
+  updateCounts();
+}
+
+function openDesign(id) {
+  state = designs.find(x => x.id === id) || state;
+  setSharedCtx(null);
+  sideKey = 'front';
+  cardIdx = 0;
+  buildEditor();
+  resetHistory();
+  showView('edit');
+}
+
+function duplicateDesign(id) {
+  const copy = structuredClone(designs.find(x => x.id === id));
+  Object.assign(copy, { id: newId(), created: Date.now(), updated: Date.now(), deleted: null, saved: true });
+  designs.unshift(copy);
+  refreshGallery('mine', copy);
+  toast('נוצר עותק');
+}
+
+function trashDesign(id) {
+  const d = designs.find(x => x.id === id);
+  d.deleted = Date.now();
+  if (state.id === id) { state = newDesign(); resetHistory(); }
+  refreshGallery('mine', d);
+  toast('העיצוב הועבר לפח. אפשר לשחזר אותו משם');
+}
+
+function restoreDesign(id) {
+  const d = designs.find(x => x.id === id);
+  d.deleted = null;
+  refreshGallery('trash', d);
+  toast('העיצוב חזר ל"העיצובים שלי"');
+}
+
+function deleteForever(id) {
+  designs = designs.filter(x => x.id !== id);
+  removeFromCloud([id]);
+  refreshGallery('trash');
+  toast('נמחק לצמיתות');
+}
+
+// ---------- חלון אישור ----------
+// לפני פעולה שמוחקת או משנה הרבה: חלון בעיצוב האתר עם "אישור" ו"ביטול". מחזיר true אם אישרו.
+function ask({ title, text = '', ok = 'אישור', cancel = 'ביטול', danger = false, alt = '' }) {
+  return new Promise(resolve => {
+    const el = document.getElementById('dialog');
+    el.querySelector('.dlg-title').textContent = title;
+    el.querySelector('.dlg-text').textContent = text;
+    el.querySelector('.dlg-text').hidden = !text;
+    const okB = el.querySelector('.dlg-ok'), noB = el.querySelector('.dlg-cancel'), altB = el.querySelector('.dlg-alt');
+    okB.textContent = ok;
+    altB.textContent = alt;
+    altB.hidden = !alt;
+    noB.textContent = cancel;
+    okB.className = 'btn btn-big-light dlg-ok ' + (danger ? 'btn-danger-strong' : 'btn-main');
+    el.classList.toggle('danger', danger);
+    const back = document.activeElement;
+    el.hidden = false;
+    okB.focus({ preventScroll: true });
+    const key = e => { if (e.key === 'Escape') done(false); };
+    const done = v => {
+      el.hidden = true;
+      document.removeEventListener('keydown', key);
+      okB.onclick = noB.onclick = altB.onclick = el.onclick = null;
+      if (back && back.focus) back.focus({ preventScroll: true });
+      resolve(v);
+    };
+    document.addEventListener('keydown', key);
+    okB.onclick = () => done(true);
+    altB.onclick = () => done('alt');
+    noB.onclick = () => done(false);
+    el.onclick = e => { if (e.target === el) done(false); };
+  });
+}
+async function confirmThen(opts, fn) {
+  if (await ask(opts)) fn();
+}
+
+// ---------- בניית העורך ----------
+// ---------- רכיבי בחירה בעיצוב האתר ----------
+// תפריט נפתח: כפתור שמראה את הבחירה, ורשימה שנפתחת מתחתיו
+function dropdown(el, options, value, onChange) {
+  const cur = options.find(o => o.value === value) || options[0];
+  el.classList.add('dd');
+  el.innerHTML = `<button type="button" class="dd-btn">${cur.html || escapeXml(cur.label)}<span class="dd-arrow"></span></button>
+    <div class="dd-menu" hidden>${options.map(o =>
+      `<button type="button" class="dd-item${o.value === value ? ' active' : ''}" data-v="${escapeXml(o.value)}">${o.html || escapeXml(o.label)}</button>`).join('')}</div>`;
+  const menu = el.querySelector('.dd-menu');
+  el.querySelector('.dd-btn').onclick = e => {
+    e.stopPropagation();
+    const open = menu.hidden;
+    closeDropdowns();
+    menu.hidden = !open;
+    el.classList.toggle('open', open);
+  };
+  menu.querySelectorAll('.dd-item').forEach(b => (b.onclick = e => {
+    e.stopPropagation();
+    closeDropdowns();
+    onChange(b.dataset.v);
+  }));
+}
+function closeDropdowns() {
+  document.querySelectorAll('.dd-menu').forEach(m => (m.hidden = true));
+  document.querySelectorAll('.dd.open').forEach(d => d.classList.remove('open'));
+}
+document.addEventListener('click', closeDropdowns);
+
+function sizeIcon(sz) {
+  const scale = 26 / Math.max(sz.mm[0], sz.mm[1]);
+  return `<span class="size-ico" style="width:${sz.mm[0] * scale}px;height:${sz.mm[1] * scale}px"></span>`;
+}
+
+function buildSizePicker() {
+  const cur = customSize(state);
+  const opts = [...SIZES, cur].map(sz => ({
+    value: sz.id,
+    label: sz.id === 'custom' ? `גודל אחר (${sz.mm[0] / 10}×${sz.mm[1] / 10})` : sz.name,
+    html: `${sizeIcon(sz)}<span class="dd-text"><b>${sz.id === 'custom' ? 'גודל אחר' : sz.name}</b><small>${sz.id === 'custom' && state.size !== 'custom' ? 'כל מידה במילימטרים' : `${sz.mm[0] / 10}×${sz.mm[1] / 10} ס"מ${sz.note ? ' · ' + sz.note : ''}`}</small></span>`,
+  }));
+  dropdown(document.getElementById('sizePicker'), opts, state.size, v => {
+    if (v === 'custom') return openCustomSize();
+    state.size = v; changed();
+  });
+}
+
+function buildSelects() {
+  const kbox = document.getElementById('kindPicker');
+  kbox.innerHTML = KINDS.map(k => `<button class="chip kind-chip" data-id="${k.id}">${k.name}</button>`).join('');
+  kbox.querySelectorAll('.kind-chip').forEach(b => (b.onclick = () => {
+    const oldKind = kindOf(state);
+    const kind = KINDS.find(k => k.id === b.dataset.id);
+    // טקסט בפנים שלא שונה מהדוגמה מתחלף בדוגמה של הסוג החדש
+    for (const c of state.cards) {
+      const front = c.sides.front.fields;
+      FIELD_KEYS.forEach((key, i) => {
+        if (front[key].text === oldKind.texts[i]) front[key].text = kind.texts[i];
+      });
+    }
+    state.kind = kind.id;
+    state.size = kind.size;
+    // חד צדדי או דו צדדי לפי הסוג, רק כשאין עדיין כלום בגב
+    if (!state.cards.some(c => !sideIsEmpty(c.sides.back))) { if (kind.oneSided) state.oneSided = true; else delete state.oneSided; }
+    if (kind.fold) { state.fold = kind.fold; delete state.oneSided; } else if (oldKind.fold && state.fold === oldKind.fold) delete state.fold;
+    if (state.oneSided) sideKey = 'front';
+    buildFields();
+    changed();
+  }));
+
+  const fbox = document.getElementById('faces');
+  fbox.innerHTML = [['2', 'דו צדדי', 'פנים וגב'], ['1', 'חד צדדי', 'רק פנים']].map(([v, l, sm]) =>
+    `<button class="chip faces-btn" data-faces="${v}"><span class="faces-ico faces-${v}"></span>${l}<small>${sm}</small></button>`).join('');
+  fbox.querySelectorAll('.faces-btn').forEach(b => (b.onclick = () => setOneSided(b.dataset.faces === '1')));
+
+  const cbox = document.getElementById('corners');
+  cbox.innerHTML = CORNERS.map((c, i) =>
+    `<button class="chip corner-btn" data-c="${i}"><span class="corner-demo" style="border-radius:${i * 6}px"></span>${c.label}</button>`).join('');
+  cbox.querySelectorAll('.corner-btn').forEach(b => (b.onclick = () => { state.corners = Number(b.dataset.c); changed(); }));
+
+  document.querySelectorAll('.side-btn').forEach(b => (b.onclick = () => switchSide(b.dataset.side)));
+}
+
+// חד צדדי או דו צדדי. במעבר לחד צדדי הגב לא נמחק: הוא פשוט לא מוצג, לא מודפס ולא נשלח
+function setOneSided(on) {
+  if (!!state.oneSided === on) return;
+  if (on) state.oneSided = true; else delete state.oneSided;
+  if (on && sideKey === 'back') sideKey = 'front';
+  buildFields();
+  buildColors();
+  changed();
+  if (on && state.cards.some(c => !sideIsEmpty(c.sides.back))) toast('הכרטיס חד צדדי. מה שעיצבתם בגב נשמר, ויחזור אם תבחרו שוב דו צדדי', 4000);
+}
+
+function switchSide(key) {
+  if (!editSides(state).includes(key)) return;
+  sideKey = key;
+  selImg = -1;
+  buildFields();
+  buildColors();
+  render();
+}
+
+// בשורה מוצגים רק עיצובים בסיסיים (ומה שכבר נמצא על הכרטיס). כל השאר בחלון הצף "עוד עיצובים"
+const BASIC_LAYERS = ['ripples', 'sunrise', 'frame', 'arches', 'speckle', 'cornerlines'];
+const ROW_LAYERS = 6;
+let popularIds = BASIC_LAYERS;
+// התבניות שהכי בשימוש יוצאות לשורה. כל עיצוב סופר פעם אחת לכל תבנית שיש בו (בכל כרטיס או צד),
+// ועיצוב ישן שוקל פחות: המשקל יורד בחצי כל 30 יום. מה שחסר עד 6 מתמלא בתבניות הבסיסיות.
+// מחשבים רק כשפותחים עיצוב או נכנסים לחשבון, כדי שהשורה לא תקפוץ בזמן שבוחרים.
+function popularLayers() {
+  const score = {};
+  const now = Date.now();
+  for (const d of designs) {
+    if (d.deleted || !d.cards) continue;
+    const w = Math.pow(0.5, Math.max(0, now - (d.updated || now)) / (30 * 864e5));
+    const used = new Set();
+    for (const c of d.cards) for (const sd of Object.values(c.sides || {})) for (const id of sd.layers || []) used.add(id);
+    for (const id of used) if (LAYERS.some(l => l.id === id)) score[id] = (score[id] || 0) + w;
+  }
+  const order = id => { const b = BASIC_LAYERS.indexOf(id); return b < 0 ? 100 + LAYERS.findIndex(l => l.id === id) : b; };
+  const top = Object.keys(score).sort((a, b) => score[b] - score[a] || order(a) - order(b)).slice(0, ROW_LAYERS);
+  for (const id of BASIC_LAYERS) if (top.length < ROW_LAYERS && !top.includes(id)) top.push(id);
+  return top;
+}
+function tplButton(layer) {
+  const b = document.createElement('button');
+  b.className = 'tpl';
+  b.dataset.id = layer.id;
+  b.innerHTML = `<div class="thumb"></div><span><b class="check">+</b> ${layer.name}</span>
+    <span class="rot-btn" role="button" title="סיבוב העיצוב">⟳</span>`;
+  b.onclick = () => toggleLayer(layer.id);
+  b.querySelector('.rot-btn').onclick = e => { e.stopPropagation(); rotateLayer(layer.id); };
+  return b;
+}
+let layerRowKey = '';
+function buildLayers() {
+  const row = document.getElementById('layerRow');
+  const active = side().layers;
+  const ids = [...popularIds, ...active.filter(id => !popularIds.includes(id))];
+  const key = myTemplates.map(t => t.id).join(',') + '|' + ids.join(',');
+  if (key === layerRowKey && row.childElementCount) return;
+  layerRowKey = key;
+  const keep = row.scrollLeft;
+  row.innerHTML = '';
+  for (const t of myTemplates) row.appendChild(myTplButton(t));
+  for (const id of ids) { const l = LAYERS.find(x => x.id === id); if (l) row.appendChild(tplButton(l)); }
+  const more = document.createElement('button');
+  more.className = 'tpl tpl-more';
+  more.id = 'moreLayers';
+  more.innerHTML = `<div class="thumb more-thumb"><span>${LAYERS.length}</span></div><span>עוד עיצובים ›</span>`;
+  more.onclick = () => openLayerPanel();
+  row.appendChild(more);
+  row.scrollLeft = keep;
+}
+function openLayerPanel() {
+  closeLayoutMenu();
+  const panel = document.getElementById('layerPanel');
+  const body = document.getElementById('layerPanelBody');
+  body.innerHTML = '';
+  if (myTemplates.length) {
+    const tag = document.createElement('div');
+    tag.className = 'lp-tag';
+    tag.textContent = 'התבניות שלי';
+    body.appendChild(tag);
+    const grid = document.createElement('div');
+    grid.className = 'lp-grid';
+    for (const t of myTemplates) grid.appendChild(myTplButton(t));
+    body.appendChild(grid);
+  }
+  const mk = document.createElement('button');
+  mk.className = 'btn btn-light lp-make';
+  mk.textContent = '+ יצירת תבנית משלכם (בהגדרות)';
+  mk.onclick = () => { closeLayerPanel(); openSettings('templates'); };
+  for (const [group, label] of [['tpl', 'תבניות'], ['tex', 'טקסטורות']]) {
+    const tag = document.createElement('div');
+    tag.className = 'lp-tag';
+    tag.textContent = label;
+    body.appendChild(tag);
+    const grid = document.createElement('div');
+    grid.className = 'lp-grid';
+    for (const layer of LAYERS.filter(l => l.group === group)) grid.appendChild(tplButton(layer));
+    body.appendChild(grid);
+  }
+  body.appendChild(mk);
+  panel.hidden = false;
+  document.body.classList.add('layer-panel-open');
+  panel.animate([{ transform: 'translateY(24px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  render();
+}
+function closeLayerPanel() {
+  const panel = document.getElementById('layerPanel');
+  if (panel.hidden) return;
+  panel.hidden = true;
+  document.getElementById('layerPanelBody').innerHTML = '';
+  document.body.classList.remove('layer-panel-open');
+}
+
+// סיבוב ברבע סיבוב בכל לחיצה. עיצוב שלא היה בצד נוסף אליו.
+function rotateLayer(id) {
+  const s = side();
+  if (!s.layers.includes(id)) s.layers.push(id);
+  s.rot = s.rot || {};
+  s.rot[id] = (rotOf(s, id) + 90) % 360;
+  changed();
+}
+
+// לחיצה על עיצוב מוסיפה אותו לצד הנוכחי, ולחיצה נוספת מסירה אותו
+async function toggleLayer(id) {
+  const s = side();
+  if (s.layers.includes(id)) {
+    // הסרת עיצוב בודד בלי שאלה: אפשר להחזיר בלחיצה נוספת או עם ↶. רק "הסרת הכל" שואלת
+    const i = s.layers.indexOf(id);
+    if (i >= 0) s.layers.splice(i, 1);
+  } else s.layers.push(id);
+  changed();
+}
+
+const openFieldOpts = new Set(); // שדות שבהם פתוחה שורת הגופן והגודל
+// ברכות מוכנות: לחיצה כותבת כותרת ותוכן מתאימים, והחתימה נשארת. אפשר לחזור אחורה עם ↶
+function buildReadyTexts() {
+  const list = READY_TEXTS[state.kind] || [];
+  document.getElementById('readyBox').hidden = !list.length;
+  const box = document.getElementById('readyTexts');
+  box.innerHTML = list.map(([name], i) => `<button class="chip" data-i="${i}">${escapeXml(name)}</button>`).join('');
+  box.querySelectorAll('.chip').forEach(b => (b.onclick = () => {
+    const [, title, body] = list[+b.dataset.i];
+    const f = side().fields;
+    f[FIELD_KEYS[0]].text = title;
+    f[FIELD_KEYS[1]].text = body;
+    buildFields();
+    changed();
+  }));
+}
+
+// שדה טקסט שגדל עם הכתיבה, בלי ידית לשינוי גודל
+function autoGrow(ta) {
+  ta.style.height = 'auto';
+  // בשלב מוסתר (למשל אחרי ריענון) אין גובה למדוד: משאירים אוטומטי, וכשהשלב נפתח מחשבים שוב
+  if (ta.scrollHeight) ta.style.height = ta.scrollHeight + 4 + 'px';
+}
+
+function buildFields() {
+  buildReadyTexts();
+  buildQuickFill();
+  buildQrPanel();
+  const box = document.getElementById('fields');
+  box.innerHTML = '';
+  const kind = kindOf(state);
+  const s = side();
+  fieldKeys(s).forEach(key => {
+    const f = s.fields[key];
+    const label = fieldLabel(s, key);
+    const hint0 = isExtra(key) ? '' : kind.hints[FIELD_KEYS.indexOf(key)];
+    const hint = hint0 === label ? '' : hint0;
+    const rows = isExtra(key) ? (f.type === 'title' ? 1 : 3) : FIELD_ROWS[key];
+    const wrap = document.createElement('div');
+    wrap.className = 'field';
+    wrap.dataset.key = key;
+    const open = openFieldOpts.has(key);
+    wrap.innerHTML = `
+      <div class="field-head"><label class="title" for="f-${key}">${label}${hint ? ` <span class="field-hint">${escapeXml(hint)}</span>` : ''}</label>
+        ${isExtra(key) ? '<button class="field-del" title="להסיר את השדה">✕ הסרה</button>' : ''}</div>
+      <div class="field-row">
+        <textarea id="f-${key}" rows="${rows}" placeholder="אפשר להשאיר ריק"></textarea>
+        <button class="aa-btn${open ? ' active' : ''}" title="גופן וגודל">Aa</button>
+      </div>
+      <div class="opts"${open ? '' : ' hidden'}>
+        <div class="font-dd"></div>
+        <button class="size-btn" data-d="-1" title="להקטין">א-</button>
+        <button class="size-btn" data-d="1" title="להגדיל">א+</button>
+      </div>`;
+    const ta = wrap.querySelector('textarea');
+    ta.value = f.text;
+    ta.oninput = () => { f.text = ta.value; autoGrow(ta); changed(); };
+    requestAnimationFrame(() => autoGrow(ta));
+    ta.onfocus = () => {
+      if (focusField !== key) { focusField = key; renderStack(); }
+      setTimeout(() => scrollBelowStage(wrap), 350); // אחרי שהכרטיס הוקטן והמקלדת נפתחה
+    };
+    const del = wrap.querySelector('.field-del');
+    if (del) del.onclick = () => {
+      delete s.fields[key];
+      openFieldOpts.delete(key);
+      if (focusField === key) focusField = null;
+      buildFields();
+      changed();
+    };
+    wrap.querySelector('.aa-btn').onclick = e => {
+      const btn = e.currentTarget, opts = wrap.querySelector('.opts');
+      opts.hidden = !opts.hidden;
+      btn.classList.toggle('active', !opts.hidden);
+      if (opts.hidden) openFieldOpts.delete(key); else openFieldOpts.add(key);
+    };
+
+    const fontOpts = [{ value: '', label: 'גופן של התבנית', html: '<span class="dd-text">גופן של התבנית</span>' },
+      ...allFonts().map(o => ({ value: o.name, label: o.label,
+        html: `<span class="dd-text" style="font-family:'${escapeXml(o.name)}'">${escapeXml(o.label)}</span>` }))];
+    const dd = wrap.querySelector('.font-dd');
+    const setFont = v => { f.font = v || null; dropdown(dd, fontOpts, v, setFont); changed(); };
+    dropdown(dd, fontOpts, f.font || '', setFont);
+
+    wrap.querySelectorAll('.size-btn').forEach(btn => {
+      btn.onclick = () => {
+        const d = Number(btn.dataset.d);
+        f.scale = Math.min(2.5, Math.max(0.4, Math.round(((f.scale || 1) + d * 0.1) * 10) / 10));
+        changed();
+      };
+    });
+    box.appendChild(wrap);
+  });
+  document.querySelectorAll('#addFields [data-t]').forEach(b => (b.onclick = () => addField(b.dataset.t)));
+}
+
+// כותרת או אזור טקסט נוסף בצד הנוכחי. מתחיל ליד השדה המקביל, ואפשר לגרור אותו בעריכה על הכרטיס
+function addField(type) {
+  const s = side();
+  const key = 'x' + Date.now().toString(36);
+  const f = { text: type === 'title' ? 'כותרת נוספת' : 'טקסט נוסף', font: null, scale: 1, type };
+  s.fields[key] = f;
+  const { h } = sizeOf(state);
+  const st = fieldStyle(state, s, key);
+  const same = fieldKeys(s).filter(k => isExtra(k) && s.fields[k].type === type).length;
+  // כותרת נוספת מעל הכותרת, טקסט נוסף מתחת לשורה התחתונה. ההזזה נשמרת כדי ש"למקום" יחזיר לכאן
+  const want = type === 'title' ? fieldStyle(state, s, 'title').y - same * st.size * 1.3
+    : fieldStyle(state, s, 'sign').y + same * st.size * 1.7;
+  const y = Math.max(st.size, Math.min(h - st.size * 0.8, want));
+  f.dy = f.dy0 = Math.round(y - st.y);
+  focusField = key;
+  buildFields();
+  changed();
+  editField(key);
+}
+
+function buildColors() {
+  const box = document.getElementById('colors');
+  box.innerHTML = '';
+  for (const c of TEXT_COLORS) {
+    const b = document.createElement('button');
+    b.className = 'swatch' + (side().color === c ? ' active' : '');
+    b.title = c ? 'צבע לכל הטקסט' : 'הצבעים של התבנית';
+    const pc = x => palColor(state, x);
+    b.style.background = c ? pc(c) : `conic-gradient(${pc(PALETTE.dark)} 0 33%, ${pc(PALETTE.brown)} 0 66%, ${pc(PALETTE.rust)} 0)`;
+    b.onclick = () => { side().color = c; buildColors(); changed(); };
+    box.appendChild(b);
+  }
+}
+
+function buildEditor() {
+  popularIds = popularLayers();
+  layerRowKey = '';
+  buildFields();
+  buildColors();
+  render();
+}
+
+// פלטות צבע לכל העיצוב (כל הכרטיסים והצדדים)
+function buildPalettes() {
+  const box = document.getElementById('palettes');
+  box.innerHTML = allPalettes().map(p => `<button class="palette" data-id="${p.id}" title="${escapeXml(p.name)}">
+    <span class="pal-dots">${['orange', 'rust', 'peach', 'dark'].map(k => `<i style="background:${p.colors[k]}"></i>`).join('')}</span>
+    <span>${escapeXml(p.name)}</span></button>`).join('') +
+    `<button class="palette pal-new" title="יצירת ערכת צבעים משלכם"><span class="pal-plus">+</span><span>ערכה משלי</span></button>`;
+  box.querySelector('.pal-new').onclick = () => { openSettings('colors'); };
+  box.querySelectorAll('.palette[data-id]').forEach(b => (b.onclick = () => {
+    const custom = customPalettes.find(p => p.id === b.dataset.id);
+    state.palette = b.dataset.id;
+    if (custom) state.palColors = { ...custom.colors }; else delete state.palColors;
+    buildColors();
+    changed();
+  }));
+}
+
+// יישור והזזה של הטקסט בצד הנוכחי
+function buildTextPos() {
+  const box = document.getElementById('alignBtns');
+  box.innerHTML = [['right', 'לימין'], ['center', 'באמצע'], ['left', 'לשמאל']]
+    .map(([a, l]) => `<button class="chip align-btn" data-a="${a}"><span class="align-ico a-${a}"><i></i><i></i><i></i></span>${l}</button>`).join('') +
+    `<span class="chip-sep"></span>
+    <button class="chip move-btn" data-dy="-1" title="להזיז למעלה">▲ למעלה</button>
+    <button class="chip move-btn" data-dy="1" title="להזיז למטה">▼ למטה</button>
+    <button class="chip move-btn" data-dy="0" title="מבטל את ההזזה למעלה ולמטה. טקסט שגררתם נשאר במקומו">באמצע</button>`;
+  box.querySelectorAll('.align-btn').forEach(b => (b.onclick = () => { side().align = b.dataset.a; changed(); }));
+  document.querySelectorAll('.move-btn').forEach(b => (b.onclick = () => {
+    const d = Number(b.dataset.dy), s = side();
+    // רק מבטל את ההזזה של החצים. מיקומים שהמשתמש גרר ביד לא נמחקים אף פעם
+    if (!d) { if (!s.textDy) return; s.textDy = 0; return changed(); }
+    s.textDy = Math.max(-12, Math.min(12, (s.textDy || 0) + d));
+    changed();
+  }));
+}
+
+// לחיצה על הכרטיס: אם לחצו על טקסט, פותחים אותו לעריכה
+function onCardTap(e) {
+  if (!editMode) {
+    if (!onCardTap.hinted) { onCardTap.hinted = true; toast('כדי לשנות או להזיז טקסט, לוחצים על כפתור העט (עריכה) מעל הכרטיס', 4000); }
+    return;
+  }
+  // לפי המיקום של הציור עצמו, כך שהקשה עובדת גם כשהכרטיס מוגדל
+  const el = settings.view === 'row' ? document.querySelector('.row-card.current svg')
+    : settings.view === 'grid' ? document.querySelector('.grid-card.current svg')
+    : document.querySelector('#card svg') || document.getElementById('card');
+  if (!el) return;
+  const rect = el.getBoundingClientRect();
+  const { w: W, h: H } = sizeOf(state);
+  const s = side();
+  const { x, y } = fromCard(state, s, ((e.clientX - rect.left) / rect.width) * W, ((e.clientY - rect.top) / rect.height) * H);
+  let best = null, bestDist = Infinity;
+  for (const key of fieldKeys(s)) {
+    const b = fieldBox(state, s, key);
+    const dx = Math.max(b.x - x, 0, x - b.x - b.w), dy = Math.max(b.y - y, 0, y - b.y - b.h);
+    const dist = Math.hypot(dx, dy);
+    if (dist < bestDist) { bestDist = dist; best = key; }
+  }
+  // רחוק מכל טקסט: אולי לחצו על תמונה
+  if (!best || bestDist > 0.08 * Math.min(W, H)) {
+    const list = s.images || [];
+    for (let i = list.length - 1; i >= 0; i--) {
+      const bx = imageBox(list[i]);
+      if (x >= bx.x && x <= bx.x + bx.w && y >= bx.y && y <= bx.y + bx.h) {
+        selImg = i;
+        showStep('design');
+        buildItemTools();
+        return;
+      }
+    }
+    return;
+  }
+  editField(best);
+}
+function editField(key) {
+  showStep('text');
+  focusField = key;
+  renderStack();
+  const ta = document.getElementById('f-' + key);
+  if (!ta) return;
+  ta.focus({ preventScroll: true });
+  ta.setSelectionRange(ta.value.length, ta.value.length);
+  const wrap = ta.closest('.field');
+  wrap.classList.remove('pulse');
+  void wrap.offsetWidth;
+  wrap.classList.add('pulse');
+  setTimeout(() => scrollBelowStage(wrap), 50);
+}
+
+// בטלפון הכרטיס צמוד למעלה: גוללים כך שהשדה יופיע מתחתיו ולא יוסתר
+function scrollBelowStage(el) {
+  const stage = document.querySelector('.stage');
+  const sticky = getComputedStyle(stage).position === 'sticky' && innerWidth <= 900;
+  const top = sticky ? stage.getBoundingClientRect().height : 0;
+  const r = el.getBoundingClientRect();
+  if (r.top < top + 8 || r.bottom > innerHeight - 8) window.scrollBy({ top: r.top - top - 12, behavior: 'smooth' });
+}
+
+// ---------- סדרות ----------
+// כרטיס חדש בסדרה מתחיל כהעתק של הכרטיס הנוכחי, כך שהסגנון נשמר
+function addCard() { setCardCount(state.cards.length + 1); }
+
+// קובעים כמה כרטיסים יהיו בסדרה. כרטיסים חדשים הם העתק של הכרטיס הנוכחי (אותו עיצוב וטקסט),
+// והורדה מורידה כרטיסים מהסוף, עם שאלה לפני.
+const MAX_CARDS = 60;
+async function setCardCount(n) {
+  const cur = state.cards.length;
+  n = Math.max(1, Math.min(MAX_CARDS, Math.round(Number(n) || cur)));
+  if (n === cur) { renderSeries(); return; }
+  if (n < cur) {
+    const k = cur - n;
+    const ok = await ask({ title: k === 1 ? 'להסיר את הכרטיס האחרון?' : `להסיר ${k} כרטיסים?`,
+      text: k === 1 ? `כרטיס ${cur} יוסר מהסדרה. אפשר לחזור אחורה עם ↶.` : `כרטיסים ${n + 1} עד ${cur} יוסרו מהסדרה. אפשר לחזור אחורה עם ↶.`, ok: 'להסיר', danger: true });
+    if (!ok) { renderSeries(); return; }
+    keepVersion('לפני הקטנת הסדרה');
+    state.cards.splice(n);
+    cardIdx = Math.min(cardIdx, n - 1);
+  } else {
+    const base = curCard();
+    for (let i = cur; i < n; i++) state.cards.push(structuredClone(base));
+  }
+  sideKey = 'front';
+  buildFields();
+  buildColors();
+  changed();
+  toast(n > cur ? `בסדרה יש עכשיו ${n} כרטיסים` : `נשארו ${n} כרטיסים בסדרה`);
+}
+
+// החלת העיצוב של הכרטיס הנוכחי על כל הכרטיסים בסדרה: צורות, סיבובים, צבעים, יישור וסגנון הטקסט.
+// הטקסט עצמו והתמונות של כל כרטיס נשארים.
+function applyToSeries() {
+  if (state.cards.length < 2) return;
+  confirmThen({ title: 'להחיל את העיצוב על כל הסדרה?',
+    text: `העיצוב של כרטיס ${cardIdx + 1} (פנים וגב) יועתק לכל ${state.cards.length} הכרטיסים. הטקסט והתמונות של כל כרטיס נשארים. אפשר לחזור אחורה עם ↶.`,
+    ok: 'להחיל על הכל' }, () => {
+    keepVersion('לפני החלה על כל הסדרה');
+    const src = curCard();
+    for (const c of state.cards) {
+      if (c === src) continue;
+      for (const key of Object.keys(src.sides)) {
+        if (!c.sides[key]) c.sides[key] = newSide([], []);
+        const from = src.sides[key], to = c.sides[key];
+        for (const prop of Object.keys(from)) {
+          if (prop === 'fields' || prop === 'images') continue;
+          to[prop] = structuredClone(from[prop]);
+        }
+        for (const prop of Object.keys(to)) if (!(prop in from) && prop !== 'fields' && prop !== 'images') delete to[prop];
+        for (const fk of Object.keys(to.fields)) if (isExtra(fk) && !(fk in from.fields)) delete to.fields[fk];
+        for (const fk of fieldKeys(from)) {
+          const ff = from.fields[fk] || {}, isNew = !to.fields[fk], tf = to.fields[fk] || (to.fields[fk] = { text: '' });
+          for (const prop of Object.keys(ff)) if (prop !== 'text' || isNew) tf[prop] = structuredClone(ff[prop]);
+        }
+      }
+    }
+    changed();
+    toast(`העיצוב הוחל על כל ${state.cards.length} הכרטיסים`);
+  });
+}
+// ---------- חלון כללי ----------
+// פותח את #sheet עם כותרת ותוכן. מחזיר את גוף החלון, ו-closeSheet סוגר אותו
+let sheetOnClose = null;
+function openSheet(title, html, onClose = null) {
+  const el = document.getElementById('sheet');
+  el.querySelector('#sheetTitle').textContent = title;
+  const body = el.querySelector('.sheet-body');
+  body.innerHTML = html;
+  sheetOnClose = onClose;
+  el.hidden = false;
+  el.querySelector('.sheet-x').onclick = closeSheet;
+  el.onclick = e => { if (e.target === el) closeSheet(); };
+  document.addEventListener('keydown', sheetKey);
+  return body;
+}
+function sheetKey(e) { if (e.key === 'Escape') closeSheet(); }
+function closeSheet() {
+  const el = document.getElementById('sheet');
+  if (el.hidden) return;
+  el.hidden = true;
+  document.removeEventListener('keydown', sheetKey);
+  const f = sheetOnClose; sheetOnClose = null;
+  sharePeopleRedraw = null;
+  if (f) f();
+}
+
+// ---------- החלפה בין פנים לגב ----------
+// מה שבפנים עובר לגב ולהפך. בכרטיס יחיד מחליפים מיד. בסדרה בוחרים באילו כרטיסים, כדי שבהדפסה הכל יהיה מסודר
+function swapSides(idxs) {
+  keepVersion('לפני החלפת פנים וגב');
+  for (const i of idxs) {
+    const s = state.cards[i].sides;
+    [s.front, s.back] = [s.back, s.front];
+  }
+  selImg = -1;
+  buildFields();
+  buildColors();
+  changed();
+  toast(idxs.length === 1 ? 'הפנים והגב הוחלפו. אפשר לחזור אחורה עם ↶' : `הפנים והגב הוחלפו ב-${idxs.length} כרטיסים. אפשר לחזור אחורה עם ↶`, 3500);
+}
+function openSwapSides() {
+  if (state.cards.length < 2) return swapSides([0]);
+  const picked = new Set([cardIdx]);
+  const tiles = state.cards.map((c, i) => `
+    <button class="swap-tile" data-i="${i}" aria-pressed="false">
+      <span class="swap-num">${i + 1}</span>
+      <span class="swap-faces">
+        <span class="swap-face"><span class="swap-cap">פנים</span>${cardSvg(state, c.sides.front)}</span>
+        <span class="swap-face"><span class="swap-cap">גב</span>${cardSvg(state, c.sides.back)}</span>
+      </span>
+    </button>`).join('');
+  const body = openSheet('החלפת פנים וגב', `
+    <p class="hint-small">בוחרים את הכרטיסים שבהם הפנים והגב התהפכו, ומחליפים ביניהם. כך בהדפסה כל כרטיס יודפס בצד הנכון.</p>
+    <div class="swap-quick">
+      <button class="chip" data-all="1">סימון הכל</button>
+      <button class="chip" data-all="0">ניקוי</button>
+    </div>
+    <div class="swap-grid">${tiles}</div>
+    <div class="dlg-btns"><button class="btn btn-main swap-go"></button><button class="btn btn-light btn-big-light swap-cancel">ביטול</button></div>`);
+  const sync = () => {
+    body.querySelectorAll('.swap-tile').forEach(t => {
+      const on = picked.has(+t.dataset.i);
+      t.classList.toggle('on', on);
+      t.setAttribute('aria-pressed', on);
+    });
+    const go = body.querySelector('.swap-go');
+    go.disabled = !picked.size;
+    go.textContent = picked.size === 1 ? 'החלפה בכרטיס אחד' : `החלפה ב-${picked.size} כרטיסים`;
+  };
+  body.querySelectorAll('.swap-tile').forEach(t => (t.onclick = () => {
+    const i = +t.dataset.i;
+    picked.has(i) ? picked.delete(i) : picked.add(i);
+    sync();
+  }));
+  body.querySelectorAll('[data-all]').forEach(b => (b.onclick = () => {
+    picked.clear();
+    if (b.dataset.all === '1') state.cards.forEach((_, i) => picked.add(i));
+    sync();
+  }));
+  body.querySelector('.swap-cancel').onclick = closeSheet;
+  body.querySelector('.swap-go').onclick = () => {
+    const list = [...picked].sort((a, b) => a - b);
+    closeSheet();
+    swapSides(list);
+  };
+  sync();
+}
+
+function removeCard() {
+  if (state.cards.length < 2) return;
+  keepVersion('לפני הסרת כרטיס');
+  state.cards.splice(cardIdx, 1);
+  cardIdx = Math.max(0, cardIdx - 1);
+  buildFields();
+  buildColors();
+  changed();
+  toast('הכרטיס הוסר מהסדרה');
+}
+function goCard(i) {
+  if (i < 0 || i >= state.cards.length || i === cardIdx) return;
+  cardIdx = i;
+  selImg = -1;
+  buildFields();
+  buildColors();
+  render();
+}
+
+function renderSeries() {
+  const n = state.cards.length, many = n > 1;
+  document.getElementById('seriesPos').textContent = many ? `כרטיס ${cardIdx + 1} מתוך ${n}` : 'כרטיס יחיד';
+  document.getElementById('prevCard').hidden = !many;
+  document.getElementById('nextCard').hidden = !many;
+  document.getElementById('prevCard').disabled = cardIdx === 0;
+  document.getElementById('nextCard').disabled = cardIdx >= n - 1;
+  document.getElementById('removeCard').hidden = !many;
+  const cnt = document.getElementById('cardCount');
+  if (document.activeElement !== cnt) cnt.value = n;
+  document.getElementById('fewerCards').disabled = n < 2;
+  document.getElementById('addCard').disabled = n >= MAX_CARDS;
+  document.getElementById('swipeHint').textContent = settings.view === 'row'
+    ? (many ? 'גוללים לצדדים כדי לעבור בין הכרטיסים' : '')
+    : settings.view === 'grid'
+    ? 'לחיצה על כרטיס פותחת אותו לעריכה. בכפתור "פריסה" בוחרים מה להשוות'
+    
+    : !many
+    ? (editSides(state).length < 2 ? '' : 'החלקה על הכרטיס עוברת בין הצדדים')
+    : isWide(state) ? 'החלקה למעלה לכרטיס הבא, ולמטה לקודם' : 'החלקה ימינה לכרטיס הבא, ושמאלה לקודם';
+  const hasBack = state.cards.some(c => !noBack(state, c));
+  const mode = state.printMode || 'single';
+  const popt = printOptions(state).find(o => o.id === mode) || {};
+  document.getElementById('outputHint').textContent =
+    (mode === 'single' ? '' : 'הכרטיסים מסודרים יחד על הדף. ') +
+    (hasBack ? 'יש גב, ולכן כדאי להדפיס דו-צדדי (היפוך לאורך הצד הארוך).' : 'הגב ריק, ולכן מודפס רק הפנים.') +
+    ((mode === 'max' || mode === 'mixed') && !popt.margin ? ' כדי להכניס כמה שיותר, הכרטיסים מגיעים עד קצה הדף. רוב המדפסות הביתיות לא מדפיסות 3-4 מ"מ בקצה, אז בבית כדאי לבחור את האפשרות עם השוליים, אם יש.' : '') +
+    (state.bleed ? ` עם שוליים לחיתוך: כל כרטיס מקבל ${bleedMm(state)} מ"מ רקע מעבר לקו החיתוך מכל צד, עם רווח בין הכרטיסים וסימני חיתוך. הקו הכחול בכרטיס מסמן את האזור הבטוח לטקסט.` : '');
+}
+
+// ---------- שמירה ----------
+// הכל נשמר אוטומטית. הכפתור שומר מיד ונותן לדעת שזה נשמר.
+function saveNow(e) {
+  state.name = document.getElementById('designName').value;
+  touch(true);
+  const btn = e && e.currentTarget;
+  const msg = account === 'guest' ? 'נשמר עד שסוגרים את הדף' : 'נשמר ✓';
+  if (btn) bloomFrom(btn, msg); else toast(msg);
+}
+// הודעה קטנה שפורחת מתוך הכפתור עצמו ונעלמת, במקום הודעה בצד המסך
+function bloomFrom(btn, msg) {
+  document.querySelectorAll('.save-bloom').forEach(x => x.remove());
+  const r = btn.getBoundingClientRect();
+  const b = document.createElement('div');
+  b.className = 'save-bloom';
+  b.setAttribute('role', 'status');
+  b.textContent = msg;
+  document.body.appendChild(b);
+  // מעל הכפתור, ואם אין מקום, מתחתיו. לא יוצא מהמסך לצדדים
+  const w = b.offsetWidth, h = b.offsetHeight;
+  const up = r.top > h + 18;
+  const x = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+  const y = up ? r.top - h - 10 : r.bottom + 10;
+  b.style.left = x + 'px';
+  b.style.top = y + 'px';
+  b.style.transformOrigin = `${r.left + r.width / 2 - x}px ${up ? h + 10 : -10}px`;
+  btn.classList.remove('bloomed'); void btn.offsetWidth; btn.classList.add('bloomed');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches || settings.motion === false;
+  const dy = up ? -6 : 6;
+  const a = b.animate(still
+    ? [{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .85 }, { opacity: 0 }]
+    : [
+      { opacity: 0, transform: 'scale(.2)' },
+      { opacity: 1, transform: `translateY(${dy}px) scale(1.06)`, offset: .14 },
+      { opacity: 1, transform: `translateY(${dy}px) scale(1)`, offset: .22 },
+      { opacity: 1, transform: `translateY(${dy}px) scale(1)`, offset: .82 },
+      { opacity: 0, transform: `translateY(${dy * 2.5}px) scale(.96)` },
+    ], { duration: 1900, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
+  a.finished.then(() => b.remove(), () => b.remove());
+  setTimeout(() => btn.classList.remove('bloomed'), 700);
+}
+
+// ---------- הצעת עיצוב (רק כשאין עיצוב בצד) ----------
+// צירופים שנבחרו ביד: תבנית, טקסטורה שמתאימה לה וגופנים שהולכים יחד. בלי צירופים מקריים שמתנגשים.
+const SERIF = ['Frank Ruhl Libre', 'Heebo', 'Frank Ruhl Libre'];
+const BOLD = ['Suez One', 'Heebo', 'Frank Ruhl Libre'];
+const CLEAN = ['Frank Ruhl Libre', 'Heebo', 'Heebo'];
+const HAND = ['Amatic SC', 'Heebo', 'Amatic SC'];
+const RECIPES = [
+  { layers: ['ripples', 'speckle'], fonts: BOLD },
+  { layers: ['ripples', 'fadegrid'], fonts: SERIF },
+  { layers: ['ripples'], fonts: CLEAN },
+  { layers: ['arches', 'speckle'], fonts: BOLD },
+  { layers: ['arches'], fonts: SERIF },
+  { layers: ['sunrise'], fonts: ['Suez One', 'Frank Ruhl Libre', 'Heebo'] },
+  { layers: ['frame', 'speckle'], fonts: SERIF },
+  { layers: ['frame'], fonts: ['Frank Ruhl Libre', 'Frank Ruhl Libre', 'Amatic SC'] },
+  { layers: ['floating', 'speckle'], fonts: HAND },
+  { layers: ['hanging'], fonts: HAND },
+  { layers: ['hanging', 'speckle'], fonts: BOLD },
+  { layers: ['grid'], fonts: CLEAN },
+  { layers: ['grid', 'fadelines'], fonts: CLEAN },
+  { layers: ['pinwheel'], fonts: CLEAN },
+  { layers: ['sketch', 'fadelines'], fonts: CLEAN },
+  { layers: ['sketch-center', 'cornerlines'], fonts: SERIF },
+  { layers: ['scatter'], fonts: HAND },
+];
+// לגב: טקסטורה שקטה מאותה "משפחה" של הפנים (עיגולים או קווים)
+const FAMILY = { ripples: 'round', sunrise: 'round', arches: 'round', floating: 'round', hanging: 'round', frame: 'round',
+  grid: 'line', pinwheel: 'line', sketch: 'line', 'sketch-center': 'line', scatter: 'line' };
+const BACKS = { round: [['speckle'], ['cluster'], ['fadegrid']], line: [['fadelines'], ['cornerlines'], ['stripes']] };
+const familyOf = s => s.layers.map(id => FAMILY[id]).find(Boolean) || null;
+
+let suggestion = null; // ההצעה האחרונה, כדי לאפשר "הצעה אחרת"
+let keepSuggestion = false;
+const dismissed = new Set(); // צדדים שבהם בחרו "אבחר בעצמי"
+const dismissKey = () => `${state.id}|${sideKey}`;
+const suggestKey = () => `${state.id}|${cardIdx}|${sideKey}`;
+
+function suggestionPool() {
+  const s = side();
+  const same = l => l.join() === s.layers.join();
+  if (sideKey === 'back') {
+    const front = curCard().sides.front;
+    const fam = familyOf(front);
+    const fonts = FIELD_KEYS.map(k => front.fields[k].font);
+    return (fam ? BACKS[fam] : [...BACKS.round, ...BACKS.line]).filter(l => !same(l)).map(layers => ({ layers, fonts }));
+  }
+  // אם בגב כבר יש עיצוב, מציעים לפנים עיצוב מאותה משפחה
+  const fam = familyOf(curCard().sides.back);
+  let pool = RECIPES.filter(r => !same(r.layers));
+  if (fam && sideKey === 'front') {
+    const near = pool.filter(r => FAMILY[r.layers[0]] === fam);
+    if (near.length) pool = near;
+  }
+  return pool;
+}
+
+function suggestDesign() {
+  const s = side();
+  const pool = suggestionPool();
+  const r = pool[Math.floor(Math.random() * pool.length)];
+  s.layers = r.layers.slice();
+  s.rot = {};
+  s.seed = 0; // הצבעים כפי שתוכננו בתבנית
+  s.color = null;
+  FIELD_KEYS.forEach((key, i) => (s.fields[key].font = r.fonts[i] || null));
+  suggestion = { key: suggestKey() };
+  keepSuggestion = true;
+  buildFields();
+  buildColors();
+  changed();
+  keepSuggestion = false;
+}
+
+// הפס שמתחת לכרטיס: "ליצור עבורך עיצוב?" כשהצד ריק, ו"הצעה אחרת" מיד אחרי הצעה
+function renderSuggest() {
+  const el = document.getElementById('suggest');
+  const s = side();
+  const empty = !s.layers.length;
+  document.getElementById('suggestBtn').hidden = !empty;
+  let mode = '';
+  if (suggestion && suggestion.key === suggestKey() && !empty) mode = 'made';
+  else if (empty && !dismissed.has(dismissKey())) mode = 'offer-' + sideKey;
+  el.hidden = !mode;
+  if (el.dataset.mode === mode) return;
+  el.dataset.mode = mode;
+  if (!mode) { el.innerHTML = ''; return; }
+  el.innerHTML = mode === 'made'
+    ? `<span class="sg-text"><b>איך זה?</b><span class="sg-long"> אפשר לבקש הצעה אחרת</span></span>
+       <span class="sg-btns"><button class="btn btn-light sg-again">הצעה אחרת</button><button class="btn btn-main sg-ok">מתאים לי ✓</button></span>`
+    : `<span class="sg-text"><b class="sg-long">${sideKey === 'back' ? 'הגב ריק.' : 'עוד אין עיצוב.'} </b>${sideKey === 'back' ? 'ליצור לגב עיצוב מתאים?' : 'ליצור עבורך עיצוב?'}</span>
+       <span class="sg-btns"><button class="btn btn-main sg-yes">כן, ליצור</button><button class="btn btn-light sg-no">אבחר בעצמי</button></span>`;
+  const on = (sel, fn) => { const b = el.querySelector(sel); if (b) b.onclick = fn; };
+  on('.sg-yes', suggestDesign);
+  on('.sg-again', suggestDesign);
+  on('.sg-ok', () => { suggestion = null; renderSuggest(); });
+  on('.sg-no', () => { dismissed.add(dismissKey()); renderSuggest(); showStep('design'); });
+}
+
+// ערבוב צבעים: מחליף בין צבעי הצורות בצד הזה. הצורות, הטקסט וערכת הצבעים נשארים.
+function shuffle() {
+  if (!side().layers.length) return toast('אין עדיין עיצוב בצד הזה לערבב בו צבעים');
+  confirmThen({
+    title: 'לערבב את הצבעים?',
+    text: 'הצבעים של הצורות בצד הזה יתחלפו ביניהם באקראי (למשל מה שהיה כתום יהפוך לחום). הצורות, הטקסט וערכת הצבעים נשארים. אפשר לחזור אחורה עם ↶.',
+    ok: 'לערבב',
+  }, () => {
+    side().seed = 1 + Math.floor(Math.random() * 1e6);
+    changed();
+  });
+}
+
+function clearSide() {
+  if (!side().layers.length) return;
+  confirmThen({ title: 'להסיר את כל העיצובים?', text: `כל הצורות והטקסטורות יוסרו מה${sideName(state, sideKey)} של הכרטיס. הטקסט נשאר. אפשר לחזור אחורה עם ↶.`, ok: 'להסיר הכל', danger: true }, () => {
+    keepVersion('לפני הסרת כל העיצובים מצד');
+    side().layers = [];
+    dismissed.add(dismissKey());
+    changed();
+  });
+}
+
+function toast(msg, ms = 2500) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => (t.hidden = true), ms);
+}

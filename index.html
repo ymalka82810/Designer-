@@ -11,18 +11,18 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="כרטיסים">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=20261215151328">
-  <link rel="stylesheet" href="studio.css?v=20261215151328">
+  <link rel="stylesheet" href="style.css?v=20261215152756">
+  <link rel="stylesheet" href="studio.css?v=20261215152756">
   <!-- ספריית Firebase גדולה: מתחילים להוריד אותה מיד, במקביל לשאר הדף -->
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
 </head>
 <body>
-  <!-- אנימציית כניסה: העיגולים של הסמל משחקים זה עם זה, ואז הסמל עף למקומו. רצה ב-app.js, runIntro.
+  <!-- אנימציית כניסה: העיגולים של הסמל משחקים זה עם זה, ואז הסמל עף למקומו. רצה ב-js/ui.js, runIntro.
        אם משהו נתקע, ה-CSS מעלים אותה לבד אחרי כמה שניות. לחיצה מדלגת -->
   <div id="intro" class="intro" aria-hidden="true">
     <div class="intro-mark"><i class="im-line"></i><i class="im-ripple"></i><i class="im-ripple"></i><i class="im-disc"></i><i class="im-dot"></i><i class="im-ring"></i></div>
   </div>
-  <!-- תנועה עדינה ברקע (עיגולים וקווים). נבנה ב-app.js, setupBgMotion -->
+  <!-- תנועה עדינה ברקע (עיגולים וקווים). נבנה ב-js/ui.js, setupBgMotion -->
   <div id="bgMotion" class="bg-motion" aria-hidden="true"></div>
   <!-- אזור פרסומות עליון: כאן תיכנס הפרסומת (למשל קוד של Google AdSense) במקום הטקסט -->
   <aside id="adTop" class="ad-top" aria-label="פרסומת">
@@ -269,7 +269,7 @@
 
   <!-- מסך פתיחה: כניסה עם גוגל או המשך כאורח -->
   <!-- דף נחיתה: מה שמבקר חדש רואה קודם (בלי חשבון מחובר ובלי מקום שמור בכתובת).
-       מי שכבר מחובר, או מרענן את הדף, מגיע ישר לעורך. נבנה ב-app.js, showLanding -->
+       מי שכבר מחובר, או מרענן את הדף, מגיע ישר לעורך. נבנה ב-js/account.js, showLanding -->
   <div id="landing" class="landing" hidden>
     <div class="ld-page">
       <header class="ld-top">
@@ -413,13 +413,21 @@
       });
     })();
   </script>
-  <script src="firebase-config.js?v=20261215151328"></script>
-  <script src="cloud.js?v=20261215151328"></script>
-  <script src="fonts.js?v=20261215151328"></script>
-  <script src="templates.js?v=20261215151328"></script>
-  <script src="fold.js?v=20261215151328"></script>
-  <script src="card-tools.js?v=20261215151328"></script>
-  <script src="app.js?v=20261215151328"></script>
-  <script src="studio.js?v=20261215151328"></script>
+  <script src="firebase-config.js?v=20261215152756"></script>
+  <script src="cloud.js?v=20261215152756"></script>
+  <script src="fonts.js?v=20261215152756"></script>
+  <script src="templates.js?v=20261215152756"></script>
+  <script src="js/fold.js?v=20261215152756"></script>
+  <script src="js/card-tools.js?v=20261215152756"></script>
+  <script src="js/model.js?v=20261215152756"></script>
+  <script src="js/workspace.js?v=20261215152756"></script>
+  <script src="js/editor.js?v=20261215152756"></script>
+  <script src="js/output.js?v=20261215152756"></script>
+  <script src="js/settings.js?v=20261215152756"></script>
+  <script src="js/media.js?v=20261215152756"></script>
+  <script src="js/ui.js?v=20261215152756"></script>
+  <script src="js/account.js?v=20261215152756"></script>
+  <script src="js/main.js?v=20261215152756"></script>
+  <script src="studio.js?v=20261215152756"></script>
 </body>
 </html>

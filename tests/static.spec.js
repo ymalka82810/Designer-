@@ -3,10 +3,12 @@ const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+// כל קבצי הקוד של האתר (בתיקייה js)
+const appCode = () => fs.readdirSync(path.join(__dirname, '..', 'js')).filter(f => f.endsWith('.js')).map(f => read('js/' + f)).join('\n');
 
 test('כל אלמנט שהקוד מחפש לפי id קיים בדף', () => {
   const html = read('index.html');
-  const ids = [...read('app.js').matchAll(/getElementById\('([\w-]+)'\)/g)].map(m => m[1]);
+  const ids = [...appCode().matchAll(/getElementById\('([\w-]+)'\)/g)].map(m => m[1]);
   const missing = [...new Set(ids)].filter(id => !html.includes(`id="${id}"`));
   expect(missing, 'חסרים בדף: ' + missing.join(', ')).toEqual([]);
 });
