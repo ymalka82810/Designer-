@@ -324,7 +324,8 @@ test('בשורה רק עיצובים בסיסיים, והשאר בחלון צף 
   const all = await page.locator('#layerPanel .tpl').count();
   expect(all).toBeGreaterThan(inRow);
   // בחירה של שני עיצובים בלי לסגור, והכרטיס נשאר גלוי
-  const ids = await page.locator('#layerPanel .tpl').evaluateAll(b => b.map(x => x.dataset.id).filter(id => !['ripples','sunrise','frame','arches','speckle','cornerlines'].includes(id)).slice(0, 2));
+  // עיצוב חדש נפתח כבר עם עיצוב מוכן (אקראי), אז בוחרים רק עיצובים שעוד לא על הכרטיס (לחיצה על עיצוב קיים מסירה אותו)
+  const ids = await page.locator('#layerPanel .tpl').evaluateAll(b => b.map(x => x.dataset.id).filter(id => id && !['ripples','sunrise','frame','arches','speckle','cornerlines'].includes(id) && !side().layers.includes(id)).slice(0, 2));
   for (const id of ids) await page.click(`#layerPanel .tpl[data-id="${id}"]`);
   await expect(page.locator('#layerPanel')).toBeVisible();
   await expect(page.locator('#card svg')).toBeVisible();

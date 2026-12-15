@@ -24,7 +24,7 @@ jobs:
         run: |
           base=${{ github.event.pull_request.base.sha || github.event.before }}
           if ! git cat-file -e "$base" 2>/dev/null; then exit 0; fi
-          if git diff --quiet "$base" HEAD -- app.js cloud.js fonts.js templates.js style.css firebase-config.js; then exit 0; fi
+          if git diff --quiet "$base" HEAD -- js cloud.js fonts.js templates.js style.css studio.js studio.css firebase-config.js; then exit 0; fi
           old=$(git show "$base:index.html" | grep -o '?v=[0-9]*' | head -1)
           new=$(grep -o '?v=[0-9]*' index.html | head -1)
           # ב-PR משווים גם ל-main (אולי מישהו אחר כבר מיזג את אותה גרסה). בדחיפה ל-main עצמו אין עם מה להשוות

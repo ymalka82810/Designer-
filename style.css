@@ -9,50 +9,9 @@
 @font-face { font-family: 'Amatic SC'; src: url(fonts/AmaticSC-latin.woff2) format('woff2'); font-weight: 700; unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122; }
 
 /* ====== צבעי האתר ====== */
-:root {
-  /* צבעי הבסיס של ערכת הצבעים (מתחלפים מהגדרות התצוגה) */
-  --p-cream: #FBF3E6; --p-sand: #EFD9B8; --p-peach: #F2B27A; --p-orange: #D9822B;
-  --p-rust: #B8592A; --p-brown: #8B5A3C; --p-dark: #4E3223;
-  /* תפקידים: מצב יום */
-  --cream: var(--p-cream);
-  --sand: var(--p-sand);
-  --peach: var(--p-peach);
-  --orange: var(--p-orange);
-  --rust: var(--p-rust);
-  --brown: var(--p-brown);
-  --dark: var(--p-dark);
-  --bg: color-mix(in srgb, var(--p-cream) 60%, var(--p-sand));
-  --paper: color-mix(in srgb, var(--p-cream) 22%, #fff);
-  --tint: color-mix(in srgb, var(--p-orange) 10%, var(--paper));
-  --sand-h: color-mix(in srgb, var(--p-sand) 82%, var(--p-brown));
-  --orange-h: color-mix(in srgb, var(--p-orange) 86%, #000);
-  --placeholder: color-mix(in srgb, var(--p-brown) 55%, var(--paper));
-  --strong: var(--p-dark); --strong-h: var(--p-brown); --on-strong: #fff;
-  --shade: var(--p-dark);
-  --danger-bg: #F3D9CF; --danger-bg-h: #EBC3B3; --danger: #8A2E12;
-  --shadow: 0 2px 12px color-mix(in srgb, var(--shade) 9%, transparent);
-  --card-shadow: 0 12px 34px color-mix(in srgb, var(--shade) 25%, transparent);
-  --card-k: 1;
-  color-scheme: light;
-}
+:root { --p-cream: #FBF3E6; --p-sand: #EFD9B8; --p-peach: #F2B27A; --p-orange: #D9822B; --p-rust: #B8592A; --p-brown: #8B5A3C; --p-dark: #4E3223; --cream: var(--p-cream); --sand: var(--p-sand); --peach: var(--p-peach); --orange: var(--p-orange); --rust: var(--p-rust); --brown: var(--p-brown); --dark: var(--p-dark); --bg: color-mix(in srgb, var(--p-cream) 60%, var(--p-sand)); --paper: color-mix(in srgb, var(--p-cream) 22%, #fff); --tint: color-mix(in srgb, var(--p-orange) 10%, var(--paper)); --sand-h: color-mix(in srgb, var(--p-sand) 82%, var(--p-brown)); --orange-h: color-mix(in srgb, var(--p-orange) 86%, #000); --placeholder: color-mix(in srgb, var(--p-brown) 55%, var(--paper)); --strong: var(--p-dark); --strong-h: var(--p-brown); --on-strong: #fff; --shade: var(--p-dark); --danger-bg: #F3D9CF; --danger-bg-h: #EBC3B3; --danger: #8A2E12; --shadow: 0 1px 2px color-mix(in srgb, var(--shade) 6%, transparent), 0 6px 20px color-mix(in srgb, var(--shade) 7%, transparent); --card-shadow: 0 12px 34px color-mix(in srgb, var(--shade) 25%, transparent); --card-k: 1; color-scheme: light; --ease: cubic-bezier(.2, .7, .3, 1); --line: color-mix(in srgb, var(--sand) 70%, transparent); --shadow-lift: 0 2px 4px color-mix(in srgb, var(--shade) 7%, transparent), 0 12px 30px color-mix(in srgb, var(--shade) 12%, transparent); --glow: 0 4px 14px color-mix(in srgb, var(--orange) 32%, transparent); }
 /* מצב לילה: אותה ערכת צבעים, על רקע כהה */
-:root.night {
-  --bg: color-mix(in srgb, var(--p-dark) 42%, #0c0a09);
-  --paper: color-mix(in srgb, var(--p-dark) 62%, #121010);
-  --cream: color-mix(in srgb, var(--p-dark) 80%, #1a1715);
-  --sand: color-mix(in srgb, var(--p-brown) 50%, var(--paper));
-  --peach: color-mix(in srgb, var(--p-peach) 75%, var(--paper));
-  --brown: color-mix(in srgb, var(--p-sand) 78%, var(--p-peach));
-  --dark: var(--p-cream);
-  --tint: color-mix(in srgb, var(--p-orange) 18%, var(--paper));
-  --sand-h: color-mix(in srgb, var(--p-brown) 68%, var(--paper));
-  --orange-h: color-mix(in srgb, var(--p-orange) 85%, #fff);
-  --placeholder: color-mix(in srgb, var(--p-sand) 45%, var(--paper));
-  --strong: var(--p-sand); --strong-h: var(--p-peach); --on-strong: var(--p-dark);
-  --shade: #000;
-  --danger-bg: #5a2a1c; --danger-bg-h: #6e3322; --danger: #F6C9B8;
-  color-scheme: dark;
-}
+:root.night { --bg: color-mix(in srgb, var(--p-dark) 42%, #0c0a09); --paper: color-mix(in srgb, var(--p-dark) 62%, #121010); --cream: color-mix(in srgb, var(--p-dark) 80%, #1a1715); --sand: color-mix(in srgb, var(--p-brown) 50%, var(--paper)); --peach: color-mix(in srgb, var(--p-peach) 75%, var(--paper)); --brown: color-mix(in srgb, var(--p-sand) 78%, var(--p-peach)); --dark: var(--p-cream); --tint: color-mix(in srgb, var(--p-orange) 18%, var(--paper)); --sand-h: color-mix(in srgb, var(--p-brown) 68%, var(--paper)); --orange-h: color-mix(in srgb, var(--p-orange) 85%, #fff); --placeholder: color-mix(in srgb, var(--p-sand) 45%, var(--paper)); --strong: var(--p-sand); --strong-h: var(--p-peach); --on-strong: var(--p-dark); --shade: #000; --danger-bg: #5a2a1c; --danger-bg-h: #6e3322; --danger: #F6C9B8; color-scheme: dark; --card-shadow: 0 2px 6px rgba(0,0,0,.35), 0 20px 44px -6px rgba(0,0,0,.6); }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -149,7 +108,7 @@ button { font-family: inherit; }
   cursor: pointer;
 }
 .tab:hover { background: var(--cream); }
-.tab.active { background: var(--orange); color: #fff; font-weight: 700; }
+.tab.active { background: var(--orange); color: #fff; font-weight: 700; box-shadow: var(--glow); }
 .count {
   display: inline-block;
   min-width: 24px;
@@ -205,19 +164,11 @@ button { font-family: inherit; }
 }
 
 /* כותרת קטנה עם קו */
-.label-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 700;
-  font-size: 16px;
-  color: var(--brown);
-  margin: 14px 0 8px;
-}
-.label-line::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--orange); }
-.label-line::after { content: ''; flex: 1; height: 2px; background: var(--sand); border-radius: 2px; }
+.label-line { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; color: var(--brown); margin: 18px 0 10px; letter-spacing: .2px; }
+.label-line::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--peach); }
+.label-line::after { content: ''; flex: 1; height: 1.5px; background: linear-gradient(to left, var(--sand), transparent); border-radius: 2px; }
 
-.hint-small { font-size: 15px; color: var(--brown); margin: 8px 0; }
+.hint-small { font-size: 14px; color: color-mix(in srgb, var(--brown) 85%, var(--paper)); margin: 8px 0; line-height: 1.55; }
 
 /* ====== שבבים (בחירה מתוך כמה אפשרויות) ====== */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -482,7 +433,7 @@ body.edit-mode #stack #card { outline: 2px dashed color-mix(in srgb, var(--orang
 }
 .step-tab .num { width: 24px; height: 24px; font-size: 14px; flex: none; box-shadow: none; background: var(--sand); color: var(--brown); }
 .step-tab:hover { background: var(--cream); }
-.step-tab.active { background: var(--orange); color: #fff; font-weight: 700; }
+.step-tab.active { background: var(--orange); color: #fff; font-weight: 700; box-shadow: var(--glow); }
 .step-tab.active .num { background: #fff; color: var(--orange); }
 .panel .step::after { display: none; }
 .step > .label-line:first-child, .step > .hint-small:first-child { margin-top: 0; }
@@ -523,7 +474,7 @@ body.edit-mode #stack #card { outline: 2px dashed color-mix(in srgb, var(--orang
   padding: 8px 4px; font: inherit; font-size: 14px; color: var(--dark); cursor: pointer;
 }
 .palette:hover { border-color: var(--peach); }
-.palette.active { border-color: var(--orange); background: var(--tint); font-weight: 700; }
+.palette.active { border-color: var(--orange); background: var(--tint); font-weight: 700; box-shadow: 0 0 0 3px color-mix(in srgb, var(--orange) 18%, transparent); }
 .pal-dots { display: flex; }
 .pal-dots i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--paper); margin-inline-start: -5px; }
 .pal-dots i:first-child { margin: 0; }
@@ -641,9 +592,9 @@ body.edit-mode #stack #card { outline: 2px dashed color-mix(in srgb, var(--orang
 /* ====== העיצובים שלי ופח ====== */
 .gallery-view { max-width: 1200px; margin: 0 auto; padding: 18px 24px 40px; }
 .gallery-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.gallery-head h2 { margin: 0; font-size: 26px; font-family: 'Suez One', serif; font-weight: normal; color: var(--brown); }
-.hint { color: var(--brown); margin: 6px 0 18px; }
-.empty { background: var(--paper); border-radius: 22px; padding: 30px; text-align: center; color: var(--brown); box-shadow: var(--shadow); }
+.gallery-head h2 { margin: 0; font-size: 28px; font-family: 'Suez One', serif; font-weight: normal; color: var(--brown); }
+.hint { color: var(--brown); margin: 6px 0 18px; line-height: 1.55; }
+.empty { background: var(--paper); border-radius: 22px; padding: 92px 30px 34px; text-align: center; color: var(--brown); box-shadow: var(--shadow); position: relative; line-height: 1.6; }
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
 .gitem {
   background: var(--paper);
@@ -655,9 +606,9 @@ body.edit-mode #stack #card { outline: 2px dashed color-mix(in srgb, var(--orang
   gap: 4px;
 }
 .gitem.current { outline: 3px solid var(--orange); }
-.gthumb { height: 220px; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--cream); border-radius: 14px; cursor: pointer; padding: 10px; }
+.gthumb { height: 220px; display: flex; align-items: center; justify-content: center; gap: 8px; background: radial-gradient(circle at 30% 20%, var(--paper), var(--cream) 70%); border-radius: 16px; cursor: pointer; padding: 10px; }
 .gface { height: 100%; flex: 1; display: flex; align-items: center; justify-content: center; min-width: 0; }
-.gface svg { max-width: 100%; max-height: 100%; width: auto; height: auto; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+.gface svg { max-width: 100%; max-height: 100%; width: auto; height: auto; box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 6px 16px rgba(0,0,0,.12); }
 .gback { opacity: .85; flex: .7; }
 .gname { font-weight: 700; margin-top: 6px; }
 .gmeta { font-size: 14px; color: var(--brown); }
@@ -1081,7 +1032,7 @@ body.in-settings .top .tabs, body.in-settings .install-btn { display: none; }
 .set-block > .label-line:first-child { margin-top: 0; }
 .set-block > .hint-small { margin-top: 0; }
 .set-wide { width: 100%; flex: none; }
-.empty.small { padding: 14px; margin: 0 0 12px; box-shadow: none; background: var(--cream); font-size: 16px; }
+.empty.small { padding: 16px; margin: 0 0 12px; box-shadow: none; background: var(--cream); font-size: 16px; }
 .acc-card { display: flex; align-items: center; gap: 14px; }
 .acc-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .acc-who b { font-size: 19px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1169,7 +1120,7 @@ body.in-settings .top .tabs, body.in-settings .install-btn { display: none; }
   .gallery-view, .settings-view { padding-left: 16px; padding-right: 16px; }
   .top { padding-left: 16px; padding-right: 16px; }
 }
-.toast { width: max-content; max-width: min(92vw, 460px); border-radius: 18px; text-align: center; line-height: 1.4; }
+.toast { width: max-content; max-width: min(92vw, 460px); border-radius: 18px; text-align: center; line-height: 1.4; box-shadow: var(--shadow-lift); font-weight: 500; animation: toast-in .3s var(--ease); }
 
 /* בטלפון: כפתור עגול עם עט בלבד, כדי שכל השורה שמעל הכרטיס תיכנס ברוחב המסך */
 @media (max-width: 900px) {
@@ -1240,7 +1191,6 @@ body.in-settings .top .tabs, body.in-settings .install-btn { display: none; }
 @media (max-width: 700px) {
   .tpl-edit-card { position: static; flex: none; width: min(260px, 70vw); align-self: center; }
 }
-
 
 /* ====== תזכורת לאורח ====== */
 .guest-nudge {
@@ -1395,14 +1345,10 @@ body.edit-mode .grid-card.current { outline-style: dashed; }
 .stage { min-width: 0; }
 
 /* ====== ליטוש עיצובי (דצמבר 2026): עומק רך, טיפוגרפיה נעימה, תגובה חלקה ======
-   רק צורה ותחושה. הצבעים נשארים מערכת הצבעים הקיימת (משתני --p-*) */
-:root {
-  --ease: cubic-bezier(.2, .7, .3, 1);
-  --line: color-mix(in srgb, var(--sand) 70%, transparent);
-  --shadow: 0 1px 2px color-mix(in srgb, var(--shade) 6%, transparent), 0 6px 20px color-mix(in srgb, var(--shade) 7%, transparent);
-  --shadow-lift: 0 2px 4px color-mix(in srgb, var(--shade) 7%, transparent), 0 12px 30px color-mix(in srgb, var(--shade) 12%, transparent);
-  --glow: 0 4px 14px color-mix(in srgb, var(--orange) 32%, transparent);
-}
+   רק צורה ותחושה. הצבעים נשארים מערכת הצבעים הקיימת (משתני --p-*).
+   כללים שרק שינו כלל קודם עם אותו בורר אוחדו לתוך הכלל המקורי (15.12.2026). מה שנשאר כאן דורס כללים משותפים
+   שמופיעים אחריהם, ולכן הסדר חשוב. */
+
 body { line-height: 1.45; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 
 /* מסגרת דקה ללוחות, כדי שהקצוות ייראו חדים ונקיים על הרקע */
@@ -1412,20 +1358,15 @@ body { line-height: 1.45; -webkit-font-smoothing: antialiased; text-rendering: o
 .step-tabs { border-radius: 22px; }
 
 /* כותרות קטנות: עיגול קטן עם טבעת, וקו שנמוג לצד */
-.label-line { font-size: 15px; letter-spacing: .2px; margin: 18px 0 10px; }
-.label-line::before { width: 6px; height: 6px; box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--peach); }
-.label-line::after { height: 1.5px; background: linear-gradient(to left, var(--sand), transparent); }
-.hint-small { font-size: 14px; line-height: 1.55; color: color-mix(in srgb, var(--brown) 85%, var(--paper)); }
-.hint { line-height: 1.55; }
 
 /* לשוניות האזורים למעלה */
 .tab { transition: background .2s var(--ease), color .2s, box-shadow .2s, transform .08s ease-out; }
-.tab.active { box-shadow: var(--glow); }
+
 .top h1 { letter-spacing: .3px; }
 
 /* לשוניות השלבים: כל שלב בשורה אחת במחשב */
 .step-tab { transition: background .2s var(--ease), color .2s, box-shadow .2s, transform .08s ease-out; }
-.step-tab.active { box-shadow: var(--glow); }
+
 @media (min-width: 901px) {
   .step-tabs { display: flex; gap: 3px; }
   .step-tab { flex: 1 1 auto; white-space: nowrap; font-size: 15px; padding: 9px 8px; gap: 6px; }
@@ -1459,11 +1400,9 @@ textarea:focus, input[type=text]:focus, input:not([type]):focus, .name-input:foc
 
 /* פלטות: נקודות צבע עם טבעת דקה */
 .palette { border-width: 1.5px; border-radius: 16px; }
-.palette.active { box-shadow: 0 0 0 3px color-mix(in srgb, var(--orange) 18%, transparent); }
 
 /* הכרטיס: צל רך בשתי שכבות, כמו נייר על שולחן */
 :root { --card-shadow: 0 2px 4px color-mix(in srgb, var(--shade) 10%, transparent), 0 18px 40px -6px color-mix(in srgb, var(--shade) 28%, transparent); }
-:root.night { --card-shadow: 0 2px 6px rgba(0,0,0,.35), 0 20px 44px -6px rgba(0,0,0,.6); }
 
 /* במחשב: עיגול גדול ועדין מאחורי הכרטיס, ברוח העיגולים והקווים */
 @media (min-width: 901px) {
@@ -1478,12 +1417,11 @@ textarea:focus, input[type=text]:focus, input:not([type]):focus, .name-input:foc
 }
 
 /* העיצובים שלי ופח */
-.gallery-head h2 { font-size: 28px; }
+
 .gitem { border-radius: 24px; }
-.gthumb { border-radius: 16px; background: radial-gradient(circle at 30% 20%, var(--paper), var(--cream) 70%); }
-.gface svg { box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 6px 16px rgba(0,0,0,.12); }
+
 /* מקום ריק: ציור קטן של עיגולים וקו במקום טקסט יבש */
-.empty { position: relative; padding: 92px 30px 34px; line-height: 1.6; }
+
 .empty:not(.small)::before {
   content: ''; position: absolute; top: 26px; left: 50%; width: 40px; height: 40px; margin-left: -20px; border-radius: 50%;
   background: var(--orange); box-shadow: 0 0 0 7px var(--paper), 0 0 0 9px var(--peach), 46px -6px 0 -12px var(--rust);
@@ -1492,10 +1430,9 @@ textarea:focus, input[type=text]:focus, input:not([type]):focus, .name-input:foc
   content: ''; position: absolute; top: 76px; left: 50%; width: 120px; margin-left: -60px; height: 2px; border-radius: 2px;
   background: linear-gradient(to left, transparent, var(--sand) 25%, var(--sand) 75%, transparent);
 }
-.empty.small { padding: 16px; }
 
 /* הודעה קצרה בתחתית: נכנסת בעדינות */
-.toast { box-shadow: var(--shadow-lift); font-weight: 500; animation: toast-in .3s var(--ease); }
+
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
 /* כפתור החשבון בטלפון: גלגל השיניים קטן ויושב על הקצה, בלי להסתיר את האות */
