@@ -213,3 +213,53 @@ function buildQrPanel() {
   box.querySelectorAll('[data-pos]').forEach(b => (b.onclick = () => { s.qr.pos = b.dataset.pos; changed(); buildQrPanel(); }));
   box.querySelectorAll('[data-size]').forEach(b => (b.onclick = () => { s.qr.size = b.dataset.size; changed(); buildQrPanel(); }));
 }
+
+// ---------- סדרה מרשימת שמות ----------
+// מדביקים רשימה (שם בכל שורה) ומקבלים כרטיס לכל שם, בעיצוב של הכרטיס הנוכחי.
+// אם בשדה שנבחר כתוב {שם}, רק המילה הזו מתחלפת (למשל "לכבוד {שם}"). אחרת השם מחליף את כל הטקסט בשדה.
+const NAME_TOKEN = '{שם}';
+function openNameList() {
+  const front = curCard().sides.front;
+  const keys = fieldKeys(front);
+  const withToken = keys.find(k => front.fields[k].text.includes(NAME_TOKEN));
+  let key = withToken || 'title';
+  const body = openSheet('סדרה מרשימת שמות', `
+    <p class="hint-small">שם בכל שורה. כל שם יקבל כרטיס משלו, בעיצוב של הכרטיס הנוכחי (עד ${MAX_CARDS} כרטיסים).
+      כדי לשים את השם בתוך משפט, כתבו בשדה <b>${NAME_TOKEN}</b>, למשל "לכבוד ${NAME_TOKEN}".</p>
+    <textarea id="nlText" class="nl-text" rows="7" placeholder="משפחת כהן&#10;משפחת לוי&#10;דני ורותי"></textarea>
+    <div class="label-line">איפה לשים את השם</div>
+    <div class="chips" id="nlField">${keys.map(k => `<button class="chip${k === key ? ' active' : ''}" data-k="${k}">${escapeXml(fieldLabel(front, k))}</button>`).join('')}</div>
+    <p class="nl-count hint-small" id="nlCount"></p>
+    <div class="sheet-actions"><button id="nlOk" class="btn btn-main" disabled>יצירת הסדרה</button></div>`);
+  const ta = body.querySelector('#nlText'), ok = body.querySelector('#nlOk'), cnt = body.querySelector('#nlCount');
+  const names = () => ta.value.split('\n').map(x => x.trim()).filter(Boolean);
+  const update = () => {
+    const n = names().length;
+    ok.disabled = !n;
+    cnt.textContent = !n ? '' : n > MAX_CARDS ? `${n} שמות. ייווצרו רק ${MAX_CARDS} הראשונים.` : `${n} כרטיסים ייווצרו${state.cards.length > 1 ? ` (במקום ${state.cards.length} הכרטיסים שיש עכשיו)` : ''}.`;
+  };
+  ta.oninput = update;
+  body.querySelectorAll('#nlField .chip').forEach(b => (b.onclick = () => {
+    key = b.dataset.k;
+    body.querySelectorAll('#nlField .chip').forEach(x => x.classList.toggle('active', x === b));
+  }));
+  ok.onclick = () => {
+    const list = names().slice(0, MAX_CARDS);
+    if (!list.length) return;
+    keepVersion('לפני יצירת סדרה מרשימה');
+    const base = structuredClone(curCard());
+    const tpl = base.sides.front.fields[key].text;
+    state.cards = list.map(name => {
+      const c = structuredClone(base);
+      c.sides.front.fields[key].text = tpl.includes(NAME_TOKEN) ? tpl.split(NAME_TOKEN).join(name) : name;
+      return c;
+    });
+    cardIdx = 0;
+    closeSheet();
+    buildFields();
+    buildColors();
+    changed();
+    toast(`נוצרו ${list.length} כרטיסים, אחד לכל שם. אפשר לחזור אחורה עם ↶`, 4000);
+  };
+  ta.focus();
+}

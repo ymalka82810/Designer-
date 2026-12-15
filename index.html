@@ -11,8 +11,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="כרטיסים">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=20261215112546">
-  <link rel="stylesheet" href="studio.css?v=20261215112546">
+  <link rel="stylesheet" href="style.css?v=20261215113621">
+  <link rel="stylesheet" href="studio.css?v=20261215113621">
   <!-- ספריית Firebase גדולה: מתחילים להוריד אותה מיד, במקביל לשאר הדף -->
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
 </head>
@@ -67,8 +67,12 @@
         <div id="kindPicker" class="chips"></div>
         <div class="label-line">גודל</div>
         <div id="sizePicker"></div>
-        <div class="label-line">צדדים</div>
-        <div id="faces" class="chips"></div>
+        <div class="label-line">קיפול</div>
+        <div id="folds" class="chips"></div>
+        <div class="faces-wrap">
+          <div class="label-line">צדדים</div>
+          <div id="faces" class="chips"></div>
+        </div>
         <div class="label-line">פינות</div>
         <div id="corners" class="chips"></div>
       </div>
@@ -104,6 +108,9 @@
           <button class="chip" data-t="title">＋ כותרת</button>
           <button class="chip" data-t="body">＋ אזור טקסט</button>
         </div>
+        <div class="label-line">כרטיס לכל שם</div>
+        <p class="hint-small">מזמינים כמה משפחות? מדביקים רשימת שמות, ומקבלים סדרה עם שם אחר בכל כרטיס.</p>
+        <button id="fromList" class="btn btn-light btn-big-light">☰ סדרה מרשימת שמות</button>
         <div class="label-line">מיקום הטקסט</div>
         <div class="chips" id="alignBtns"></div>
         <div class="label-line">צבע הטקסט</div>
@@ -158,6 +165,7 @@
         <button id="redo" class="round-btn tool-btn" data-label="חזרה" title="חזרה על מה שבוטל" disabled>↷</button>
         <div class="side-switch">
           <button class="side-btn active" data-side="front">פנים</button>
+          <button class="side-btn" data-side="inside" hidden>בפנים</button>
           <button class="side-btn" data-side="back">גב</button>
         </div>
         <button id="saveBtn2" class="round-btn tool-btn" data-label="שמירה" title="שמירה">✓</button>
@@ -401,12 +409,13 @@
       });
     })();
   </script>
-  <script src="firebase-config.js?v=20261215112546"></script>
-  <script src="cloud.js?v=20261215112546"></script>
-  <script src="fonts.js?v=20261215112546"></script>
-  <script src="templates.js?v=20261215112546"></script>
-  <script src="card-tools.js?v=20261215112546"></script>
-  <script src="app.js?v=20261215112546"></script>
-  <script src="studio.js?v=20261215112546"></script>
+  <script src="firebase-config.js?v=20261215113621"></script>
+  <script src="cloud.js?v=20261215113621"></script>
+  <script src="fonts.js?v=20261215113621"></script>
+  <script src="templates.js?v=20261215113621"></script>
+  <script src="fold.js?v=20261215113621"></script>
+  <script src="card-tools.js?v=20261215113621"></script>
+  <script src="app.js?v=20261215113621"></script>
+  <script src="studio.js?v=20261215113621"></script>
 </body>
 </html>

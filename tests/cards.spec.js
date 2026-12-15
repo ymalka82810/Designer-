@@ -87,3 +87,39 @@ test('גרסאות קודמות: נשמרת גרסה לפני שינוי גור�
   expect(await page.evaluate(() => curCard().sides.front.fields.title.text)).not.toBe('');
   expect(errors).toEqual([]);
 });
+
+test('סדרה מרשימת שמות, עם {שם} בתוך משפט', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => { side().fields.title.text = 'לכבוד {שם}'; changed(); showStep('text'); });
+  await page.click('#fromList');
+  await page.fill('#nlText', 'משפחת כהן\n\nמשפחת לוי\n');
+  await page.click('#nlOk');
+  expect(await page.evaluate(() => state.cards.map(c => c.sides.front.fields.title.text))).toEqual(['לכבוד משפחת כהן', 'לכבוד משפחת לוי']);
+  expect(errors).toEqual([]);
+});
+
+test('כרטיס מתקפל כמו ספר: שער, בפנים וגב, והדף הפתוח כפול ברוחבו', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => showStep('kind'));
+  await page.click('.fold-btn[data-fold=book]');
+  await expect(page.locator('.side-btn[data-side=inside]')).toBeVisible();
+  await page.click('.side-btn[data-side=inside]');
+  await page.evaluate(() => { side().fields.title.text = 'בפנים'; changed(); });
+  const r = await page.evaluate(async () => {
+    const D = out();
+    const c = await sideCanvas(D, D.cards[0].sides.back, 1, 0, false, 0);
+    return [sizeOf(D).mm, sidesOf(D, D.cards[0]), c.width, c.height, sidesOf(state, curCard())];
+  });
+  expect(r[0]).toEqual([210, 148]);
+  expect(r[1]).toEqual(['front', 'back']);
+  expect([r[2], r[3]]).toEqual([2100, 1480]);
+  expect(r[4]).toContain('inside');
+  expect(errors).toEqual([]);
+});
+
+test('כרטיס ישיבה: שולחני, דף אחד בגובה כפול', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => { showStep('kind'); document.querySelector('.kind-chip[data-id=place]').click(); });
+  expect(await page.evaluate(() => [state.fold, sizeOf(out()).mm, facesOf(out())])).toEqual(['tent', [90, 100], 1]);
+  expect(errors).toEqual([]);
+});

@@ -1870,3 +1870,13 @@ body.landing-open { overflow: hidden; }
 .faces-ico { display: inline-block; width: 16px; height: 20px; margin-inline-end: 6px; vertical-align: -4px; border: 1.6px solid currentColor; border-radius: 3px; position: relative; }
 .faces-ico.faces-2::after { content: ''; position: absolute; inset: -1.6px; transform: translate(-5px, 3px); border: 1.6px solid currentColor; border-radius: 3px; opacity: .45; z-index: -1; }
 .side-switch[hidden] { display: none !important; }
+.nl-text { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--sand, #EAD9C3); background: #fff; color: var(--dark); resize: vertical; }
+#fromList { white-space: nowrap; }
+
+/* ---------- קיפול ---------- */
+.fold-btn small { font-size: 12px; opacity: .75; margin-inline-start: 6px; }
+.fold-ico { display: inline-block; width: 22px; height: 16px; margin-inline-end: 6px; vertical-align: -3px; border: 1.6px solid currentColor; border-radius: 2px; position: relative; }
+.fold-ico.fold-book::after { content: ''; position: absolute; top: -1px; bottom: -1px; left: 50%; border-left: 1.6px dashed currentColor; }
+.fold-ico.fold-tent::after { content: ''; position: absolute; left: -1px; right: -1px; top: 50%; border-top: 1.6px dashed currentColor; }
+.side-btn[hidden] { display: none !important; }
+.faces-wrap[hidden] { display: none !important; }

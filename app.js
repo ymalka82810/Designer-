@@ -47,7 +47,7 @@ function newDesign(kindId = 'greeting') {
   const kind = KINDS.find(k => k.id === kindId) || KINDS[0];
   return {
     id: newId(), name: '', created: Date.now(), updated: Date.now(), deleted: null, saved: false,
-    kind: kind.id, size: kind.size, corners: 0, cards: [newCard(kind)], ...(kind.oneSided ? { oneSided: true } : {}),
+    kind: kind.id, size: kind.size, corners: 0, cards: [newCard(kind)], ...(kind.oneSided ? { oneSided: true } : {}), ...(kind.fold ? { fold: kind.fold } : {}),
   };
 }
 
@@ -73,7 +73,7 @@ let focusField = null; // הטקסט שעורכים עכשיו, מסומן על 
 let sideKey = 'front'; // הצד שעורכים עכשיו
 let cardIdx = 0; // הכרטיס שעורכים עכשיו (בסדרה)
 const curCard = () => state.cards[Math.min(cardIdx, state.cards.length - 1)];
-const side = () => curCard().sides[state.oneSided ? 'front' : sideKey];
+const side = () => curCard().sides[editSides(state).includes(sideKey) ? sideKey : 'front'];
 const uploadedFonts = [];
 const uploadedFontData = {}; // שם גופן -> הקובץ, לקובץ הגיבוי
 
@@ -415,7 +415,10 @@ let clipCounter = 0;
 const ANCHOR = { center: 'middle', right: 'start', left: 'end' }; // הכיוון הוא מימין לשמאל, ולכן "start" הוא ימין
 // bleed = שוליים לחיתוך (ביחידות של 0.1 מ"מ). הרקע ממלא גם את השוליים, והעיצוב נשאר בדיוק כמו במסך.
 // הטקסט נשאר במקומו ביחס לקו החיתוך.
-function cardSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 0, guide = false, sel = -1, tagShapes = false, selShape = null } = {}) {
+function cardSvg(d, s, opts = {}) {
+  return s.panels ? panelsSvg(d, s, opts) : sideSvg(d, s, opts);
+}
+function sideSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 0, guide = false, sel = -1, tagShapes = false, selShape = null } = {}) {
   const { w: W, h: H } = sizeOf(d);
   const b = bleed;
   const r = rounded && !b ? cornerRadius(d) : 0;
@@ -479,8 +482,10 @@ function cardSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 
 
 // כרטיס חד צדדי (d.oneSided): אין לו גב. מה שהיה בגב נשמר, וחוזר אם עוברים שוב לדו צדדי
 const noBack = (d, c) => !!d.oneSided || sideIsEmpty(c.sides.back);
-const sidesOf = (d, c) => (noBack(d, c) ? ['front'] : ['front', 'back']);
-const sideIsEmpty = s => !s.layers.length && !Object.keys(s.items || {}).length && !(s.images || []).length && !(s.qr && s.qr.text) && fieldKeys(s).every(k => !s.fields[k].text.trim());
+// הצדדים שיש בהם משהו להדפיס או לבדוק (בכרטיס מתקפל כמו ספר: שער, בפנים, גב)
+const sidesOf = (d, c) => d.fold === 'book' ? ['front', 'inside', 'back'].filter(k => k === 'front' || (c.sides[k] && !sideIsEmpty(c.sides[k])))
+  : noBack(d, c) ? ['front'] : ['front', 'back'];
+const sideIsEmpty = s => s.panels ? s.panels.every(p => sideIsEmpty(p.s)) : !s.layers.length && !Object.keys(s.items || {}).length && !(s.images || []).length && !(s.qr && s.qr.text) && fieldKeys(s).every(k => !s.fields[k].text.trim());
 
 async function fontsReady(list = [state]) {
   await qrReady(list);
@@ -639,7 +644,8 @@ function resetZoom() {
 
 let renderToken = 0;
 async function render() {
-  if (state.oneSided && sideKey === 'back') sideKey = 'front';
+  ensureInside(state);
+  if (!editSides(state).includes(sideKey)) sideKey = 'front';
   syncLoc();
   const token = ++renderToken;
   await fontsReady();
@@ -660,8 +666,12 @@ async function render() {
   document.querySelectorAll('.corner-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.c) === (state.corners || 0)));
   document.querySelectorAll('.side-btn').forEach(b => b.classList.toggle('active', b.dataset.side === sideKey));
   document.querySelectorAll('.faces-btn').forEach(b => b.classList.toggle('active', b.dataset.faces === (state.oneSided ? '1' : '2')));
-  document.querySelector('.side-switch').hidden = !!state.oneSided;
-  document.getElementById('swapSides').hidden = !!state.oneSided;
+  document.querySelector('.side-switch').hidden = editSides(state).length < 2;
+  document.querySelector('.side-switch').classList.toggle('three', state.fold === 'book');
+  document.querySelectorAll('.side-btn').forEach(b => { b.hidden = !editSides(state).includes(b.dataset.side); b.textContent = sideName(state, b.dataset.side); });
+  document.getElementById('faces').closest('.faces-wrap').hidden = !!state.fold;
+  buildFoldPicker();
+  document.getElementById('swapSides').hidden = editSides(state).length < 2;
   document.querySelectorAll('.palette').forEach(b => b.classList.toggle('active', b.dataset.id === paletteOf(state).id));
   document.querySelectorAll('.align-btn').forEach(b => b.classList.toggle('active', b.dataset.a === (s.align || 'center')));
 
@@ -1173,6 +1183,7 @@ function buildSelects() {
     state.size = kind.size;
     // חד צדדי או דו צדדי לפי הסוג, רק כשאין עדיין כלום בגב
     if (!state.cards.some(c => !sideIsEmpty(c.sides.back))) { if (kind.oneSided) state.oneSided = true; else delete state.oneSided; }
+    if (kind.fold) { state.fold = kind.fold; delete state.oneSided; } else if (oldKind.fold && state.fold === oldKind.fold) delete state.fold;
     if (state.oneSided) sideKey = 'front';
     buildFields();
     changed();
@@ -1203,7 +1214,7 @@ function setOneSided(on) {
 }
 
 function switchSide(key) {
-  if (state.oneSided && key === 'back') return;
+  if (!editSides(state).includes(key)) return;
   sideKey = key;
   selImg = -1;
   buildFields();
@@ -1602,7 +1613,8 @@ function applyToSeries() {
     const src = curCard();
     for (const c of state.cards) {
       if (c === src) continue;
-      for (const key of ['front', 'back']) {
+      for (const key of Object.keys(src.sides)) {
+        if (!c.sides[key]) c.sides[key] = newSide([], []);
         const from = src.sides[key], to = c.sides[key];
         for (const prop of Object.keys(from)) {
           if (prop === 'fields' || prop === 'images') continue;
@@ -1745,7 +1757,7 @@ function renderSeries() {
     ? 'לחיצה על כרטיס פותחת אותו לעריכה. בכפתור "פריסה" בוחרים מה להשוות'
     
     : !many
-    ? (state.oneSided ? '' : 'החלקה על הכרטיס הופכת בין פנים לגב')
+    ? (editSides(state).length < 2 ? '' : 'החלקה על הכרטיס עוברת בין הצדדים')
     : isWide(state) ? 'החלקה למעלה לכרטיס הבא, ולמטה לקודם' : 'החלקה ימינה לכרטיס הבא, ושמאלה לקודם';
   const hasBack = state.cards.some(c => !noBack(state, c));
   const mode = state.printMode || 'single';
@@ -1879,7 +1891,7 @@ function shuffle() {
 
 function clearSide() {
   if (!side().layers.length) return;
-  confirmThen({ title: 'להסיר את כל העיצובים?', text: `כל הצורות והטקסטורות יוסרו מה${SIDES[sideKey]} של הכרטיס. הטקסט נשאר. אפשר לחזור אחורה עם ↶.`, ok: 'להסיר הכל', danger: true }, () => {
+  confirmThen({ title: 'להסיר את כל העיצובים?', text: `כל הצורות והטקסטורות יוסרו מה${sideName(state, sideKey)} של הכרטיס. הטקסט נשאר. אפשר לחזור אחורה עם ↶.`, ok: 'להסיר הכל', danger: true }, () => {
     keepVersion('לפני הסרת כל העיצובים מצד');
     side().layers = [];
     dismissed.add(dismissKey());
@@ -1905,6 +1917,7 @@ const bleedOf = d => bleedMm(d) * 10;
 // האזור הבטוח לטקסט: לפחות 3 מ"מ מקו החיתוך, ולא פחות מהשוליים לחיתוך שנבחרו
 const safeEdgeOf = d => Math.max(30, bleedOf(d));
 async function sideCanvas(d, s, scale = 3, bleed = bleedOf(d), round = true, deg = 0) {
+  if (s.panels) return panelsCanvas(d, s, scale, bleed, round, deg);
   await fontsReady([d]);
   const { w: W, h: H } = sizeOf(d);
   const b = bleed;
@@ -1937,8 +1950,10 @@ async function sideCanvas(d, s, scale = 3, bleed = bleedOf(d), round = true, deg
       if (ln.text) ctx.fillText(ln.text, st.x, ln.y);
     }
   }
-  if (!deg) return canvas;
-  // מסובבים ברבע סיבוב (לכרטיס שמונח על הדף לרוחב)
+  return deg ? rotateCanvas(canvas, deg) : canvas;
+}
+// מסובבים ברבע סיבוב (לכרטיס שמונח על הדף לרוחב)
+function rotateCanvas(canvas, deg) {
   const c2 = document.createElement('canvas');
   c2.width = canvas.height; c2.height = canvas.width;
   const x2 = c2.getContext('2d');
@@ -2034,13 +2049,14 @@ function saveFile(blob, name) {
 const facesOf = d => d.cards.reduce((t, c) => t + (noBack(d, c) ? 1 : 2), 0);
 async function downloadAll() {
   const files = [];
-  const many = state.cards.length > 1;
-  const total = facesOf(state);
-  for (let i = 0; i < state.cards.length; i++) {
-    const c = state.cards[i];
-    for (const key of sidesOf(state, c)) {
+  const D = out();
+  const many = D.cards.length > 1;
+  const total = facesOf(D);
+  for (let i = 0; i < D.cards.length; i++) {
+    const c = D.cards[i];
+    for (const key of sidesOf(D, c)) {
       progress(files.length + 1, total);
-      const blob = await sideBlob(state, c.sides[key]);
+      const blob = await sideBlob(D, c.sides[key]);
       const name = many ? `card-${String(i + 1).padStart(2, '0')}-${key}.png` : `card-${key}.png`;
       files.push({ name, blob });
     }
@@ -2136,7 +2152,7 @@ function printOptions(d) {
   return opts;
 }
 function buildPrintLayout() {
-  const opts = printOptions(state);
+  const opts = printOptions(out());
   if (!opts.some(o => o.id === state.printMode)) state.printMode = opts[0].id; // ברירת המחדל: הכי הרבה בדף
   const box = document.getElementById('printLayout');
   box.innerHTML = opts.map(o => `<button class="chip print-opt${o.id === state.printMode ? ' active' : ''}" data-id="${o.id}">${o.label}</button>`).join('');
@@ -2152,11 +2168,13 @@ function buildPrintLayout() {
 // מה מדפיסים וכמה פעמים: הכרטיס שמוצג או כל הסדרה, ומספר עותקים. בלי מספר שנבחר, כרטיס יחיד ממלא את הדף.
 const MAX_COPIES = 200;
 function printScope() { return state.cards.length > 1 && state.printScope === 'card' ? 'card' : 'all'; }
-function printCards() { return printScope() === 'card' ? [curCard()] : state.cards; }
+function printCards() { const D = out(); return printScope() === 'card' ? [D.cards[Math.min(cardIdx, D.cards.length - 1)]] : D.cards; }
+// הכרטיסים עצמם (לא הדף הפתוח של כרטיס מתקפל), לבדיקות לפני הדפסה
+function srcPrintCards() { return printScope() === 'card' ? [curCard()] : state.cards; }
 // כמה פעמים מדפיסים את הרשימה: המספר שנבחר, או (כרטיס יחיד בדף עם כמה כרטיסים) כמה שנכנסים בדף
 function printCopies(mode = state.printMode) {
   if (state.printCopies) return Math.min(MAX_COPIES, state.printCopies);
-  const opt = printOptions(state).find(o => o.id === mode);
+  const opt = printOptions(out()).find(o => o.id === mode);
   return printCards().length === 1 && opt && opt.layout ? opt.layout.count : 1;
 }
 function buildPrintAmount() {
@@ -2188,24 +2206,26 @@ function buildPrintAmount() {
 // ---------- הדפסה: תכנון הדפים ----------
 // כל דף = { w, h (מ"מ), items: [{ s, x, y, w, h, deg, bleed, round }], marks }
 function printPlan(mode = state.printMode, forShare = false) {
-  const bm = bleedOf(state) / 10;
+  // שליחה: הכרטיס כמו שרואים אותו (גם מתקפל: שער, בפנים, גב). הדפסה: הדף הפתוח
+  const D = forShare ? state : out();
+  const bm = bleedOf(D) / 10;
   // לשליחה: כל הסדרה פעם אחת. להדפסה: לפי "מה להדפיס" ו"כמה עותקים"
-  const cards = forShare ? state.cards : printCards();
+  const cards = forShare ? D.cards : printCards();
   const copies = forShare ? 1 : printCopies(mode);
   const list = Array.from({ length: copies }, () => cards).flat();
-  const opt = printOptions(state).find(o => o.id === mode) || { id: 'single' };
+  const opt = printOptions(D).find(o => o.id === mode) || { id: 'single' };
   const pages = [];
   if (opt.id === 'single') {
-    const [w, h] = sizeOf(state).mm.map(v => v + 2 * bm);
-    for (const c of list) for (const key of sidesOf(state, c))
-      pages.push({ w, h, items: [{ s: c.sides[key], x: 0, y: 0, w, h, deg: 0, bleed: bm, round: true }], marks: null });
+    const [w, h] = sizeOf(D).mm.map(v => v + 2 * bm);
+    for (const c of list) for (const key of sidesOf(D, c))
+      pages.push({ w, h, items: [{ s: c.sides[key], d: D, x: 0, y: 0, w, h, deg: 0, bleed: bm, round: true }], marks: null });
     return pages;
   }
   // כמה כרטיסים בדף. הגב מודפס בעמוד הבא בתמונת מראה, כך שבהדפסה דו-צדדית (היפוך לאורך הצד הארוך) כל גב נופל מאחורי הפנים שלו.
   const L = opt.layout;
   for (let i = 0; i < list.length; i += L.count) {
     const chunk = list.slice(i, i + L.count);
-    const withBack = chunk.some(c => !noBack(state, c));
+    const withBack = chunk.some(c => !noBack(D, c));
     for (const key of withBack ? ['front', 'back'] : ['front']) {
       const items = [];
       chunk.forEach((c, j) => {
@@ -2216,7 +2236,7 @@ function printPlan(mode = state.printMode, forShare = false) {
           deg: slot.rot ? (key === 'front' ? 90 : -90) : 0, bleed: L.bleed, round: false });
       });
       // בדף עם כמה כרטיסים הפינות מצוירות ישרות, וקו החיתוך המעוגל מסומן מעליהן
-      pages.push({ w: A4[0], h: A4[1], items, marks: cropMarkData({ ...L, slots: L.slots.slice(0, chunk.length) }, key === 'back', cornerRadius(state) / 10) });
+      pages.push({ w: A4[0], h: A4[1], items, marks: cropMarkData({ ...L, slots: L.slots.slice(0, chunk.length) }, key === 'back', cornerRadius(D) / 10) });
     }
   }
   return pages;
@@ -2262,12 +2282,13 @@ function cropMarksSvg(m) {
 // תמונות הדפסה: JPEG (מהיר לקידוד וקטן), וכרטיסים זהים מוכנים פעם אחת בלבד
 async function printImages(pages, quality = 0.92) {
   const cache = new Map();
-  const total = new Set(pages.flatMap(p => p.items.map(it => JSON.stringify(it.s) + it.deg + it.bleed + it.round))).size;
+  const sk = it => JSON.stringify(it.s, (k, v) => (k === 'd' ? undefined : v)) + it.deg + it.bleed + it.round + (it.d ? sizeOf(it.d).w : '');
+  const total = new Set(pages.flatMap(p => p.items.map(sk))).size;
   for (const p of pages) for (const it of p.items) {
-    const key = JSON.stringify(it.s) + it.deg + it.bleed + it.round;
+    const key = sk(it);
     if (!cache.has(key)) {
       progress(cache.size + 1, total);
-      const canvas = await sideCanvas(state, it.s, PRINT_SCALE, it.bleed * 10, it.round, it.deg);
+      const canvas = await sideCanvas(it.d || out(), it.s, PRINT_SCALE, it.bleed * 10, it.round, it.deg);
       const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', quality));
       canvas.width = canvas.height = 0; // משחררים זיכרון
       cache.set(key, { blob, w: Math.round(it.deg ? it.h : it.w), id: cache.size });
@@ -2406,11 +2427,12 @@ function shopMarks(pw, ph, bm) {
   return { lines, outlines: [], black: true };
 }
 function shopPlan() {
-  const bm = shopBleedMm(state);
-  const [w, h] = sizeOf(state).mm.map(v => v + 2 * bm);
+  const D = out();
+  const bm = shopBleedMm(D);
+  const [w, h] = sizeOf(D).mm.map(v => v + 2 * bm);
   const pw = w + 2 * SHOP_MARGIN, ph = h + 2 * SHOP_MARGIN;
   const pages = [];
-  for (const c of printCards()) for (const key of sidesOf(state, c))
+  for (const c of printCards()) for (const key of sidesOf(D, c))
     pages.push({ w: pw, h: ph, items: [{ s: c.sides[key], x: SHOP_MARGIN, y: SHOP_MARGIN, w, h, deg: 0, bleed: bm, round: false }], marks: shopMarks(pw, ph, bm) });
   return pages;
 }
@@ -2419,7 +2441,7 @@ async function downloadShopPdf() {
   await printImages(pages, 0.95);
   const pdf = await makePdf(pages);
   checkCancel();
-  const [w, h] = sizeOf(state).mm;
+  const [w, h] = sizeOf(out()).mm;
   const bm = shopBleedMm(state);
   saveFile(pdf, `print-shop-${w}x${h}mm-bleed${bm}mm.pdf`);
   toast(`הקובץ לבית הדפוס ירד: ${pages.length} ${pages.length === 1 ? 'עמוד' : 'עמודים'}, ${w}×${h} מ"מ, גלישה ${bm} מ"מ מכל צד וסימני חיתוך`, 6000);
@@ -2439,7 +2461,7 @@ function contrastOf(a, b) {
   if (la == null || lb == null) return 21;
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
-async function printChecks(d = state, cards = printCards()) {
+async function printChecks(d = state, cards = srcPrintCards()) {
   const { w: W, h: H } = sizeOf(d);
   const SAFE_EDGE = safeEdgeOf(d);
   const small = new Set(), pale = new Set(), edge = new Set(), fonts = new Set();
@@ -2503,12 +2525,12 @@ function textOutOfSafe(d, s, k) {
 }
 // תיקון אוטומטי: מקטין את כל הצד (העיצוב, התמונות והטקסט) יחד ובאותו יחס, סביב מרכז הכרטיס,
 // עד שכל הטקסט בתוך האזור הבטוח. שום מילה לא זזה לבד, כך שהסידור נשאר כמו שהיה. הרקע ממשיך עד הקצה.
-function fixTextEdges(d = state, cards = printCards()) {
+function fixTextEdges(d = state, cards = srcPrintCards()) {
   keepVersion('לפני תיקון אוטומטי', d);
   const { w: W, h: H } = sizeOf(d), m = safeEdgeOf(d);
   const cx = W / 2, cy = H / 2;
   let fixed = 0;
-  for (const c of cards) for (const key of ['front', 'back']) {
+  for (const c of cards) for (const key of Object.keys(c.sides)) {
     const s = c.sides[key];
     const keys = fieldKeys(s).filter(k => s.fields[k].text.trim());
     if (!keys.some(k => textOutOfSafe(d, s, k))) continue;
@@ -2543,7 +2565,7 @@ async function cardImageFiles(c, idx) {
     const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.92));
     canvas.width = canvas.height = 0;
     // שם קובץ באנגלית: חלק מהטלפונים ומהאפליקציות נכשלים בשליחה של קובץ עם שם בעברית
-    const name = (state.cards.length > 1 ? `card-${idx + 1}` : 'card') + (key === 'back' ? '-back' : '') + '.jpg';
+    const name = (state.cards.length > 1 ? `card-${idx + 1}` : 'card') + (key === 'front' ? '' : '-' + key) + '.jpg';
     files.push(new File([blob], name, { type: 'image/jpeg' }));
   }
   return files;
@@ -4020,7 +4042,11 @@ function setupStackSwipe() {
     // במצב עריכה החלקה על הכרטיס לא הופכת ולא מחליפה כרטיס, כדי שגרירה לא תעשה משהו אחר בטעות
     if (editMode) { card.style.transform = ''; return; }
     if (state.cards.length < 2) {
-      if (swiped && axis === 'x') { switchSide(sideKey === 'front' ? 'back' : 'front'); flipAnim(); }
+      if (swiped && axis === 'x') {
+        // מעבר לצד הבא (בכרטיס מתקפל: שער, בפנים, גב)
+        const order = editSides(state);
+        if (order.length > 1) { switchSide(order[(order.indexOf(sideKey) + 1) % order.length]); flipAnim(); }
+      }
       return;
     }
     if (!swiped) {
@@ -4470,7 +4496,7 @@ function updateCommentsBtn() {
   b.querySelector('.cm-count').hidden = !n;
   b.classList.toggle('has-new', n > commentsSeen && !!watchKey);
 }
-const commentWhere = c => c.card == null ? '' : `${state.cards.length > 1 ? `כרטיס ${c.card + 1} · ` : ''}${SIDES[c.side] || ''}`;
+const commentWhere = c => c.card == null ? '' : `${state.cards.length > 1 ? `כרטיס ${c.card + 1} · ` : ''}${sideName(state, c.side) || ''}`;
 function openComments() {
   commentsSeen = comments.length;
   updateCommentsBtn();
@@ -4887,6 +4913,7 @@ async function init() {
   cnt.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); setTimeout(() => cnt.blur(), 0); } };
   cnt.onfocus = () => cnt.select();
   document.getElementById('applySeries').onclick = applyToSeries;
+  document.getElementById('fromList').onclick = openNameList;
   document.getElementById('swapSides').onclick = openSwapSides;
   document.getElementById('shareDesign').onclick = () => openShareSheet(state);
   document.getElementById('commentsBtn').onclick = openComments;
