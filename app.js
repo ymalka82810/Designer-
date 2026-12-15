@@ -409,7 +409,7 @@ function fitWorkspace() {
   const stage = lay.querySelector('.stage');
   const desk = deskMQ.matches;
   document.body.classList.toggle('desk-fit', desk);
-  if (!desk) { stage.style.removeProperty('--maxh'); return; }
+  if (!desk) { stage.style.removeProperty('--maxh'); sizeGrid(); return; }
   if (lay.hidden) return;
   // כמה מקום תופסים הכותרת והפרסומת מעל העורך
   const head = Math.round(lay.getBoundingClientRect().top + scrollY);
@@ -419,7 +419,7 @@ function fitWorkspace() {
   const gap = parseFloat(cs.rowGap) || 0;
   let used = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom), n = 1;
   for (const el of stage.children) {
-    if (el.id === 'stack' || el.querySelector('#cardRow') || !el.getClientRects().length) continue;
+    if (el.id === 'stack' || el.id === 'cardGrid' || el.id === 'gridProbe' || el.querySelector('#cardRow') || !el.getClientRects().length) continue;
     used += el.offsetHeight; n++;
   }
   used += gap * (n - 1);
@@ -430,12 +430,13 @@ function fitWorkspace() {
   const free = Math.max(200, stage.clientHeight - used - 6);
   const v = Math.round(free * k) + 'px';
   if (stage.style.getPropertyValue('--maxh') !== v) { stage.style.setProperty('--maxh', v); applyZoom(); }
+  sizeGrid();
 }
 function setupWorkspace() {
   const ro = new ResizeObserver(fitSoon);
   const stage = document.querySelector('#view-edit .stage');
   [stage, document.querySelector('.top'), document.getElementById('adTop'), ...stage.children]
-    .forEach(el => { if (el && el.id !== 'stack' && !el.querySelector('#cardRow')) ro.observe(el); });
+    .forEach(el => { if (el && el.id !== 'stack' && el.id !== 'cardGrid' && !el.querySelector('#cardRow')) ro.observe(el); });
   deskMQ.addEventListener('change', fitSoon);
   addEventListener('resize', fitSoon);
   fitWorkspace();
@@ -444,11 +445,13 @@ function setupWorkspace() {
 // הכרטיסים הבאים בסדרה מציצים מאחורי הכרטיס הנוכחי, באותו צד
 function renderStack() {
   const stack = document.getElementById('stack');
-  const rowMode = settings.view === 'row';
-  stack.hidden = rowMode;
+  const rowMode = settings.view === 'row', gridMode = settings.view === 'grid';
+  stack.hidden = rowMode || gridMode;
   document.getElementById('cardRow').closest('.hs').hidden = !rowMode;
+  document.getElementById('cardGrid').hidden = !gridMode;
   fitSoon();
   if (rowMode) { renderRow(); return; }
+  if (gridMode) { renderGrid(); return; }
   styleStack(stack, state);
   stack.querySelectorAll('.behind').forEach(el => el.remove());
   const top = document.getElementById('card');
@@ -524,6 +527,7 @@ async function render() {
   buildSizePicker();
   buildPrintLayout();
   renderSeries();
+  if (!document.getElementById('layoutMenu').hidden) buildLayoutMenu();
   renderSuggest();
   buildImageRow();
   buildItemTools();
@@ -989,6 +993,7 @@ function buildLayers() {
   row.scrollLeft = keep;
 }
 function openLayerPanel() {
+  closeLayoutMenu();
   const panel = document.getElementById('layerPanel');
   const body = document.getElementById('layerPanelBody');
   body.innerHTML = '';
@@ -1229,6 +1234,7 @@ function onCardTap(e) {
   }
   // לפי המיקום של הציור עצמו, כך שהקשה עובדת גם כשהכרטיס מוגדל
   const el = settings.view === 'row' ? document.querySelector('.row-card.current svg')
+    : settings.view === 'grid' ? document.querySelector('.grid-card.current svg')
     : document.querySelector('#card svg') || document.getElementById('card');
   if (!el) return;
   const rect = el.getBoundingClientRect();
@@ -1371,6 +1377,9 @@ function renderSeries() {
   document.getElementById('addCard').disabled = n >= MAX_CARDS;
   document.getElementById('swipeHint').textContent = settings.view === 'row'
     ? (many ? 'גוללים לצדדים כדי לעבור בין הכרטיסים' : '')
+    : settings.view === 'grid'
+    ? 'לחיצה על כרטיס פותחת אותו לעריכה. בכפתור "פריסה" בוחרים מה להשוות'
+    
     : !many
     ? 'החלקה על הכרטיס הופכת בין פנים לגב'
     : isWide(state) ? 'החלקה למעלה לכרטיס הבא, ולמטה לקודם' : 'החלקה ימינה לכרטיס הבא, ושמאלה לקודם';
@@ -2145,6 +2154,7 @@ function applySettings(redraw = true) {
   const meta = document.querySelector('meta[name=theme-color]');
   if (meta) meta.content = night ? pal.dark : pal.orange;
   document.body.classList.toggle('view-row', settings.view === 'row');
+  document.body.classList.toggle('view-grid', settings.view === 'grid');
   document.body.classList.toggle('no-motion', settings.motion === false);
   if (redraw) { buildColors(); render(); }
 }
@@ -2252,8 +2262,8 @@ const SECTION_HTML = {
         `<div class="set-row palettes" data-key="theme">${allPalettes().map(p => palButton(p, p.id === settings.theme)).join('')}</div>`);
   },
   display() {
-    return setBlock('איך רואים את הכרטיסים', 'בערימה רואים כרטיס אחד בכל פעם. בשורה רואים את כל הכרטיסים בסדרה זה לצד זה, וגוללים לצדדים.',
-        optRow('view', [['stack', 'ערימה'], ['row', 'שורה נגללת']])) +
+    return setBlock('איך רואים את הכרטיסים', 'בערימה רואים כרטיס אחד בכל פעם. בשורה רואים את כל הכרטיסים בסדרה זה לצד זה, וגוללים לצדדים. בהשוואה רואים כמה כרטיסים יחד. אפשר להחליף גם בכפתור "פריסה" שמעל הכרטיס.',
+        optRow('view', [['stack', 'ערימה'], ['row', 'שורה נגללת'], ['grid', 'השוואה']])) +
       setBlock('גודל הכרטיס במסך', '', optRow('cardSize', [['s', 'קטן'], ['m', 'רגיל'], ['l', 'גדול']])) +
       setBlock('צל לכרטיס', '', optRow('shadow', [['none', 'בלי צל'], ['soft', 'צל רך'], ['deep', 'צל בולט']])) +
       setBlock('בערימה: הכרטיסים הבאים מציצים מאחור', '', optRow('peek', [[true, 'להציג'], [false, 'להסתיר']])) +
@@ -2620,7 +2630,7 @@ function setEditMode(on) {
   renderStack();
 }
 function hitItem(e) {
-  if (!editMode || settings.view === 'row') return null;
+  if (!editMode || settings.view !== 'stack') return null;
   const p = cardPoint(e);
   if (!p) return null;
   const s = side();
@@ -2974,6 +2984,266 @@ function setupRowScroll() {
       if (best !== cardIdx) { row.dataset.shown = best; goCard(best); }
     }, 140);
   }, { passive: true });
+}
+
+// ---------- פריסת הכרטיסים והשוואה ----------
+// כפתור "פריסה" מעל הכרטיס מחליף בין ערימה, שורה והשוואה, בלי להיכנס להגדרות.
+// בהשוואה רואים כמה כרטיסים יחד: את כל הסדרה, טווח (מכרטיס עד כרטיס), או כרטיסים שבוחרים אחד אחד.
+const LAYOUT_ICONS = {
+  stack: '<rect x="8" y="3.5" width="11" height="15" rx="2"/><path d="M5.5 6.5v12.5a2 2 0 0 0 2 2h9"/>',
+  row: '<rect x="8" y="5" width="8" height="12" rx="1.8"/><path d="M5 7.5v7M19 7.5v7M2.5 9.5v3M21.5 9.5v3"/>',
+  grid: '<rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1.6"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="1.6"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="1.6"/><rect x="13" y="13" width="7.5" height="7.5" rx="1.6"/>',
+};
+const LAYOUTS = [
+  ['stack', 'ערימה', 'כרטיס אחד גדול'],
+  ['row', 'שורה', 'גוללים לצדדים'],
+  ['grid', 'השוואה', 'כמה כרטיסים יחד'],
+];
+const layoutIcon = v => `<svg viewBox="0 0 24 24" aria-hidden="true">${LAYOUT_ICONS[v]}</svg>`;
+// מה משווים. הטווח והבחירה שייכים לעיצוב שפתוח עכשיו, ומתחילים מחדש כשעוברים לעיצוב אחר
+const cmp = { design: null, mode: 'all', from: 0, to: 1, picks: [], both: false };
+function cmpSync() {
+  const n = state.cards.length;
+  if (cmp.design !== state.id) {
+    cmp.design = state.id;
+    cmp.from = Math.max(0, Math.min(cardIdx, n - 2));
+    cmp.to = Math.min(n - 1, cmp.from + 1);
+    cmp.picks = [...new Set([cmp.from, cmp.to])];
+  }
+  cmp.from = Math.min(Math.max(0, cmp.from), n - 1);
+  cmp.to = Math.min(Math.max(cmp.from, cmp.to), n - 1);
+  cmp.picks = cmp.picks.filter(i => i < n);
+  if (!cmp.picks.length) cmp.picks = [cardIdx];
+}
+function cmpList() {
+  cmpSync();
+  const n = state.cards.length;
+  if (n < 2 || cmp.mode === 'all') return [...Array(n).keys()];
+  if (cmp.mode === 'range') return Array.from({ length: cmp.to - cmp.from + 1 }, (_, k) => cmp.from + k);
+  return [...cmp.picks].sort((a, b) => a - b);
+}
+const layoutEl = v => v === 'row' ? document.getElementById('cardRow').closest('.hs')
+  : document.getElementById(v === 'grid' ? 'cardGrid' : 'stack');
+
+// מעבר בין פריסות: הישנה דוהה במקומה, והחדשה נבנית כרטיס אחרי כרטיס
+let layoutBusy = false;
+async function setLayout(v) {
+  if (settings.view === v || layoutBusy) return;
+  layoutBusy = true;
+  const old = layoutEl(settings.view);
+  const fade = await fadeOut(old);
+  settings.view = v;
+  applySettings(false);
+  renderStack();
+  renderSeries();
+  if (fade && fade.cancel) fade.cancel();
+  enterLayout(v);
+  buildSettingsPage();
+  saveSettings();
+  if (!document.getElementById('layoutMenu').hidden) buildLayoutMenu();
+  layoutBusy = false;
+}
+function enterLayout(v) {
+  if (reducedMotion()) return;
+  const run = (el, from, delay = 0, duration = 440) =>
+    el.animate([from], { duration, delay, easing: EASE, fill: 'backwards' });
+  if (v === 'stack') {
+    run(document.getElementById('card'), { transform: 'scale(.9)', opacity: 0 });
+    document.querySelectorAll('#stack .behind').forEach((el, k, all) =>
+      run(el, { opacity: 0 }, 140 + (all.length - 1 - k) * 70, 360));
+  } else if (v === 'row') {
+    [...document.getElementById('cardRow').children].forEach((el, i) => {
+      const d = i - cardIdx;
+      if (Math.abs(d) > 4) return;
+      // בכיוון מימין לשמאל: הכרטיסים הבאים מגיעים משמאל
+      run(el, { transform: `translateX(${d === 0 ? 0 : d > 0 ? -46 : 46}px) scale(.86)`, opacity: 0 }, Math.abs(d) * 70);
+    });
+  } else {
+    [...document.getElementById('cardGrid').children].forEach((el, k) =>
+      run(el, { transform: 'translateY(16px) scale(.86)', opacity: 0 }, Math.min(k, 10) * 45));
+  }
+}
+
+function renderGrid() {
+  const grid = document.getElementById('cardGrid');
+  const sz = sizeOf(state);
+  const r = cornerRadius(state);
+  grid.style.setProperty('--ratio', (sz.w / sz.h).toFixed(4));
+  grid.style.setProperty('--r', `${(r / sz.w) * 100}% / ${(r / sz.h) * 100}%`);
+  const list = cmpList();
+  const sides = cmp.both ? ['front', 'back'] : [sideKey];
+  grid.classList.toggle('both', cmp.both);
+  // מיקום קודם של כל כרטיס, כדי שכרטיסים שנשארים יחליקו למקום החדש במקום לקפוץ
+  const visible = grid.getClientRects().length > 0;
+  const before = new Map();
+  if (visible) for (const el of grid.children) before.set(el.dataset.k, el.getBoundingClientRect());
+  const items = new Map([...grid.children].map(el => [el.dataset.k, el]));
+  const common = JSON.stringify([state.size, state.palette, state.corners, state.bleed, sides]);
+  list.forEach(i => {
+    const k = String(i);
+    let it = items.get(k);
+    items.delete(k);
+    if (!it) { it = document.createElement('div'); it.className = 'grid-item'; it.dataset.k = k; }
+    const card = state.cards[i];
+    const cur = i === cardIdx;
+    const key = common + JSON.stringify(sides.map(s => card.sides[s])) + (cur ? '|cur|' + sideKey + '|' + focusField : '');
+    if (it.dataset.key !== key) {
+      it.innerHTML = `<div class="grid-pair">${sides.map(s => {
+        const on = cur && s === sideKey;
+        return `<div class="grid-card${on ? ' current' : ''}" data-i="${i}" data-side="${s}">` +
+          cardSvg(state, card.sides[s], on ? { focus: focusField, guide: !!state.bleed } : {}) +
+          (cmp.both ? `<span class="grid-side">${s === 'front' ? 'פנים' : 'גב'}</span>` : '') + '</div>';
+      }).join('')}</div><div class="grid-cap"><span class="grid-num">${i + 1}</span><span class="grid-cap-text">${cur ? 'עורכים עכשיו' : 'כרטיס ' + (i + 1)}</span></div>`;
+      it.dataset.key = key;
+    }
+    it.classList.toggle('current', cur);
+    grid.appendChild(it);
+  });
+  items.forEach(el => el.remove());
+  sizeGrid();
+  if (!visible || reducedMotion()) return;
+  [...grid.children].forEach((el, k) => {
+    const o = before.get(el.dataset.k);
+    if (!o || !o.width) {
+      el.animate([{ transform: 'scale(.8)', opacity: 0 }], { duration: 360, delay: 60 + Math.min(k, 8) * 30, easing: EASE, fill: 'backwards' });
+      return;
+    }
+    const n = el.getBoundingClientRect();
+    const dx = o.left + o.width / 2 - (n.left + n.width / 2), dy = o.top + o.height / 2 - (n.top + n.height / 2);
+    const s = o.width / n.width;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(s - 1) < 0.01) return;
+    el.getAnimations().forEach(a => a.cancel());
+    el.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${s})` }], { duration: 420, easing: EASE });
+  });
+}
+// כמה כרטיסים בכל שורה, כך שכולם ייכנסו במקום הפנוי והם יהיו כמה שיותר גדולים
+function sizeGrid() {
+  const grid = document.getElementById('cardGrid');
+  const n = grid.children.length;
+  if (grid.hidden || !n) return;
+  const { w, h } = sizeOf(state);
+  const ratio = w / h, per = cmp.both ? 2 : 1;
+  const gap = 14, gapIn = 6, cap = 26, minW = 58;
+  const W = grid.clientWidth - 8;
+  const H = Math.max(150, document.getElementById('gridProbe').offsetHeight);
+  let best = null;
+  for (let c = 1; c <= n; c++) {
+    const rows = Math.ceil(n / c);
+    const byW = ((W - gap * (c - 1)) / c - gapIn * (per - 1)) / per;
+    const byH = ((H - gap * (rows - 1)) / rows - cap) * ratio;
+    const cw = Math.min(byW, byH, 460);
+    if (!best || cw > best.cw + 0.5) best = { c, cw };
+  }
+  // הרבה כרטיסים: לא מקטינים יותר מדי, וגוללים בתוך האזור
+  const scroll = best.cw < minW;
+  grid.classList.toggle('scroll', scroll);
+  if (scroll) {
+    const c = Math.max(1, Math.floor((W + gap) / (minW * per + gapIn * (per - 1) + gap)));
+    best = { c: Math.min(c, n), cw: Math.min(minW, ((W - gap * (c - 1)) / c - gapIn * (per - 1)) / per) };
+  }
+  grid.style.setProperty('--cols', best.c);
+  grid.classList.toggle('tiny', best.cw * per < 104);
+  grid.style.setProperty('--cw', Math.floor(best.cw) + 'px');
+  grid.style.maxHeight = scroll ? (H + 8) + 'px' : '';
+}
+function pickGridCard(e) {
+  const c = e.target.closest('.grid-card');
+  if (!c) return;
+  const i = Number(c.dataset.i), s = c.dataset.side;
+  if (i === cardIdx && s === sideKey) { onCardTap(e); return; }
+  if (i !== cardIdx) { cardIdx = i; selImg = -1; }
+  if (s !== sideKey) { sideKey = s; selImg = -1; }
+  buildFields();
+  buildColors();
+  render();
+}
+
+// החלון של הפריסה: במחשב צף ליד הכלים, בטלפון עולה מלמטה והכרטיסים נשארים גלויים למעלה
+function buildLayoutMenu() {
+  const menu = document.getElementById('layoutMenu');
+  const n = state.cards.length;
+  const list = cmpList();
+  const v = settings.view;
+  const stepper = (key, val, min, max, label) => `<div class="lm-step"><span>${label}</span>
+    <button class="round-btn" data-step="${key}" data-d="-1" ${val <= min ? 'disabled' : ''} aria-label="${label} פחות">−</button>
+    <b>${val + 1}</b>
+    <button class="round-btn" data-step="${key}" data-d="1" ${val >= max ? 'disabled' : ''} aria-label="${label} יותר">+</button></div>`;
+  let which = '';
+  if (n < 2) which = `<p class="hint-small">בסדרה יש כרטיס אחד. אפשר להשוות את הפנים והגב שלו.</p>`;
+  else {
+    which = `<div class="chips lm-modes">${[['all', `כל הסדרה (${n})`], ['range', 'טווח'], ['pick', 'בחירה']].map(([m, l]) =>
+      `<button class="chip${cmp.mode === m ? ' active' : ''}" data-mode="${m}">${l}</button>`).join('')}</div>`;
+    if (cmp.mode === 'range')
+      which += `<div class="lm-range">${stepper('from', cmp.from, 0, cmp.to, 'מכרטיס')}${stepper('to', cmp.to, cmp.from, n - 1, 'עד כרטיס')}</div>`;
+    if (cmp.mode === 'pick')
+      which += `<p class="hint-small">לוחצים על המספרים של הכרטיסים שרוצים לראות יחד</p><div class="lm-picks">${state.cards.map((_, i) =>
+        `<button class="lm-pick${cmp.picks.includes(i) ? ' active' : ''}" data-pick="${i}" aria-pressed="${cmp.picks.includes(i)}">${i + 1}</button>`).join('')}</div>`;
+  }
+  menu.innerHTML = `<div class="lp-head"><b>פריסת הכרטיסים</b><span class="lp-hint">איך לראות את הכרטיסים</span>
+      <button class="lp-close" data-close aria-label="סגירה">✕</button></div>
+    <div class="lm-body">
+      <div class="lm-opts">${LAYOUTS.map(([id, label, hint]) =>
+        `<button class="lm-opt${v === id ? ' active' : ''}" data-v="${id}" aria-pressed="${v === id}">${layoutIcon(id)}<b>${label}</b><small>${hint}</small></button>`).join('')}</div>
+      <div class="lm-cmp${v === 'grid' ? '' : ' off'}">
+        <div class="label-line">מה להשוות</div>
+        ${which}
+        <button class="chip lm-both${cmp.both ? ' active' : ''}" data-both aria-pressed="${cmp.both}">פנים וגב זה לצד זה</button>
+        ${v === 'grid' ? `<p class="hint-small lm-count">${list.length === 1 ? 'כרטיס אחד' : list.length + ' כרטיסים'} במסך. לחיצה על כרטיס פותחת אותו לעריכה.</p>` : ''}
+      </div>
+    </div>`;
+}
+function openLayoutMenu() {
+  closeLayerPanel();
+  const menu = document.getElementById('layoutMenu');
+  buildLayoutMenu();
+  menu.hidden = false;
+  document.getElementById('layoutBtn').setAttribute('aria-expanded', 'true');
+  document.getElementById('layoutBtn').classList.add('active');
+  if (!reducedMotion())
+    menu.animate([{ transform: 'translateY(18px) scale(.97)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: EASE });
+}
+function closeLayoutMenu() {
+  const menu = document.getElementById('layoutMenu');
+  if (menu.hidden) return;
+  menu.hidden = true;
+  document.getElementById('layoutBtn').setAttribute('aria-expanded', 'false');
+  document.getElementById('layoutBtn').classList.remove('active');
+}
+// שינוי במה שמשווים עובר מיד לתצוגת השוואה ומעדכן אותה
+function cmpChanged() {
+  if (settings.view !== 'grid') { setLayout('grid'); return; }
+  renderStack();
+  buildLayoutMenu();
+}
+function setupLayout() {
+  const btn = document.getElementById('layoutBtn');
+  const menu = document.getElementById('layoutMenu');
+  btn.onclick = () => (menu.hidden ? openLayoutMenu() : closeLayoutMenu());
+  menu.addEventListener('click', e => {
+    const t = e.target.closest('button');
+    if (!t) return;
+    if (t.hasAttribute('data-close')) return closeLayoutMenu();
+    if (t.dataset.v) return setLayout(t.dataset.v);
+    if (t.dataset.mode) { cmp.mode = t.dataset.mode; return cmpChanged(); }
+    if (t.dataset.step) { cmp[t.dataset.step] += Number(t.dataset.d); return cmpChanged(); }
+    if (t.dataset.pick) {
+      const i = Number(t.dataset.pick);
+      if (cmp.picks.includes(i)) {
+        if (cmp.picks.length === 1) return toast('צריך להשאיר לפחות כרטיס אחד');
+        cmp.picks = cmp.picks.filter(x => x !== i);
+      } else cmp.picks.push(i);
+      return cmpChanged();
+    }
+    if (t.hasAttribute('data-both')) { cmp.both = !cmp.both; return cmpChanged(); }
+  });
+  // לחיצה מחוץ לחלון או Escape סוגרים אותו
+  document.addEventListener('pointerdown', e => {
+    if (menu.hidden || menu.contains(e.target) || btn.contains(e.target)) return;
+    if (e.target.closest('#cardGrid, #stack, #cardRow, .series-bar, .side-switch')) return;
+    closeLayoutMenu();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLayoutMenu(); });
+  document.getElementById('cardGrid').addEventListener('click', pickGridCard);
 }
 
 // ---------- תנועה עדינה ברקע ----------
@@ -3585,9 +3855,10 @@ async function init() {
   cnt.onfocus = () => cnt.select();
   document.getElementById('applySeries').onclick = applyToSeries;
   document.getElementById('layerPanelClose').onclick = closeLayerPanel;
+  setupLayout();
   // החיצים עושים את אותה תנועה כמו ההחלקה
   const arrowMove = dir => {
-    if (settings.view === 'row') return goCard(cardIdx + dir);
+    if (settings.view !== 'stack') return goCard(cardIdx + dir);
     const wide = isWide(state);
     moveCard(dir, wide ? 'y' : 'x', wide ? -dir : dir);
   };
