@@ -362,7 +362,7 @@ function cardSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 
   }
   // קו מקווקו: האזור הבטוח לטקסט כשמכינים קובץ לבית דפוס (רק במסך)
   if (guide) {
-    const g = BLEED * 1.5, k = scaleOf(W, H);
+    const g = safeEdgeOf(d), k = scaleOf(W, H);
     svg += `<rect x="${g}" y="${g}" width="${W - 2 * g}" height="${H - 2 * g}" fill="none" stroke="#2A7FBF" stroke-opacity="0.55" ` +
       `stroke-width="${n(3 * k)}" stroke-dasharray="${n(10 * k)} ${n(8 * k)}"/>`;
   }
@@ -1487,7 +1487,7 @@ function renderSeries() {
     (mode === 'single' ? '' : 'הכרטיסים מסודרים יחד על הדף. ') +
     (hasBack ? 'יש גב, ולכן כדאי להדפיס דו-צדדי (היפוך לאורך הצד הארוך).' : 'הגב ריק, ולכן מודפס רק הפנים.') +
     ((mode === 'max' || mode === 'mixed') && !popt.margin ? ' כדי להכניס כמה שיותר, הכרטיסים מגיעים עד קצה הדף. רוב המדפסות הביתיות לא מדפיסות 3-4 מ"מ בקצה, אז בבית כדאי לבחור את האפשרות עם השוליים, אם יש.' : '') +
-    (state.bleed ? ' עם שוליים לחיתוך: כל כרטיס מקבל 3 מ"מ רקע מעבר לקו החיתוך מכל צד, עם רווח בין הכרטיסים וסימני חיתוך. הקו הכחול בכרטיס מסמן את האזור הבטוח לטקסט.' : '');
+    (state.bleed ? ` עם שוליים לחיתוך: כל כרטיס מקבל ${bleedMm(state)} מ"מ רקע מעבר לקו החיתוך מכל צד, עם רווח בין הכרטיסים וסימני חיתוך. הקו הכחול בכרטיס מסמן את האזור הבטוח לטקסט.` : '');
 }
 
 // ---------- שמירה ----------
@@ -1630,7 +1630,12 @@ function toast(msg, ms = 2500) {
 // ---------- יצוא לתמונה ----------
 // הצורות מצוירות מתוך ה-SVG, והטקסט נכתב ישירות על הקנבס כדי שהגופנים (גם אלה שנטענו) ייצאו נכון.
 const BLEED = 30; // 3 מ"מ, הדרישה הרגילה של בתי דפוס
-const bleedOf = d => (d.bleed ? BLEED : 0);
+// state.bleed: 0 (בלי), 3 או 5 מ"מ. עיצובים ישנים שמרו true/1, וזה 3 מ"מ.
+const BLEED_CHOICES = [3, 5];
+const bleedMm = d => (!d.bleed ? 0 : d.bleed === 5 ? 5 : 3);
+const bleedOf = d => bleedMm(d) * 10;
+// האזור הבטוח לטקסט: לפחות 3 מ"מ מקו החיתוך, ולא פחות מהשוליים לחיתוך שנבחרו
+const safeEdgeOf = d => Math.max(30, bleedOf(d));
 async function sideCanvas(d, s, scale = 3, bleed = bleedOf(d), round = true, deg = 0) {
   await fontsReady([d]);
   const { w: W, h: H } = sizeOf(d);
@@ -1865,10 +1870,12 @@ function buildPrintLayout() {
   if (!opts.some(o => o.id === state.printMode)) state.printMode = opts[0].id; // ברירת המחדל: הכי הרבה בדף
   const box = document.getElementById('printLayout');
   box.innerHTML = opts.map(o => `<button class="chip print-opt${o.id === state.printMode ? ' active' : ''}" data-id="${o.id}">${o.label}</button>`).join('');
-  document.getElementById('bleedBox').innerHTML = `<button class="chip bleed-opt${state.bleed ? ' active' : ''}">${state.bleed ? '✓ ' : ''}שוליים לחיתוך, 3 מ"מ מכל צד</button>`;
+  const bmm = bleedMm(state);
+  document.getElementById('bleedBox').innerHTML = [0, ...BLEED_CHOICES].map(v =>
+    `<button class="chip bleed-opt${bmm === v ? ' active' : ''}" data-v="${v}">${v ? `${v} מ"מ מכל צד` : 'בלי'}</button>`).join('');
   box.querySelectorAll('.print-opt').forEach(b => (b.onclick = () => { state.printMode = b.dataset.id; touch(); buildPrintLayout(); renderSeries(); }));
   buildPrintAmount();
-  document.querySelector('.bleed-opt').onclick = () => { state.bleed = !state.bleed; changed(); };
+  document.querySelectorAll('.bleed-opt').forEach(b => (b.onclick = () => { state.bleed = Number(b.dataset.v); changed(); }));
   showPrintChecks();
 }
 
@@ -2117,8 +2124,9 @@ async function downloadPdf(pages) {
 // מה שבתי דפוס מבקשים: PDF עם כרטיס אחד בכל עמוד בגודל הכרטיס + 3 מ"מ שוליים לחיתוך מכל צד,
 // פנים ואחריו גב, פינות ישרות (את הפינות המעוגלות בית הדפוס חותך), בלי סימני חיתוך ובלי דף A4.
 // את מספר העותקים אומרים לבית הדפוס, ולכן כל כרטיס מופיע פעם אחת.
+const shopBleedMm = d => bleedMm(d) || 3;
 function shopPlan() {
-  const bm = BLEED / 10;
+  const bm = shopBleedMm(state);
   const [w, h] = sizeOf(state).mm.map(v => v + 2 * bm);
   const pages = [];
   for (const c of printCards()) for (const key of sideIsEmpty(c.sides.back) ? ['front'] : ['front', 'back'])
@@ -2131,13 +2139,13 @@ async function downloadShopPdf() {
   const pdf = await makePdf(pages);
   checkCancel();
   const [w, h] = sizeOf(state).mm;
-  saveFile(pdf, `print-shop-${w}x${h}mm-bleed3mm.pdf`);
-  toast(`הקובץ לבית הדפוס ירד: ${pages.length} ${pages.length === 1 ? 'עמוד' : 'עמודים'}, ${w}×${h} מ"מ + 3 מ"מ לחיתוך`, 6000);
+  const bm = shopBleedMm(state);
+  saveFile(pdf, `print-shop-${w}x${h}mm-bleed${bm}mm.pdf`);
+  toast(`הקובץ לבית הדפוס ירד: ${pages.length} ${pages.length === 1 ? 'עמוד' : 'עמודים'}, ${w}×${h} מ"מ + ${bm} מ"מ לחיתוך`, 6000);
 }
 
 // ---------- בדיקה לפני הדפסה ----------
 // מוצאים מראש דברים שיוצאים רע בדפוס: טקסט קטן מדי, בהיר מדי ביחס לרקע, קרוב מדי לקו החיתוך, או גופן שלא נטען.
-const SAFE_EDGE = 30; // 3 מ"מ מקו החיתוך (ביחידות של 0.1 מ"מ)
 const MIN_TEXT = 21; // גובה גופן 2.1 מ"מ, בערך 6 נקודות: מתחת לזה טקסט יוצא לא קריא
 function luminance(hex) {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
@@ -2152,6 +2160,7 @@ function contrastOf(a, b) {
 }
 async function printChecks(d = state, cards = printCards()) {
   const { w: W, h: H } = sizeOf(d);
+  const SAFE_EDGE = safeEdgeOf(d);
   const small = new Set(), pale = new Set(), edge = new Set(), fonts = new Set();
   const many = d.cards.length > 1;
   const where = (c, key) => (many ? `כרטיס ${d.cards.indexOf(c) + 1}, ` : '') + (key === 'front' ? 'פנים' : 'גב');
@@ -2164,8 +2173,7 @@ async function printChecks(d = state, cards = printCards()) {
       fonts.add(st.font);
       if (st.size < MIN_TEXT) small.add(where(c, key));
       if (contrastOf(st.color, bg) < 3) pale.add(where(c, key));
-      const b = fieldBox(d, s, k), pad = st.size * 0.25;
-      if (b.x + pad < SAFE_EDGE || b.y + pad < SAFE_EDGE || b.x + b.w - pad > W - SAFE_EDGE || b.y + b.h - pad > H - SAFE_EDGE) edge.add(where(c, key));
+      if (textOutOfSafe(d, s, k)) edge.add(where(c, key));
     }
   }
   const broken = [];
@@ -2177,7 +2185,8 @@ async function printChecks(d = state, cards = printCards()) {
   const out = [];
   out.push(small.size ? { ok: false, text: `טקסט קטן מדי, עלול לצאת לא קריא (${list(small)}). כדאי להגדיל.` } : { ok: true, text: 'גודל הטקסט מתאים להדפסה' });
   out.push(pale.size ? { ok: false, text: `טקסט בהיר מדי ביחס לרקע, יצא דהוי (${list(pale)}). כדאי צבע כהה יותר.` } : { ok: true, text: 'הטקסט כהה מספיק ביחס לרקע' });
-  out.push(edge.size ? { ok: false, text: `טקסט קרוב מדי לקצה, פחות מ-3 מ"מ מקו החיתוך (${list(edge)}).` } : { ok: true, text: 'הטקסט רחוק מספיק מקו החיתוך' });
+  const mm = SAFE_EDGE / 10;
+  out.push(edge.size ? { ok: false, fix: 'edges', text: `טקסט קרוב מדי לקצה, פחות מ-${mm} מ"מ מקו החיתוך (${list(edge)}).` } : { ok: true, text: `הטקסט רחוק לפחות ${mm} מ"מ מקו החיתוך` });
   out.push(broken.length ? { ok: false, text: `הגופן לא נטען: ${broken.join(', ')}. בהדפסה הוא יוחלף בגופן אחר. כדאי לרענן את הדף או לבחור גופן אחר.` } : { ok: true, text: 'כל הגופנים נטענו' });
   if (d.corners) out.push({ ok: true, info: true, text: `פינות מעוגלות: בקובץ לבית דפוס הפינות ישרות, ומבקשים מבית הדפוס לעגל (רדיוס ${Math.round(cornerRadius(d) / 10)} מ"מ).` });
   return out;
@@ -2189,7 +2198,60 @@ async function showPrintChecks() {
   const seq = ++checksSeq;
   const items = await printChecks();
   if (seq !== checksSeq) return;
-  box.innerHTML = items.map(it => `<li class="${it.info ? 'pc-info' : it.ok ? 'pc-ok' : 'pc-warn'}"><span class="pc-mark">${it.info ? 'ℹ' : it.ok ? '✓' : '!'}</span>${escapeXml(it.text)}</li>`).join('');
+  box.innerHTML = items.map(it => `<li class="${it.info ? 'pc-info' : it.ok ? 'pc-ok' : 'pc-warn'}"><span class="pc-mark">${it.info ? 'ℹ' : it.ok ? '✓' : '!'}</span>` +
+    `<span>${escapeXml(it.text)}${it.fix ? `<button class="chip pc-fix" data-fix="${it.fix}">תיקון אוטומטי: להזיז את הטקסט פנימה</button>` : ''}</span></li>`).join('');
+  const fix = box.querySelector('.pc-fix[data-fix=edges]');
+  if (fix) fix.onclick = () => {
+    const n = fixTextEdges();
+    changed();
+    toast(n ? `הטקסט סודר בתוך האזור הבטוח${n > 1 ? ` (ב-${n} צדדים)` : ''}. אפשר לבטל עם ↶` : 'לא נמצא מה לתקן');
+  };
+}
+
+// האם טקסט יוצא מהאזור הבטוח (בודקים את האותיות עצמן, בלי הריווח של מסגרת הסימון)
+function textExtent(d, s, k) {
+  const b = fieldBox(d, s, k), pad = fieldStyle(d, s, k).size * 0.25;
+  return { x1: b.x + pad, y1: b.y + pad, x2: b.x + b.w - pad, y2: b.y + b.h - pad };
+}
+function textOutOfSafe(d, s, k) {
+  const { w: W, h: H } = sizeOf(d), m = safeEdgeOf(d);
+  const e = textExtent(d, s, k);
+  return e.x1 < m - 0.5 || e.y1 < m - 0.5 || e.x2 > W - m + 0.5 || e.y2 > H - m + 0.5;
+}
+// תיקון אוטומטי: מסדר את הטקסטים בכל צד כך שיהיו בתוך האזור הבטוח.
+// כל הטקסטים בצד זזים יחד למעלה או למטה (כדי שלא יעלו זה על זה), כל אחד זז לצדדים לבד,
+// ואם הטקסט רחב או גבוה מהאזור הבטוח, הוא מוקטן עד שהוא נכנס.
+function fixTextEdges(d = state, cards = printCards()) {
+  const { w: W, h: H } = sizeOf(d), m = safeEdgeOf(d);
+  const AW = W - 2 * m, AH = H - 2 * m;
+  let fixed = 0;
+  for (const c of cards) for (const key of ['front', 'back']) {
+    const s = c.sides[key];
+    const keys = fieldKeys(s).filter(k => s.fields[k].text.trim());
+    if (!keys.some(k => textOutOfSafe(d, s, k))) continue;
+    fixed++;
+    for (let round = 0; round < 12; round++) {
+      // רוחב: כל טקסט רחב מדי מוקטן, ואחר כך מוזז לצדדים
+      for (const k of keys) {
+        const f = s.fields[k];
+        let e = textExtent(d, s, k);
+        if (e.x2 - e.x1 > AW) f.scale = Math.max(0.3, (f.scale || 1) * (AW / (e.x2 - e.x1)) * 0.97);
+        e = textExtent(d, s, k);
+        if (e.x1 < m) f.dx = (f.dx || 0) + (m - e.x1) + 1;
+        else if (e.x2 > W - m) f.dx = (f.dx || 0) - (e.x2 - (W - m)) - 1;
+      }
+      // גובה: כל הבלוק יחד
+      const ex = keys.map(k => textExtent(d, s, k));
+      const top = Math.min(...ex.map(e => e.y1)), bottom = Math.max(...ex.map(e => e.y2));
+      if (bottom - top > AH) for (const k of keys) s.fields[k].scale = Math.max(0.3, (s.fields[k].scale || 1) * (AH / (bottom - top)) * 0.97);
+      else {
+        const dy = top < m ? m - top + 1 : bottom > H - m ? (H - m) - bottom - 1 : 0;
+        if (dy) for (const k of keys) s.fields[k].dy = (s.fields[k].dy || 0) + dy;
+      }
+      if (!keys.some(k => textOutOfSafe(d, s, k))) break;
+    }
+  }
+  return fixed;
 }
 
 // ---------- שליחה (וואטסאפ, מייל וכו') ----------
