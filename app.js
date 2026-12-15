@@ -113,7 +113,7 @@ function removeFromCloud(ids) {
 }
 
 // נקרא אחרי כל שינוי בעיצוב הפתוח: שומר אותו אוטומטית
-function touch() {
+function touch(quiet = false) {
   if (sharedCtx && sharedCtx.role !== 'edit') return;
   state.updated = Date.now();
   if (!state.saved) { state.saved = true; designs.unshift(state); }
@@ -123,6 +123,8 @@ function touch() {
   // אורח: שום דבר לא נשמר אחרי סגירת הדף, אז לא כותבים "נשמר"
   el.textContent = account === 'guest' ? 'אורח: לא נשמר' : 'נשמר ✓';
   if (account === 'guest') showGuestNudge();
+  // בלחיצה על "שמירה" ההודעה פורחת מהכפתור, ולכן לא מציגים אותה גם בצד
+  if (quiet) { clearTimeout(touch.t); el.classList.remove('on'); return; }
   // כשהתזכורת לאורח פתוחה היא כבר אומרת את זה, ולא מציגים עוד הודעה מעליה
   if (!document.getElementById('guestNudge').hidden) return;
   el.classList.add('on');
@@ -549,7 +551,8 @@ function fitWorkspace() {
 }
 // ---------- פס גרירה בין לוח הכלים לכרטיס (במחשב) ----------
 // כמו בפאוורפוינט: גוררים את הפס כדי לתת יותר מקום לכרטיס או לכלים. הגודל נשמר בהגדרות.
-const PANEL_W = { def: 460, min: 340, stageMin: 380 };
+// אפשר להקטין את הכלים עד רוחב של לשונית שלב אחת. אז הלשוניות והשורות נגללות לצדדים
+const PANEL_W = { def: 460, min: 240, stageMin: 380 };
 function panelMax() {
   const lay = document.getElementById('view-edit');
   const cs = getComputedStyle(lay);
@@ -924,6 +927,12 @@ function showStep(name) {
   currentStep = name;
   syncLoc();
   document.querySelectorAll('.step-tab').forEach(b => b.classList.toggle('active', b.dataset.step === name));
+  // כשהלשוניות צרות ונגללות: הלשונית הפעילה נגללת לתוך התצוגה
+  const tabs = document.getElementById('stepTabs'), act = tabs.querySelector('.step-tab.active');
+  if (act && tabs.scrollWidth > tabs.clientWidth + 2) {
+    const tr = tabs.getBoundingClientRect(), ar = act.getBoundingClientRect();
+    if (ar.left < tr.left || ar.right > tr.right) tabs.scrollBy({ left: ar.left + ar.width / 2 - (tr.left + tr.width / 2), behavior: 'smooth' });
+  }
   document.querySelectorAll('.panel .step').forEach(el => (el.hidden = el.dataset.step !== name));
   if (name !== 'text' && focusField) focusField = null;
   renderStack();
@@ -1835,7 +1844,7 @@ function renderSeries() {
 // הכל נשמר אוטומטית. הכפתור שומר מיד ונותן לדעת שזה נשמר.
 function saveNow(e) {
   state.name = document.getElementById('designName').value;
-  touch();
+  touch(true);
   const btn = e && e.currentTarget;
   const msg = account === 'guest' ? 'נשמר עד שסוגרים את הדף' : 'נשמר ✓';
   if (btn) bloomFrom(btn, msg); else toast(msg);
@@ -3503,7 +3512,7 @@ function rubberBand(el) {
   }));
 }
 function setupScrollRows() {
-  for (const id of ['kindPicker', 'corners', 'palettes', 'alignBtns', 'colors', 'printLayout', 'layerRow', 'imageRow', 'cardRow'])
+  for (const id of ['stepTabs', 'kindPicker', 'corners', 'palettes', 'alignBtns', 'colors', 'printLayout', 'layerRow', 'imageRow', 'cardRow'])
     hscroll(document.getElementById(id));
   // שורות של כפתורי מילים: בטלפון הן נשברות לשתי שורות, כדי שכל האפשרויות ייראו בלי לגלול ושום מילה לא תיחתך
   for (const id of ['kindPicker', 'corners', 'alignBtns', 'printLayout'])
