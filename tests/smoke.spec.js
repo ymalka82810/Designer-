@@ -586,6 +586,7 @@ test('שמירה: "נשמר" פורח מהכפתור', async ({ page }) => {
   await page.click('#saveBtn2');
   await expect(page.locator('.save-bloom')).toBeVisible();
   await expect(page.locator('#toast')).toBeHidden();
+  await expect(page.locator('#savedNote')).not.toHaveClass(/\bon\b/);
   expect(errors).toEqual([]);
 });
 
