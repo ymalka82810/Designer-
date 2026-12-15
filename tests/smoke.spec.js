@@ -429,3 +429,19 @@ test('הדפסה: בוחרים מה להדפיס וכמה עותקים, והסי
   expect(await page.evaluate(() => printPlan('single', true).length)).toBe(3);
   expect(errors).toEqual([]);
 });
+
+test('במחשב: הכרטיס והכלים נראים יחד בלי לגלול את הדף', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'רק במחשב');
+  const errors = await open(page);
+  await page.click('.step-tab[data-step=text]');
+  const m = await page.evaluate(() => {
+    const r = s => document.querySelector(s).getBoundingClientRect();
+    return { doc: document.documentElement.scrollHeight, h: innerHeight, card: r('#stack').bottom, series: r('.series-bar').bottom, panel: r('.panel').bottom, scrolls: document.querySelector('.panel').scrollHeight > document.querySelector('.panel').clientHeight };
+  });
+  expect(m.doc).toBeLessThanOrEqual(m.h + 1);
+  expect(m.card).toBeLessThanOrEqual(m.h);
+  expect(m.series).toBeLessThanOrEqual(m.h);
+  expect(m.panel).toBeLessThanOrEqual(m.h);
+  expect(m.scrolls).toBe(true);
+  expect(errors).toEqual([]);
+});

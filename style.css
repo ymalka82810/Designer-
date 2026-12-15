@@ -792,6 +792,42 @@ body.is-guest .account-btn .avatar { background: var(--sand); color: var(--brown
   .series-bar .btn { padding: 6px 12px; font-size: 14px; }
 }
 
+/* במחשב: סביבת עבודה בגובה המסך. הכרטיס עומד במקומו משמאל, ולוח הכלים מימין נגלל בתוכו.
+   כך לא צריך לגלול את הדף למעלה ולמטה כדי לעבור בין הכלים לכרטיס (fitWorkspace ב-app.js) */
+@media (min-width: 901px) {
+  body.desk-fit #view-edit.layout {
+    height: calc(100dvh - var(--head-h, 170px));
+    min-height: 460px;
+    padding-bottom: 14px;
+    align-items: stretch;
+  }
+  body.desk-fit .panel {
+    flex-basis: 460px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* ריווח כדי שהצללים של הלוחות לא ייחתכו בשולי הגלילה */
+    padding: 0 10px 18px;
+    margin: 0 -10px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--peach) transparent;
+    scroll-padding-top: 76px;
+  }
+  body.desk-fit .panel::-webkit-scrollbar { width: 8px; }
+  body.desk-fit .panel::-webkit-scrollbar-thumb { background: var(--peach); border-radius: 8px; }
+  /* לשוניות השלבים נשארות למעלה בזמן שהכלים נגללים מתחתן */
+  body.desk-fit .step-tabs { position: sticky; top: 0; z-index: 6; flex: none; }
+  body.desk-fit .stage { position: relative; top: auto; min-height: 0; justify-content: center; }
+  body.desk-fit .stage-bar { flex: none; }
+  /* כותרת בשורה אחת (שם האתר ליד הלשוניות), כדי שיישאר יותר גובה לכרטיס */
+  body.desk-fit .top { flex-direction: row; justify-content: center; gap: 28px; padding: 14px 200px 2px; }
+  body.desk-fit .top h1 { font-size: 32px; }
+  body.desk-fit .tabs { margin-top: 0; }
+}
+/* במסך מחשב נמוך: ההסבר על ההחלקה מפנה מקום לכרטיס */
+@media (min-width: 901px) and (max-height: 820px) {
+  body.desk-fit #view-edit .stack-hint { display: none; }
+}
+
 /* הדפסה: רק הכרטיס, עמוד לכל צד. גודל הדף נקבע לפי הגודל שנבחר (index.html, #pageSize) */
 @media print {
   body { background: #fff; }
