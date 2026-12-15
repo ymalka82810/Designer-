@@ -97,7 +97,19 @@ async function flushSaves() {
     const d = designs.find(x => x.id === id);
     const sh = !d && sharedItems.find(x => x.design.id === id);
     if (!d && !sh) return;
-    try { if (d) await Cloud.saveDesign(d); else await Cloud.saveShared(sh.share.owner, sh.design); }
+    try {
+      const target = d || sh.design;
+      const owner = d ? Cloud.user.uid : sh.share.owner;
+      // עיצוב משותף: לפני השמירה ממזגים שינויים שהשותף שמר בינתיים, כדי לא למחוק אותם
+      const shared = isSharedDesign(target.id);
+      if (shared) {
+        await mergeBeforeSave(owner, target);
+        target.parentRev = syncRev[target.id] || null;
+        target.rev = newId();
+      }
+      if (d) await Cloud.saveDesign(d); else await Cloud.saveShared(sh.share.owner, sh.design);
+      if (shared) { syncBase[target.id] = plainJson(target); syncRev[target.id] = target.rev; knownRev(target.rev, syncBase[target.id]); }
+    }
     catch (e) {
       console.warn('השמירה בענן נכשלה', e);
       dirty.add(id);
@@ -778,7 +790,7 @@ function changed() {
 // לפני כל שינוי שומרים עותק של העיצוב. הקלדה רצופה נחשבת לצעד אחד.
 const hist = { undo: [], redo: [], base: null, last: 0 };
 const HISTORY_MAX = 80;
-const snap = () => JSON.stringify(state, (k, v) => (k === 'updated' || k === 'saved' ? undefined : v));
+const snap = () => JSON.stringify(state, (k, v) => (k === 'updated' || k === 'saved' || k === 'rev' || k === 'parentRev' ? undefined : v));
 function resetHistory() {
   hist.undo = [];
   hist.redo = [];
@@ -4568,16 +4580,95 @@ function syncWatch() {
     if (!document.getElementById('sheet').hidden && document.querySelector('.comments-list')) drawComments();
   }, e => console.warn('תגובות', e));
 }
-function applyRemote(d) {
-  if (d.id !== state.id || dirty.has(d.id) || !((d.updated || 0) > (state.updated || 0))) return;
-  const json = JSON.stringify(upgrade(d));
-  for (const k of Object.keys(state)) delete state[k];
-  Object.assign(state, JSON.parse(json), { saved: true });
+// ---------- עריכה משותפת בלי למחוק שינויים של אחרים ----------
+// לכל עיצוב משותף זוכרים את הגרסה האחרונה שראינו בענן (syncBase). כשגם אנחנו וגם השותף שינינו,
+// ממזגים: מה שרק צד אחד שינה נשמר, ובשינוי של אותו דבר בדיוק (אותו טקסט, אותה שכבה) השינוי שלנו קובע.
+// המיזוג הוא לפי כרטיס, צד, ובתוך הצד לפי כל טקסט וכל הגדרה בנפרד.
+// כל שמירה של עיצוב משותף מקבלת מזהה גרסה (rev) ואת מזהה הגרסה שעליה נבנתה (parentRev).
+// כך, כשמגיעה גרסה של השותף, יודעים מאיזו גרסה הוא התחיל, וממזגים מולה (גם כששנינו שמרנו באותו רגע).
+const syncBase = {}, syncRev = {};
+const revs = new Map(); // מזהה גרסה -> התוכן שלה (הגרסאות האחרונות שראינו או ששמרנו)
+function knownRev(rev, json) {
+  if (!rev) return;
+  revs.set(rev, json);
+  if (revs.size > 60) revs.delete(revs.keys().next().value);
+}
+const plainJson = d => JSON.stringify(d, (k, v) => (k === 'updated' || k === 'saved' || k === 'rev' || k === 'parentRev' ? undefined : v));
+const isSharedDesign = id => (sharedCtx && state.id === id) || sharesOf(id).some(x => x.status === 'accepted') || sharedItems.some(x => x.design.id === id);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function merge3(base, ours, theirs) {
+  if (same(ours, theirs)) return structuredClone(ours);
+  if (same(base, ours)) return structuredClone(theirs);
+  if (same(base, theirs)) return structuredClone(ours);
+  const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+  if (isObj(base) && isObj(ours) && isObj(theirs)) {
+    const out = {};
+    for (const k of new Set([...Object.keys(ours), ...Object.keys(theirs), ...Object.keys(base)])) {
+      const inO = k in ours, inT = k in theirs, inB = k in base;
+      if (!inO && !inT) continue;
+      if (!inO) { if (!inB || !same(base[k], theirs[k])) out[k] = structuredClone(theirs[k]); continue; }   // אנחנו מחקנו, הם לא שינו: נשאר מחוק
+      if (!inT) { if (!inB || !same(base[k], ours[k])) out[k] = structuredClone(ours[k]); continue; }
+      out[k] = merge3(inB ? base[k] : undefined, ours[k], theirs[k]);
+    }
+    return out;
+  }
+  // רשימת הכרטיסים: אם רק צד אחד שינה את מספר הכרטיסים, לוקחים את הרשימה שלו וממזגים כל כרטיס שקיים בשלושתן
+  if (Array.isArray(base) && Array.isArray(ours) && Array.isArray(theirs) && base.length && isObj(base[0])) {
+    const list = structuredClone(ours.length !== base.length ? ours : theirs);
+    const n = Math.min(base.length, ours.length, theirs.length);
+    for (let i = 0; i < n; i++) list[i] = merge3(base[i], ours[i], theirs[i]);
+    return list;
+  }
+  return structuredClone(ours);
+}
+function replaceDesign(target, next) {
+  const keep = { id: target.id, saved: target.saved, updated: target.updated, deleted: target.deleted };
+  for (const k of Object.keys(target)) delete target[k];
+  Object.assign(target, next, keep);
+  if (target !== state) return;
   cardIdx = Math.min(cardIdx, state.cards.length - 1);
   hist.base = snap();
   buildFields();
   buildColors();
   render();
+}
+async function mergeBeforeSave(owner, target) {
+  const base = syncBase[target.id];
+  const remote = await Cloud.loadShared(owner, target.id).catch(() => null);
+  if (!remote) return;
+  const theirs = JSON.parse(plainJson(upgrade(remote)));
+  const tj = JSON.stringify(theirs);
+  knownRev(remote.rev, tj);
+  const from = (remote.parentRev && revs.get(remote.parentRev)) || base;
+  syncRev[target.id] = remote.rev || null;
+  syncBase[target.id] = tj;
+  if (!base || tj === base) return;
+  replaceDesign(target, merge3(JSON.parse(from), JSON.parse(plainJson(target)), theirs));
+}
+function applyRemote(d) {
+  if (d.id !== state.id) return;
+  const theirs = JSON.parse(plainJson(upgrade(d)));
+  const tj = JSON.stringify(theirs), mine = plainJson(state);
+  knownRev(d.rev, tj);
+  // מתחילים מהגרסה שהשותף בנה עליה, אם אנחנו מכירים אותה
+  const base = (d.parentRev && revs.get(d.parentRev)) || syncBase[d.id];
+  syncBase[d.id] = tj;
+  syncRev[d.id] = d.rev || null;
+  if (tj === mine) return;                 // השמירה שלנו חזרה מהענן, או שאין שינוי
+  if (!base) {
+    // פעם ראשונה שרואים את העיצוב בענן: אם אין לנו שינויים שעוד לא נשמרו, מקבלים את הגרסה שלו
+    if (dirty.has(d.id) || !((d.updated || 0) > (state.updated || 0))) return;
+    replaceDesign(state, JSON.parse(tj));
+  } else if (tj === base) {
+    return;
+  } else if (mine === base && !dirty.has(d.id)) {
+    replaceDesign(state, JSON.parse(tj));
+  } else {
+    // שנינו שינינו: ממזגים, והתוצאה נשמרת בענן
+    const merged = merge3(JSON.parse(base), JSON.parse(mine), theirs);
+    replaceDesign(state, merged);
+    if (plainJson(state) !== tj) persist(state);
+  }
   toast('העיצוב עודכן אצל שותף', 2000);
 }
 function updateCommentsBtn() {

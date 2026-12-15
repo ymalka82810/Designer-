@@ -14,7 +14,8 @@ async function login(browser, who) {
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/firebase-config.js*', r => r.fulfill({ contentType: 'text/javascript', body: CONFIG }));
   await page.goto('/index.html');
-  await expect(page.locator('#googleBtn')).toBeVisible();
+  // Firebase נטען ברקע אצל מבקר חדש (דף הנחיתה מופיע קודם)
+  await page.waitForFunction(() => window.FB && Cloud.ready());
   await page.evaluate(w => FB.signInWithCredential(Cloud.auth, FB.GoogleAuthProvider.credential(JSON.stringify({
     sub: w.uid, email: w.email, email_verified: true, name: w.name }))), who);
   await expect(page.locator('#welcome')).toBeHidden();
@@ -71,6 +72,16 @@ test('שיתוף: הזמנה, אישור, צפייה בלבד, עריכה משו
   await expect(B.page.locator('.step-tab[data-step=design]')).toBeVisible();
   await B.page.evaluate(() => { state.cards[0].sides.front.fields.title.text = 'שונה על ידי הילד'; changed(); return flushSaves(); });
   await expect.poll(() => A.page.evaluate(() => state.cards[0].sides.front.fields.title.text), { timeout: 10000 }).toBe('שונה על ידי הילד');
+
+  // שניהם עורכים בבת אחת דברים שונים: אף שינוי לא נמחק
+  await A.page.evaluate(() => { state.cards[0].sides.front.fields.body.text = 'אמא שינתה את הברכה'; changed(); });
+  await B.page.evaluate(() => { state.cards[0].sides.front.fields.sign.text = 'הילד שינה את החתימה'; changed(); });
+  await Promise.all([A.page.evaluate(() => flushSaves()), B.page.evaluate(() => flushSaves())]);
+  const both = p => p.evaluate(() => [state.cards[0].sides.front.fields.body.text, state.cards[0].sides.front.fields.sign.text]);
+  await expect.poll(() => both(A.page), { timeout: 10000 }).toEqual(['אמא שינתה את הברכה', 'הילד שינה את החתימה']);
+  await expect.poll(() => both(B.page), { timeout: 10000 }).toEqual(['אמא שינתה את הברכה', 'הילד שינה את החתימה']);
+  const inCloud = await A.page.evaluate(() => Cloud.loadShared(Cloud.user.uid, state.id).then(d => [d.cards[0].sides.front.fields.body.text, d.cards[0].sides.front.fields.sign.text]));
+  expect(inCloud).toEqual(['אמא שינתה את הברכה', 'הילד שינה את החתימה']);
 
   // תגובה מהילד מגיעה לאמא
   await B.page.click('#commentsBtn');
