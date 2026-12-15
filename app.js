@@ -191,11 +191,13 @@ function fieldStyle(d, s, key) {
   const x = align === 'right' ? block.x + block.w / 2 : align === 'left' ? block.x - block.w / 2 : base.x;
   return {
     font: f.font || base.font,
-    size: Math.round(base.size * (f.scale || 1)),
+    // טקסט לא יורד מתחת ל-2.4 מ"מ (כ-7 נקודות), אחרת בכרטיס קטן (כרטיס ביקור, סימנייה) הוא יוצא לא קריא בהדפסה
+    size: Math.round(Math.max(base.size, MIN_BASE_TEXT) * (f.scale || 1)),
     color: palColor(d, s.color || base.color),
     x: x + (f.dx || 0), y: base.y + (s.textDy || 0) * h * TEXT_STEP + (f.dy || 0), w: base.w, align,
   };
 }
+const MIN_BASE_TEXT = 24;
 const TEXT_STEP = 0.04; // כל לחיצה על "למעלה" או "למטה" מזיזה את הטקסט ב-4% מגובה הכרטיס
 
 // ---------- פלטות צבע ----------
@@ -1485,8 +1487,7 @@ function renderSeries() {
     (mode === 'single' ? '' : 'הכרטיסים מסודרים יחד על הדף. ') +
     (hasBack ? 'יש גב, ולכן כדאי להדפיס דו-צדדי (היפוך לאורך הצד הארוך).' : 'הגב ריק, ולכן מודפס רק הפנים.') +
     ((mode === 'max' || mode === 'mixed') && !popt.margin ? ' כדי להכניס כמה שיותר, הכרטיסים מגיעים עד קצה הדף. רוב המדפסות הביתיות לא מדפיסות 3-4 מ"מ בקצה, אז בבית כדאי לבחור את האפשרות עם השוליים, אם יש.' : '') +
-    ((mode === 'max' || mode === 'mixed') && state.bleed && popt.layout && !popt.layout.bleed ? ' הכרטיסים צמודים זה לזה עם קו חיתוך משותף, כי עם שוליים לחיתוך נפרדים נכנסים פחות.' : '') +
-    (state.bleed ? ' עם שוליים לחיתוך: הרקע ממשיך 3 מ"מ מעבר לקו החיתוך מכל צד, וההורדה מוכנה לבית דפוס. הקו הכחול בכרטיס מסמן את האזור הבטוח לטקסט.' : '');
+    (state.bleed ? ' עם שוליים לחיתוך: כל כרטיס מקבל 3 מ"מ רקע מעבר לקו החיתוך מכל צד, עם רווח בין הכרטיסים וסימני חיתוך. הקו הכחול בכרטיס מסמן את האזור הבטוח לטקסט.' : '');
 }
 
 // ---------- שמירה ----------
@@ -1831,12 +1832,12 @@ function sheetLayout(mm, margin, allowMixed = true) {
 // מחפשים את הסידור עם הכי הרבה כרטיסים בדף. בודקים, לפי הסדר (בתיקו מנצח הבטוח יותר):
 // 1. שוליים בטוחים בדף, וכל כרטיס עם השוליים לחיתוך שלו
 // 2. עד קצה הדף, וכל כרטיס עם השוליים לחיתוך שלו
-// 3. עד קצה הדף, כרטיסים צמודים בלי שוליים לחיתוך ביניהם (חיתוך אחד משותף)
+// כשהשוליים לחיתוך דלוקים, כל כרטיס תמיד מקבל אותם (גם אם נכנסים פחות בדף): כרטיסים צמודים בלי שוליים
+// משאירים פס לבן או חותכים את העיצוב ברגע שהחיתוך זז במילימטר.
 function printOptions(d) {
   const bm = bleedOf(d) / 10;
   const card = sizeOf(d).mm;
   const tries = [{ margin: SAFE_MARGIN, bleed: bm }, { margin: 0, bleed: bm }];
-  if (bm) tries.push({ margin: 0, bleed: 0 });
   const bestOf = mixed => {
     let best = null;
     for (const t of tries) {
@@ -1868,6 +1869,7 @@ function buildPrintLayout() {
   box.querySelectorAll('.print-opt').forEach(b => (b.onclick = () => { state.printMode = b.dataset.id; touch(); buildPrintLayout(); renderSeries(); }));
   buildPrintAmount();
   document.querySelector('.bleed-opt').onclick = () => { state.bleed = !state.bleed; changed(); };
+  showPrintChecks();
 }
 
 // מה מדפיסים וכמה פעמים: הכרטיס שמוצג או כל הסדרה, ומספר עותקים. בלי מספר שנבחר, כרטיס יחיד ממלא את הדף.
@@ -1968,7 +1970,8 @@ function cropMarkData(L, mirror, radius = 0) {
       ln(cx, cy + sy * gapFromTrim, cx, cy + sy * (gapFromTrim + len));
       ln(cx + sx * gapFromTrim, cy, cx + sx * (gapFromTrim + len), cy);
     }
-    if (!b || radius) outlines.push({ x: t.x1, y: t.y1, w: t.x2 - t.x1, h: t.y2 - t.y1, r: radius });
+    // עם שוליים לחיתוך אין קו מתאר: בית הדפוס חותך לפי סימני החיתוך (ומעגל פינות בעצמו)
+    if (!b) outlines.push({ x: t.x1, y: t.y1, w: t.x2 - t.x1, h: t.y2 - t.y1, r: radius });
   }
   return { lines, outlines };
 }
@@ -1980,7 +1983,7 @@ function cropMarksSvg(m) {
 }
 
 // תמונות הדפסה: JPEG (מהיר לקידוד וקטן), וכרטיסים זהים מוכנים פעם אחת בלבד
-async function printImages(pages) {
+async function printImages(pages, quality = 0.92) {
   const cache = new Map();
   const total = new Set(pages.flatMap(p => p.items.map(it => JSON.stringify(it.s) + it.deg + it.bleed + it.round))).size;
   for (const p of pages) for (const it of p.items) {
@@ -1988,7 +1991,7 @@ async function printImages(pages) {
     if (!cache.has(key)) {
       progress(cache.size + 1, total);
       const canvas = await sideCanvas(state, it.s, PRINT_SCALE, it.bleed * 10, it.round, it.deg);
-      const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.92));
+      const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', quality));
       canvas.width = canvas.height = 0; // משחררים זיכרון
       cache.set(key, { blob, w: Math.round(it.deg ? it.h : it.w), id: cache.size });
       await new Promise(r => setTimeout(r)); // נותנים למסך להתעדכן
@@ -2108,6 +2111,85 @@ async function downloadPdf(pages) {
   checkCancel();
   saveFile(pdf, `cards-${state.size}-${Date.now() % 100000}.pdf`);
   toast('קובץ ה-PDF ירד. פותחים אותו ומדפיסים משם', 5000);
+}
+
+// ---------- קובץ לבית דפוס ----------
+// מה שבתי דפוס מבקשים: PDF עם כרטיס אחד בכל עמוד בגודל הכרטיס + 3 מ"מ שוליים לחיתוך מכל צד,
+// פנים ואחריו גב, פינות ישרות (את הפינות המעוגלות בית הדפוס חותך), בלי סימני חיתוך ובלי דף A4.
+// את מספר העותקים אומרים לבית הדפוס, ולכן כל כרטיס מופיע פעם אחת.
+function shopPlan() {
+  const bm = BLEED / 10;
+  const [w, h] = sizeOf(state).mm.map(v => v + 2 * bm);
+  const pages = [];
+  for (const c of printCards()) for (const key of sideIsEmpty(c.sides.back) ? ['front'] : ['front', 'back'])
+    pages.push({ w, h, items: [{ s: c.sides[key], x: 0, y: 0, w, h, deg: 0, bleed: bm, round: false }], marks: null });
+  return pages;
+}
+async function downloadShopPdf() {
+  const pages = shopPlan();
+  await printImages(pages, 0.95);
+  const pdf = await makePdf(pages);
+  checkCancel();
+  const [w, h] = sizeOf(state).mm;
+  saveFile(pdf, `print-shop-${w}x${h}mm-bleed3mm.pdf`);
+  toast(`הקובץ לבית הדפוס ירד: ${pages.length} ${pages.length === 1 ? 'עמוד' : 'עמודים'}, ${w}×${h} מ"מ + 3 מ"מ לחיתוך`, 6000);
+}
+
+// ---------- בדיקה לפני הדפסה ----------
+// מוצאים מראש דברים שיוצאים רע בדפוס: טקסט קטן מדי, בהיר מדי ביחס לרקע, קרוב מדי לקו החיתוך, או גופן שלא נטען.
+const SAFE_EDGE = 30; // 3 מ"מ מקו החיתוך (ביחידות של 0.1 מ"מ)
+const MIN_TEXT = 21; // גובה גופן 2.1 מ"מ, בערך 6 נקודות: מתחת לזה טקסט יוצא לא קריא
+function luminance(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+  if (!m) return null;
+  const v = [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16) / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+}
+function contrastOf(a, b) {
+  const la = luminance(a), lb = luminance(b);
+  if (la == null || lb == null) return 21;
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+async function printChecks(d = state, cards = printCards()) {
+  const { w: W, h: H } = sizeOf(d);
+  const small = new Set(), pale = new Set(), edge = new Set(), fonts = new Set();
+  const many = d.cards.length > 1;
+  const where = (c, key) => (many ? `כרטיס ${d.cards.indexOf(c) + 1}, ` : '') + (key === 'front' ? 'פנים' : 'גב');
+  for (const c of cards) for (const key of ['front', 'back']) {
+    const s = c.sides[key];
+    const bg = palColor(d, bgOf(s));
+    for (const k of fieldKeys(s)) {
+      if (!s.fields[k].text.trim()) continue;
+      const st = fieldStyle(d, s, k);
+      fonts.add(st.font);
+      if (st.size < MIN_TEXT) small.add(where(c, key));
+      if (contrastOf(st.color, bg) < 3) pale.add(where(c, key));
+      const b = fieldBox(d, s, k), pad = st.size * 0.25;
+      if (b.x + pad < SAFE_EDGE || b.y + pad < SAFE_EDGE || b.x + b.w - pad > W - SAFE_EDGE || b.y + b.h - pad > H - SAFE_EDGE) edge.add(where(c, key));
+    }
+  }
+  const broken = [];
+  for (const f of fonts) {
+    await document.fonts.load(cssFont(f, 40), 'אבג abc').catch(() => {});
+    if (!document.fonts.check(cssFont(f, 40), 'אבג')) broken.push(f);
+  }
+  const list = (set) => [...set].slice(0, 4).join('; ') + (set.size > 4 ? ' ועוד' : '');
+  const out = [];
+  out.push(small.size ? { ok: false, text: `טקסט קטן מדי, עלול לצאת לא קריא (${list(small)}). כדאי להגדיל.` } : { ok: true, text: 'גודל הטקסט מתאים להדפסה' });
+  out.push(pale.size ? { ok: false, text: `טקסט בהיר מדי ביחס לרקע, יצא דהוי (${list(pale)}). כדאי צבע כהה יותר.` } : { ok: true, text: 'הטקסט כהה מספיק ביחס לרקע' });
+  out.push(edge.size ? { ok: false, text: `טקסט קרוב מדי לקצה, פחות מ-3 מ"מ מקו החיתוך (${list(edge)}).` } : { ok: true, text: 'הטקסט רחוק מספיק מקו החיתוך' });
+  out.push(broken.length ? { ok: false, text: `הגופן לא נטען: ${broken.join(', ')}. בהדפסה הוא יוחלף בגופן אחר. כדאי לרענן את הדף או לבחור גופן אחר.` } : { ok: true, text: 'כל הגופנים נטענו' });
+  if (d.corners) out.push({ ok: true, info: true, text: `פינות מעוגלות: בקובץ לבית דפוס הפינות ישרות, ומבקשים מבית הדפוס לעגל (רדיוס ${Math.round(cornerRadius(d) / 10)} מ"מ).` });
+  return out;
+}
+let checksSeq = 0;
+async function showPrintChecks() {
+  const box = document.getElementById('printChecks');
+  if (!box) return;
+  const seq = ++checksSeq;
+  const items = await printChecks();
+  if (seq !== checksSeq) return;
+  box.innerHTML = items.map(it => `<li class="${it.info ? 'pc-info' : it.ok ? 'pc-ok' : 'pc-warn'}"><span class="pc-mark">${it.info ? 'ℹ' : it.ok ? '✓' : '!'}</span>${escapeXml(it.text)}</li>`).join('');
 }
 
 // ---------- שליחה (וואטסאפ, מייל וכו') ----------
@@ -4323,6 +4405,7 @@ async function init() {
   document.getElementById('download').onclick = () => runJob('מכין להורדה', downloadAll);
   document.getElementById('print').onclick = () => startPrint();
   document.getElementById('pdfBtn').onclick = () => runJob('מכין קובץ PDF', () => downloadPdf());
+  document.getElementById('shopPdf').onclick = () => runJob('מכין קובץ לבית דפוס', () => downloadShopPdf());
   document.getElementById('saveBtn').onclick = saveNow;
   document.getElementById('designName').oninput = e => { state.name = e.target.value; touch(); };
   document.getElementById('addCard').onclick = addCard;
