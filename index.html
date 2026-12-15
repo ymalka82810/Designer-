@@ -11,23 +11,36 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="כרטיסים">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=20261215094356">
+  <link rel="stylesheet" href="style.css?v=20261215102049">
   <!-- ספריית Firebase גדולה: מתחילים להוריד אותה מיד, במקביל לשאר הדף -->
   <link rel="preload" href="vendor/firebase-13.5.0.js" as="script">
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
 </head>
 <body>
+  <!-- אנימציית כניסה: העיגולים של הסמל משחקים זה עם זה, ואז הסמל עף למקומו. רצה ב-app.js, runIntro.
+       אם משהו נתקע, ה-CSS מעלים אותה לבד אחרי כמה שניות. לחיצה מדלגת -->
+  <div id="intro" class="intro" aria-hidden="true">
+    <div class="intro-mark"><i class="im-line"></i><i class="im-ripple"></i><i class="im-ripple"></i><i class="im-disc"></i><i class="im-dot"></i><i class="im-ring"></i></div>
+  </div>
   <!-- תנועה עדינה ברקע (עיגולים וקווים). נבנה ב-app.js, setupBgMotion -->
   <div id="bgMotion" class="bg-motion" aria-hidden="true"></div>
   <!-- אזור פרסומות עליון: כאן תיכנס הפרסומת (למשל קוד של Google AdSense) במקום הטקסט -->
   <aside id="adTop" class="ad-top" aria-label="פרסומת">
     <div class="ad-box"><span class="ad-label">מקום לפרסומת</span></div>
   </aside>
+  <!-- פרסומות בצדדים: במחשב עם מסך רחב, במקום הריק משני צדי האתר (ואז הפס העליון לא מוצג).
+       מדביקים כאן קוד פרסומת אנכית (160 על 600) במקום הטקסט -->
+  <aside id="adSideR" class="ad-side ad-side-r" aria-label="פרסומת">
+    <div class="ad-box"><span class="ad-label">מקום לפרסומת</span></div>
+  </aside>
+  <aside id="adSideL" class="ad-side ad-side-l" aria-label="פרסומת">
+    <div class="ad-box"><span class="ad-label">מקום לפרסומת</span></div>
+  </aside>
 
   <header class="top">
     <!-- כפתור אחד לחשבון ולהגדרות: פותח את דף ההגדרות -->
     <button id="accountBtn" class="account-btn" title="חשבון והגדרות" hidden></button>
-    <h1><span class="logo-dot"></span>סטודיו לכרטיסים<span class="logo-dot"></span></h1>
+    <h1><span class="logo-mark" aria-hidden="true"><i></i><i></i><i></i></span>סטודיו לכרטיסים<span class="logo-dot"></span></h1>
     <nav class="tabs">
       <button class="tab active" data-view="edit">עיצוב</button>
       <button class="tab" data-view="mine">העיצובים שלי <span class="count" id="countMine">0</span></button>
@@ -128,7 +141,7 @@
         </div>
         <p id="outputHint" class="hint-small"></p>
         <div class="label-line">לבית דפוס</div>
-        <p class="hint-small">קובץ PDF כמו שבתי דפוס מבקשים: כרטיס בכל עמוד (פנים ואחריו גב), בגודל הכרטיס ועוד השוליים לחיתוך שנבחרו למעלה (3 מ"מ אם לא נבחר), פינות ישרות. את מספר העותקים אומרים לבית הדפוס.</p>
+        <p class="hint-small">קובץ PDF כמו שבתי דפוס מבקשים: כרטיס בכל עמוד (פנים ואחריו גב), עם גלישת צבע של 5 מ"מ מכל צד (או מה שנבחר למעלה) וסימני חיתוך מסביב, פינות ישרות. את מספר העותקים אומרים לבית הדפוס.</p>
         <ul id="printChecks" class="print-checks" aria-label="בדיקה לפני הדפסה"></ul>
         <button id="shopPdf" class="btn btn-light btn-big-light">קובץ לבית דפוס</button>
       </div>
@@ -327,10 +340,10 @@
       });
     })();
   </script>
-  <script src="firebase-config.js?v=20261215094356"></script>
-  <script src="cloud.js?v=20261215094356"></script>
-  <script src="fonts.js?v=20261215094356"></script>
-  <script src="templates.js?v=20261215094356"></script>
-  <script src="app.js?v=20261215094356"></script>
+  <script src="firebase-config.js?v=20261215102049"></script>
+  <script src="cloud.js?v=20261215102049"></script>
+  <script src="fonts.js?v=20261215102049"></script>
+  <script src="templates.js?v=20261215102049"></script>
+  <script src="app.js?v=20261215102049"></script>
 </body>
 </html>

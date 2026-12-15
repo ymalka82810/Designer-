@@ -1641,3 +1641,58 @@ body.shared-ro .save-bar, body.shared-open .share-line { display: none !importan
 .print-checks .pc-warn { font-weight: 600; }
 .print-checks .pc-info .pc-mark { background: #e2ecf5; color: #2a6a9f; }
 .print-checks .pc-fix { display: inline-flex; margin-top: 6px; font-size: 0.85rem; }
+
+/* ====== סמל האתר בכותרת: אותם עיגולים כמו בכרטיס הפתיחה ובאייקון ====== */
+.logo-mark { position: relative; flex: none; width: 40px; height: 34px; }
+.logo-mark i { position: absolute; border-radius: 50%; }
+.logo-mark i:nth-child(1) { width: 18px; height: 18px; left: 9px; top: 9px; background: var(--orange); box-shadow: 0 0 0 4px var(--cream), 0 0 0 6px var(--peach); }
+.logo-mark i:nth-child(2) { width: 7px; height: 7px; left: 30px; top: 1px; border: 2.5px solid var(--rust); }
+.logo-mark i:nth-child(3) { width: 38px; height: 2px; border-radius: 2px; left: 0; top: 33px; background: var(--sand); }
+@media (max-width: 900px) {
+  .logo-mark { width: 30px; height: 26px; }
+  .logo-mark i:nth-child(1) { width: 13px; height: 13px; left: 7px; top: 7px; box-shadow: 0 0 0 3px var(--cream), 0 0 0 5px var(--peach); }
+  .logo-mark i:nth-child(2) { width: 5px; height: 5px; left: 23px; top: 0; border-width: 2px; }
+  .logo-mark i:nth-child(3) { width: 28px; top: 25px; }
+}
+
+/* ====== אנימציית כניסה ====== */
+.intro {
+  position: fixed; inset: 0; z-index: 200;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg); cursor: pointer;
+  /* גיבוי: אם הסקריפט לא רץ, המסך נעלם לבד */
+  animation: introGone .4s ease 5s forwards;
+}
+@keyframes introGone { to { opacity: 0; visibility: hidden; pointer-events: none; } }
+.intro-mark { position: relative; width: 200px; height: 150px; transform: scale(var(--im-k, 1.35)); }
+@media (max-width: 600px) { .intro-mark { --im-k: 1.05; } }
+.intro-mark i { position: absolute; border-radius: 50%; display: block; }
+.im-line { left: 5px; top: 127px; width: 190px; height: 3px; border-radius: 3px !important; background: var(--sand); transform-origin: center; }
+.im-disc { left: 65px; top: 35px; width: 70px; height: 70px; background: var(--orange); box-shadow: 0 0 0 10px var(--cream), 0 0 0 14px var(--peach); }
+.im-ripple { left: 65px; top: 35px; width: 70px; height: 70px; border: 3px solid var(--peach); box-sizing: border-box; opacity: 0; }
+.im-ring { left: 144px; top: 10px; width: 28px; height: 28px; border: 5px solid var(--rust); box-sizing: border-box; }
+.im-dot { left: 93px; top: 63px; width: 14px; height: 14px; background: var(--rust); opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .intro { display: none; } }
+@media print { .intro, .ad-side { display: none !important; } }
+
+/* ====== פרסומות בצדדים (מסך רחב במחשב) ====== */
+.ad-side { display: none; }
+@media (min-width: 1280px) {
+  :root { --rail: 120px; }
+  .ad-top { display: none !important; }
+  .ad-side {
+    display: flex; position: fixed; z-index: 1;
+    top: max(110px, var(--head-h, 120px)); width: var(--rail);
+    height: min(600px, calc(100dvh - max(110px, var(--head-h, 120px)) - 24px));
+  }
+  .ad-side-r { right: 20px; }
+  .ad-side-l { left: 20px; }
+  .ad-side .ad-box { height: 100%; max-width: none; border-radius: 22px; }
+  .ad-side .ad-label { writing-mode: vertical-rl; }
+  /* התוכן מתכווץ קצת כדי לא לעלות על הפרסומות */
+  .layout, .gallery-view { max-width: min(1320px, calc(100vw - 2 * var(--rail) - 80px)); }
+  body.in-settings .ad-side { opacity: .55; }
+}
+@media (min-width: 1600px) { :root { --rail: 160px; } }
+.pal-item-btns { flex-wrap: wrap; align-items: center; }
+.site-theme-on { font-size: 14px; font-weight: 600; color: var(--orange); padding: 4px 8px; }

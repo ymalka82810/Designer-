@@ -93,6 +93,10 @@ test('יצירת ערכת צבעים ובחירה בה לכרטיס', async ({ p
   await page.click('#palNew');
   await page.click('.swatch[data-role=orange] >> nth=5');
   await page.click('#palSave');
+  // ערכה חדשה מוצעת גם כצבעי האתר
+  await expect(page.locator('#dialog .dlg-title')).toHaveText('לצבוע גם את האתר בערכה הזו?');
+  await page.click('#dialog .dlg-ok');
+  expect(await page.evaluate(() => settings.theme.startsWith('my'))).toBe(true);
   await page.click("#accountBtn");
   await page.click('.step-tab[data-step=design]');
   await page.click('#palettes .palette[data-id^=my]');
@@ -513,4 +517,25 @@ test('החלפת פנים וגב: בכרטיס יחיד מיד, ובסדרה ר�
   expect(key(after[1].back)).toBe(key(b[1].back));
   expect(key(after[2].front)).toBe(key(b[2].back));
   expect(errors).toEqual([]);
+});
+
+test.describe(() => {
+// אחרי ריענון ה-service worker מביא את הקבצים, ואז החלפת firebase-config בבדיקה לא עובדת
+test.use({ serviceWorkers: 'block' });
+test('ריענון חוזר לאותו מקום (אזור ושלב), והאנימציה בכניסה נעלמת', async ({ page }) => {
+  const errors = await open(page);
+  page.on('dialog', d => d.accept());   // אורח: הדפדפן שואל לפני ריענון
+  await expect(page.locator('#intro')).toHaveCount(0, { timeout: 6000 });
+  await page.click('.step-tab[data-step=text]');
+  await expect.poll(() => page.evaluate(() => location.hash)).toContain('s=text');
+  await page.reload();
+  await expect(page.locator('.step-tab[data-step=text]')).toHaveClass(/active/);
+  await page.click('#accountBtn');
+  await page.click('.set-tab[data-s=colors]');
+  await expect.poll(() => page.evaluate(() => location.hash)).toContain('set=colors');
+  await page.reload();
+  await expect(page.locator('#view-settings')).toBeVisible();
+  await expect(page.locator('.set-tab[data-s=colors]')).toHaveClass(/active/);
+  expect(errors).toEqual([]);
+});
 });

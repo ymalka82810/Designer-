@@ -541,6 +541,7 @@ function resetZoom() {
 
 let renderToken = 0;
 async function render() {
+  syncLoc();
   const token = ++renderToken;
   await fontsReady();
   if (token !== renderToken) return;
@@ -685,6 +686,7 @@ function showStep(name) {
   if (name !== 'design') closeLayerPanel();
   const order = STEP_ORDER(), from = order.indexOf(currentStep), to = order.indexOf(name);
   currentStep = name;
+  syncLoc();
   document.querySelectorAll('.step-tab').forEach(b => b.classList.toggle('active', b.dataset.step === name));
   document.querySelectorAll('.panel .step').forEach(el => (el.hidden = el.dataset.step !== name));
   if (name !== 'text' && focusField) focusField = null;
@@ -695,11 +697,58 @@ function showStep(name) {
   if (from >= 0 && to !== from) slideIn(document.querySelector(`.panel .step[data-step="${name}"]`), to > from ? 'from-left' : 'from-right');
 }
 
+// ---------- המקום באתר נשמר בכתובת ----------
+// אחרי ריענון חוזרים בדיוק לאותו מקום: אזור, שלב, עיצוב, כרטיס בסדרה, צד, ועמוד בהגדרות.
+// נשמר רק בכתובת הדף (#v=edit&s=text&d=...), לא באחסון של הדפדפן
+function parseLoc(h) {
+  const p = new URLSearchParams((h || '').replace(/^#/, ''));
+  return { view: p.get('v'), step: p.get('s'), set: p.get('set'), design: p.get('d'), card: Math.max(0, parseInt(p.get('c'), 10) || 0), side: p.get('f') };
+}
+const START_LOC = parseLoc(location.hash);
+let locReady = false;   // עד שהחשבון נטען לא כותבים לכתובת, כדי לא לדרוס את המקום שחוזרים אליו
+let locUsed = false;    // המקום מהכתובת משוחזר רק פעם אחת, בכניסה הראשונה
+function locHash() {
+  const p = new URLSearchParams();
+  p.set('v', currentView);
+  if (currentView === 'edit') {
+    p.set('s', currentStep);
+    if (state && state.id) p.set('d', state.id);
+    if (cardIdx) p.set('c', cardIdx);
+    if (sideKey !== 'front') p.set('f', sideKey);
+  }
+  if (currentView === 'settings') p.set('set', setSection);
+  return '#' + p.toString();
+}
+function syncLoc() {
+  if (!locReady) return;
+  clearTimeout(syncLoc.t);
+  syncLoc.t = setTimeout(() => {
+    const h = locHash();
+    if (h !== location.hash) history.replaceState(history.state, '', h);
+  }, 200);
+}
+// העיצוב, הכרטיס והצד מהכתובת (רק אם העיצוב נמצא ולא בפח)
+function locDesign() {
+  if (locUsed || !START_LOC.design) return null;
+  return designs.find(d => d.id === START_LOC.design && !d.deleted) || null;
+}
+function restoreLoc() {
+  const L = START_LOC;
+  if (!locUsed) {
+    locUsed = true;
+    if (L.set && SET_SECTIONS.some(x => x.id === L.set)) setSection = L.set;
+    if (L.step && STEP_ORDER().includes(L.step) && L.step !== currentStep) showStep(L.step);
+    if (['edit', 'mine', 'trash', 'settings'].includes(L.view) && L.view !== currentView) showView(L.view);
+  }
+  locReady = true;
+  syncLoc();
+}
+
 // ---------- אזורים (לשוניות) ----------
 // כל מעבר בין אזורים נרשם בהיסטוריה, כך שכפתור "חזרה" של הטלפון חוזר לאזור הקודם
 function showView(name, anim, fromHistory) {
   if (name === 'settings' && currentView !== 'settings') viewBeforeSettings = currentView;
-  if (!fromHistory && name !== currentView) history.pushState({ view: name }, '');
+  if (!fromHistory && name !== currentView) history.pushState({ view: name }, '', location.hash);
   // כל מעבר בין אזורים מחליק פנימה בעדינות: לפי סדר הלשוניות, וההגדרות עולות מלמטה
   if (!anim && name !== currentView) {
     const a = VIEW_ORDER.indexOf(currentView), b = VIEW_ORDER.indexOf(name);
@@ -722,6 +771,7 @@ function showView(name, anim, fromHistory) {
     if (name === 'mine' || name === 'trash') renderGallery(name);
     if (name === 'edit') { render(); fitSoon(); }
     updateCounts();
+    syncLoc();
     window.scrollTo(0, 0);
     if (oldEl) slideIn(document.getElementById('view-' + name), anim);
   };
@@ -2055,7 +2105,7 @@ async function makePdf(pages) {
     let c = '';
     for (const it of p.items) c += `q ${f(it.w)} 0 0 ${f(it.h)} ${f(it.x)} ${f(H - it.y - it.h)} cm /Im${imgObj.get(it.img)} Do Q\n`;
     if (p.marks) {
-      c += `0.57 w 0.47 G\n`;
+      c += p.marks.black ? `0.5 w 0 G\n` : `0.57 w 0.47 G\n`;   // לבית דפוס: קו שחור דק
       for (const [x1, y1, x2, y2] of p.marks.lines) c += `${f(x1)} ${f(H - y1)} m ${f(x2)} ${f(H - y2)} l S\n`;
       c += `0.43 w 0.67 G\n`;
       for (const o of p.marks.outlines) c += roundRectPath(o.x, H - o.y - o.h, o.w, o.h, o.r, f) + ' S\n';
@@ -2141,16 +2191,27 @@ async function downloadPdf(pages) {
 }
 
 // ---------- קובץ לבית דפוס ----------
-// מה שבתי דפוס מבקשים: PDF עם כרטיס אחד בכל עמוד בגודל הכרטיס + 3 מ"מ שוליים לחיתוך מכל צד,
-// פנים ואחריו גב, פינות ישרות (את הפינות המעוגלות בית הדפוס חותך), בלי סימני חיתוך ובלי דף A4.
-// את מספר העותקים אומרים לבית הדפוס, ולכן כל כרטיס מופיע פעם אחת.
-const shopBleedMm = d => bleedMm(d) || 3;
+// מה שבתי דפוס מבקשים: PDF עם כרטיס אחד בכל עמוד, פנים ואחריו גב, פינות ישרות (את הפינות המעוגלות בית הדפוס חותך).
+// הכרטיס מקבל גלישת צבע (5 מ"מ מכל צד, אלא אם נבחר אחרת), ומסביבו שוליים לבנים עם סימני חיתוך בקווי החיתוך,
+// כמו בדוגמה שבית הדפוס שלח (2026-12-15). את מספר העותקים אומרים לבית הדפוס, ולכן כל כרטיס מופיע פעם אחת.
+const shopBleedMm = d => bleedMm(d) || 5;
+const SHOP_MARGIN = 10;   // מ"מ של דף לבן מעבר לגלישה, שבו עומדים סימני החיתוך
+const SHOP_MARK_GAP = 1;  // הסימנים מתחילים מ"מ אחד אחרי קצה הגלישה, כדי שלא ייראו אחרי החיתוך
+function shopMarks(pw, ph, bm) {
+  const M = SHOP_MARGIN, t = M + bm;                         // קווי החיתוך: t מכל צד
+  const xs = [t, pw - t], ys = [t, ph - t], start = bm + SHOP_MARK_GAP, end = M + bm - 0.5;
+  const lines = [];
+  for (const x of xs) { lines.push([x, t - start, x, t - end]); lines.push([x, ph - t + start, x, ph - t + end]); }
+  for (const y of ys) { lines.push([t - start, y, t - end, y]); lines.push([pw - t + start, y, pw - t + end, y]); }
+  return { lines, outlines: [], black: true };
+}
 function shopPlan() {
   const bm = shopBleedMm(state);
   const [w, h] = sizeOf(state).mm.map(v => v + 2 * bm);
+  const pw = w + 2 * SHOP_MARGIN, ph = h + 2 * SHOP_MARGIN;
   const pages = [];
   for (const c of printCards()) for (const key of sideIsEmpty(c.sides.back) ? ['front'] : ['front', 'back'])
-    pages.push({ w, h, items: [{ s: c.sides[key], x: 0, y: 0, w, h, deg: 0, bleed: bm, round: false }], marks: null });
+    pages.push({ w: pw, h: ph, items: [{ s: c.sides[key], x: SHOP_MARGIN, y: SHOP_MARGIN, w, h, deg: 0, bleed: bm, round: false }], marks: shopMarks(pw, ph, bm) });
   return pages;
 }
 async function downloadShopPdf() {
@@ -2161,7 +2222,7 @@ async function downloadShopPdf() {
   const [w, h] = sizeOf(state).mm;
   const bm = shopBleedMm(state);
   saveFile(pdf, `print-shop-${w}x${h}mm-bleed${bm}mm.pdf`);
-  toast(`הקובץ לבית הדפוס ירד: ${pages.length} ${pages.length === 1 ? 'עמוד' : 'עמודים'}, ${w}×${h} מ"מ + ${bm} מ"מ לחיתוך`, 6000);
+  toast(`הקובץ לבית הדפוס ירד: ${pages.length} ${pages.length === 1 ? 'עמוד' : 'עמודים'}, ${w}×${h} מ"מ, גלישה ${bm} מ"מ מכל צד וסימני חיתוך`, 6000);
 }
 
 // ---------- בדיקה לפני הדפסה ----------
@@ -2473,6 +2534,7 @@ const palButton = (p, active, attr = 'data-v') => `<button class="palette${activ
   <span>${escapeXml(p.name)}</span></button>`;
 
 function buildSettingsPage() {
+  syncLoc();
   const nav = document.getElementById('setNav');
   nav.innerHTML = SET_SECTIONS.map(s => `<button class="set-tab${s.id === setSection ? ' active' : ''}" data-s="${s.id}">${s.label}</button>`).join('');
   nav.querySelectorAll('.set-tab').forEach(b => (b.onclick = () => {
@@ -2538,8 +2600,10 @@ const SECTION_HTML = {
         </div></div>`;
     }
     const mine = customPalettes.map(p => `<div class="pal-item">${palButton(p, p.id === settings.theme, 'data-p')}
-      <div class="pal-item-btns"><button class="btn btn-small btn-light" data-edit="${p.id}">עריכה</button><button class="btn btn-small btn-danger" data-del="${p.id}">מחיקה</button></div></div>`).join('');
-    return setBlock('הערכות שלי', 'ערכת צבעים שיוצרים כאן מופיעה בשלב "עיצוב" ליד כל הערכות, ואפשר גם לצבוע בה את האתר.',
+      <div class="pal-item-btns">${p.id === settings.theme
+        ? '<span class="site-theme-on">✓ צבעי האתר</span>'
+        : `<button class="btn btn-small btn-light" data-site="${p.id}">לצבוע בה את האתר</button>`}<button class="btn btn-small btn-light" data-edit="${p.id}">עריכה</button><button class="btn btn-small btn-danger" data-del="${p.id}">מחיקה</button></div></div>`).join('');
+    return setBlock('הערכות שלי', 'כל ערכה שיוצרים כאן מופיעה בשלב "עיצוב" ליד כל הערכות, וגם בין צבעי האתר (בהגדרות, "בסיסי").',
         `${mine ? `<div class="pal-list">${mine}</div>` : '<p class="empty small">עוד אין ערכות משלכם.</p>'}
         <button class="btn btn-main set-wide" id="palNew">+ יצירת ערכת צבעים</button>`) +
       setBlock('ערכות מוכנות', '', `<div class="set-row palettes" data-key="_ready">${PALETTES.map(p => palButton(p, false, 'data-p')).join('')}</div>`);
@@ -2639,6 +2703,7 @@ const SECTION_WIRE = {
         const name = (palDraft.name || '').trim() || `הערכה שלי ${customPalettes.length + 1}`;
         const pal = { id: palDraft.id || 'my' + Date.now().toString(36), name, base: { ...palDraft.base }, colors: derivePalette(palDraft.base) };
         const i = customPalettes.findIndex(p => p.id === pal.id);
+        const isNew = i < 0;
         if (i >= 0) customPalettes[i] = pal; else customPalettes.push(pal);
         // עיצובים שמשתמשים בערכה הזו מתעדכנים
         for (const d of designs) if (d.palette === pal.id) { d.palColors = { ...pal.colors }; persist(d); }
@@ -2648,7 +2713,11 @@ const SECTION_WIRE = {
         applySettings();
         saveSettings();
         buildSettingsPage();
-        toast(`הערכה "${name}" נשמרה. אפשר לבחור אותה בשלב "עיצוב"`);
+        if (!isNew || settings.theme === pal.id) { toast(`הערכה "${name}" נשמרה`); return; }
+        // ערכה חדשה נכנסת גם לצבעי האתר: שואלים אם לצבוע בה את האתר כבר עכשיו
+        ask({ title: 'לצבוע גם את האתר בערכה הזו?', text: `"${name}" נשמרה, ואפשר לבחור אותה בשלב "עיצוב". היא נוספה גם לצבעי האתר, ואפשר להחליף אותם בכל רגע.`,
+          ok: 'כן, לצבוע את האתר', cancel: 'לא עכשיו' })
+          .then(yes => { if (yes) { setSetting('theme', pal.id); toast('האתר נצבע בערכה החדשה'); } });
       };
       return;
     }
@@ -2658,6 +2727,7 @@ const SECTION_WIRE = {
       palDraft = { id: p.id, name: p.name, base: { ...p.base } };
       buildSettingsPage();
     }));
+    body.querySelectorAll('[data-site]').forEach(b => (b.onclick = () => setSetting('theme', b.dataset.site)));
     body.querySelectorAll('[data-del]').forEach(b => (b.onclick = () => {
       const p = customPalettes.find(x => x.id === b.dataset.del);
       confirmThen({ title: 'למחוק את הערכה?', text: `"${p.name}" תימחק מהרשימה. כרטיסים שכבר צבועים בה נשארים כמו שהם.`, ok: 'למחוק', danger: true }, () => {
@@ -2690,7 +2760,7 @@ function leaveSettings() {
 function setupSettings() {
   // הכפתור עובד כמתג: לחיצה פותחת את ההגדרות, ולחיצה נוספת חוזרת למקום שהיינו בו
   document.getElementById('accountBtn').onclick = () => currentView === 'settings' ? leaveSettings() : openSettings('basic');
-  history.replaceState({ view: 'edit' }, '');
+  history.replaceState({ view: 'edit' }, '', location.hash);
   addEventListener('popstate', e => {
     const v = (e.state && e.state.view) || 'edit';
     if (v !== currentView) showView(v, null, true);
@@ -3538,6 +3608,76 @@ function setupBgMotion() {
   }, { passive: true });
 }
 
+// ---------- אנימציית כניסה ----------
+// העיגולים של הסמל משחקים: הקו נמתח, העיגול הגדול צץ עם אדוות, נקודה קטנה קופצת לאורך הקו ונבלעת בו,
+// והטבעת מתגלגלת וקופצת למקומה. בסוף הסמל עף לכותרת (או לכרטיס הפתיחה) והמסך נעלם.
+// לחיצה מדלגת. בריענון הכל רץ מהר יותר. מי שביקש פחות תנועה במכשיר לא רואה אותה בכלל.
+function runIntro() {
+  const box = document.getElementById('intro');
+  if (!box) return;
+  const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+  if (reducedMotion() || !box.animate) { box.remove(); return; }
+  const rate = nav && nav.type === 'reload' ? 2.2 : 1;
+  const mark = box.querySelector('.intro-mark');
+  const q = s => box.querySelector(s);
+  const anims = [];
+  const go = (el, frames, opts) => { const a = el.animate(frames, { fill: 'both', easing: EASE, ...opts }); a.playbackRate = rate; anims.push(a); return a; };
+  go(q('.im-line'), [{ transform: 'scaleX(0)', opacity: 0 }, { transform: 'scaleX(1)', opacity: 1 }], { duration: 450 });
+  go(q('.im-disc'), [{ transform: 'scale(0)' }, { transform: 'scale(1.14)', offset: 0.7 }, { transform: 'scale(1)' }], { delay: 150, duration: 520 });
+  box.querySelectorAll('.im-ripple').forEach((r, i) =>
+    go(r, [{ transform: 'scale(1)', opacity: 0.8 }, { transform: 'scale(2.7)', opacity: 0 }], { delay: 420 + i * 260, duration: 900, easing: 'ease-out', fill: 'forwards' }));
+  // הנקודה מתחילה בקצה הקו וקופצת שלוש קפיצות אל תוך העיגול
+  go(q('.im-dot'), [
+    { transform: 'translate(-88px, 57px)', opacity: 0, easing: 'ease-out' },
+    { transform: 'translate(-88px, 57px)', opacity: 1, offset: 0.08, easing: 'ease-out' },
+    { transform: 'translate(-74px, 22px)', opacity: 1, offset: 0.28, easing: 'ease-in' },
+    { transform: 'translate(-60px, 57px) scale(1.15, 0.8)', opacity: 1, offset: 0.46, easing: 'ease-out' },
+    { transform: 'translate(-48px, 14px)', opacity: 1, offset: 0.66, easing: 'ease-in' },
+    { transform: 'translate(-20px, 8px)', opacity: 1, offset: 0.86 },
+    { transform: 'translate(0, 0) scale(0.2)', opacity: 0 },
+  ], { delay: 380, duration: 900, easing: 'linear' });
+  // העיגול הגדול "בולע" את הנקודה ומתנפח רגע
+  go(q('.im-disc'), [{ transform: 'scale(1)' }, { transform: 'scale(1.1, 0.94)', offset: 0.4 }, { transform: 'scale(1)' }],
+    { delay: 1240, duration: 340, composite: 'replace', fill: 'none' });
+  // הטבעת מתגלגלת מימין על הקו, ואז קופצת בקשת אל מקומה למעלה
+  go(q('.im-ring'), [
+    { transform: 'translate(40px, 103px) rotate(0deg)', opacity: 0 },
+    { transform: 'translate(30px, 103px) rotate(-40deg)', opacity: 1, offset: 0.12 },
+    { transform: 'translate(-26px, 103px) rotate(-260deg)', opacity: 1, offset: 0.5, easing: 'cubic-bezier(.3, 0, .6, 1)' },
+    { transform: 'translate(-6px, -22px) rotate(-330deg)', opacity: 1, offset: 0.84, easing: 'ease-in' },
+    { transform: 'translate(0, 0) scale(1.18, 0.82) rotate(-360deg)', opacity: 1, offset: 0.93 },
+    { transform: 'translate(0, 0) rotate(-360deg)', opacity: 1 },
+  ], { delay: 650, duration: 1100, easing: 'linear' });
+
+  let done = false;
+  const finish = fast => {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    anims.forEach(a => a.finish());
+    // לאן הסמל עף: לכרטיס הפתיחה אם הוא פתוח, אחרת לסמל שבכותרת
+    const welcome = document.getElementById('welcome');
+    const target = welcome && !welcome.hidden ? welcome.querySelector('.welcome-art span') : document.querySelector('.top .logo-mark i');
+    const from = q('.im-disc').getBoundingClientRect();
+    const to = target && target.getBoundingClientRect();
+    const dur = (fast ? 260 : 620) / rate;
+    if (to && to.width && !fast) {
+      const s = to.width / from.width;
+      const dx = to.left + to.width / 2 - (from.left + from.width / 2), dy = to.top + to.height / 2 - (from.top + from.height / 2);
+      const k = parseFloat(getComputedStyle(mark).transform.split(',')[3]) || 1;
+      mark.style.transformOrigin = '100px 70px'; // מרכז העיגול הגדול בתוך הסמל
+      mark.animate([{ transform: `scale(${k})` }, { transform: `translate(${dx}px, ${dy}px) scale(${k * s})`, opacity: 0.4 }],
+        { duration: dur, easing: 'cubic-bezier(.5, 0, .2, 1)', fill: 'forwards' });
+    }
+    box.style.pointerEvents = 'none';
+    box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur, delay: fast ? 0 : dur * 0.35, easing: 'ease-in', fill: 'forwards' })
+      .finished.then(() => box.remove(), () => box.remove());
+  };
+  const timer = setTimeout(() => finish(false), 1950 / rate);
+  box.addEventListener('pointerdown', () => finish(true));
+  addEventListener('keydown', () => finish(true), { once: true });
+}
+
 // ---------- התקנה כאפליקציה ----------
 let installEvent = null;
 function setupInstall() {
@@ -4299,6 +4439,7 @@ function enterGuest() {
   account = 'guest';
   showWelcome(null);
   updateAccountUi();
+  restoreLoc();
 }
 
 async function onAuth(user) {
@@ -4369,8 +4510,11 @@ async function enterUser(user) {
       const latest = designs.filter(d => !d.deleted).sort((a, b) => b.updated - a.updated)[0];
       if (latest) state = latest;
     }
-    sideKey = 'front';
-    cardIdx = 0;
+    // אחרי ריענון: חוזרים לעיצוב, לכרטיס ולצד שהיו פתוחים
+    const back = locDesign();
+    if (back) { state = back; setSharedCtx(null); }
+    sideKey = back && START_LOC.side === 'back' ? 'back' : 'front';
+    cardIdx = back ? Math.min(START_LOC.card, state.cards.length - 1) : 0;
     buildEditor();
     resetHistory();
     showStep(state.saved ? 'design' : 'kind');
@@ -4378,6 +4522,7 @@ async function enterUser(user) {
     showView(currentView);
     updateAccountUi();
     showWelcome(null);
+    restoreLoc();
     startShareWatch();
     if (imported) toast(`${imported} עיצובים שהיו שמורים בדפדפן עברו לחשבון ✓`, 4500);
     else if (fromGuest.length) toast('העיצובים שלכם עברו לחשבון ✓');
@@ -4435,6 +4580,7 @@ function startFresh() {
 
 // ---------- הפעלה ----------
 async function init() {
+  runIntro();
   for (const d of designs) if (!SIZES.some(s => s.id === d.size)) d.size = 'a6';
   applySettings(false);
   setupScrollRows();

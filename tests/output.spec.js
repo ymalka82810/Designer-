@@ -138,7 +138,7 @@ test('שוליים לחיתוך: כל כרטיס בדף מקבל 3 מ"מ משל�
   expect(errors).toEqual([]);
 });
 
-test('קובץ לבית דפוס: עמוד לכל צד, בגודל הכרטיס ועוד 3 מ"מ, ובדיקה לפני הדפסה', async ({ page }) => {
+test('קובץ לבית דפוס: עמוד לכל צד, גלישה של 5 מ"מ וסימני חיתוך, ובדיקה לפני הדפסה', async ({ page }) => {
   const errors = await open(page);
   await page.evaluate(() => { state.kind = 'business'; state.size = 'bc'; state.corners = 1; const c = curCard(); c.sides.back.layers = ['grid']; changed(); });
   await expect(page.locator('#printChecks li')).toHaveCount(5);
@@ -147,11 +147,15 @@ test('קובץ לבית דפוס: עמוד לכל צד, בגודל הכרטיס 
   await page.evaluate(() => { side().color = '#FBF3E6'; changed(); });
   await expect(page.locator('#printChecks .pc-warn')).toContainText('בהיר');
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('#shopPdf')]);
-  expect(dl.suggestedFilename()).toBe('print-shop-90x50mm-bleed3mm.pdf');
+  expect(dl.suggestedFilename()).toBe('print-shop-90x50mm-bleed5mm.pdf');
   const pdf = require('fs').readFileSync(await dl.path(), 'latin1');
   expect(pdf.match(/\/Type \/Page\b/g).length).toBe(2);
-  // 96×56 מ"מ בנקודות
-  expect(pdf).toContain('/MediaBox [0 0 272.13 158.74]');
+  // 90×50 מ"מ + 5 מ"מ גלישה מכל צד + 10 מ"מ שוליים לסימנים = 120×80 מ"מ בנקודות
+  expect(pdf).toContain('/MediaBox [0 0 340.16 226.77]');
+  // הכרטיס עם הגלישה (100×60 מ"מ) יושב 10 מ"מ מהקצה, וסביבו 8 סימני חיתוך שחורים
+  expect(pdf).toContain('283.46 0 0 170.08 28.35 28.35 cm');
+  expect(pdf).toContain('0.5 w 0 G');
+  expect((pdf.match(/ l S\n/g) || []).length).toBe(16);
   expect(errors).toEqual([]);
 });
 
