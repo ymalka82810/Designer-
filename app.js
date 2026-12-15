@@ -333,7 +333,7 @@ function fromCard(d, s, x, y) {
 }
 let clipCounter = 0;
 const ANCHOR = { center: 'middle', right: 'start', left: 'end' }; // הכיוון הוא מימין לשמאל, ולכן "start" הוא ימין
-// bleed = שוליים לחיתוך (ביחידות של 0.1 מ"מ). הצורות מצוירות לגודל הכרטיס יחד עם השוליים, כך שמה שנוגע בקצה ממשיך אל מעבר לקו החיתוך.
+// bleed = שוליים לחיתוך (ביחידות של 0.1 מ"מ). הרקע ממלא גם את השוליים, והעיצוב נשאר בדיוק כמו במסך.
 // הטקסט נשאר במקומו ביחס לקו החיתוך.
 function cardSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 0, guide = false, sel = -1, tagShapes = false, selShape = null } = {}) {
   const { w: W, h: H } = sizeOf(d);
@@ -347,9 +347,10 @@ function cardSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 
   const ft = fitTransform(d, s);
   if (ft) svg += `<g transform="${ft}">`;
   for (const layer of layersOf(s)) {
-    const shapes = applyShapeEdits(recolor(rotated(layer, W + 2 * b, H + 2 * b, s), s.seed), layer.id,
+    // העיצוב מצויר תמיד בגודל הכרטיס, בדיוק כמו במסך. עם שוליים לחיתוך הרקע ממשיך אל השוליים,
+    // וצורות שיוצאות מהכרטיס ממשיכות לתוכם מעצמן. (פעם העיצוב צויר מחדש בגודל גדול יותר, וזה הזיז אותו ביחס לטקסט.)
+    svg += applyShapeEdits(recolor(rotated(layer, W, H, s), s.seed), layer.id,
       s.edits && s.edits[layer.id], tagShapes, selShape && selShape.lid === layer.id ? selShape.i : -1);
-    svg += b ? `<g transform="translate(${-b} ${-b})">${shapes}</g>` : shapes;
   }
   const pics = imagesSvg(s);
   if (withText) {
