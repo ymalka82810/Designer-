@@ -29,11 +29,34 @@ function applySettings(redraw = true) {
   if (redraw) { buildColors(); render(); }
 }
 
+// ההגדרות, ערכות הצבעים והתבניות שלי נשמרות יחד במסמך של המשתמש.
+// אם השמירה נכשלת אומרים את זה ומנסים שוב (קודם זה נכשל בשקט, ותבניות חדשות נעלמו אחרי רענון)
+let settingsDirty = false, settingsError = 0;
+const settingsPending = () => settingsDirty;
 function saveSettings() {
   clearTimeout(saveSettings.t);
   if (account !== 'user') return;
-  saveSettings.t = setTimeout(() => Cloud.setMeta({ settings, palettes: customPalettes, templates: myTemplates })
-    .catch(e => console.warn('שמירת ההגדרות נכשלה', e)), 600);
+  settingsDirty = true;
+  saveSettings.t = setTimeout(flushSettings, 600);
+}
+async function flushSettings() {
+  clearTimeout(saveSettings.t);
+  if (account !== 'user' || !settingsDirty) return;
+  settingsDirty = false;
+  try {
+    await Cloud.setMeta({ settings, palettes: customPalettes, templates: myTemplates });
+  } catch (e) {
+    console.warn('שמירת ההגדרות נכשלה', e);
+    if (account !== 'user') return;
+    settingsDirty = true;
+    const big = e && e.code === 'too-large';
+    if (Date.now() - settingsError > (big ? 60000 : 15000)) {
+      settingsError = Date.now();
+      toast(big ? 'התבניות שלי גדולות מדי לשמירה בענן. כדאי למחוק תבנית קווים שלא צריך, או לצייר אותה עם פחות פרטים'
+        : 'ההגדרות והתבניות שלי לא נשמרו בענן. ננסה שוב עוד רגע', big ? 9000 : 4000);
+    }
+    if (!big) saveSettings.t = setTimeout(flushSettings, 8000);
+  }
 }
 function setSetting(key, value) {
   settings[key] = value;

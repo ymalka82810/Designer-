@@ -523,11 +523,15 @@ function setupAccount() {
   document.getElementById('nudgeClose').onclick = () => { guestNudgeClosed = true; document.getElementById('guestNudge').hidden = true; };
   document.getElementById('guestBtn').onclick = () => enterGuest();
   // אורח שסוגר את הדף מאבד את העיצובים, אז הדפדפן שואל לפני
+  // גם משתמש מחובר: אם שינוי עוד לא הגיע לענן (שנייה אחרי עריכה, או כשאין אינטרנט), הדפדפן שואל לפני סגירה
   addEventListener('beforeunload', e => {
-    if (account === 'guest' && designs.length) { e.preventDefault(); e.returnValue = ''; }
+    if ((account === 'guest' && designs.length) || unsavedWork()) {
+      flushSaves(); flushSettings();
+      e.preventDefault(); e.returnValue = '';
+    }
   });
-  addEventListener('pagehide', flushSaves);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSaves(); });
+  addEventListener('pagehide', () => { flushSaves(); flushSettings(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { flushSaves(); flushSettings(); } });
 
   if (!Cloud.configured()) { enterGuest(); return; }
   showWelcome('loading');
@@ -667,7 +671,7 @@ function signInFailed(e) {
 }
 
 async function signOutNow() {
-  await flushSaves();
+  await Promise.all([flushSaves(), flushSettings()]);
   await Cloud.signOut();
 }
 
@@ -693,6 +697,8 @@ async function onAuth(user) {
     account = null;
     designs = [];
     dirty.clear();
+    settingsDirty = false;
+    clearTimeout(saveSettings.t);
     uploadedFonts.length = 0;
     for (const k in uploadedFontData) delete uploadedFontData[k];
     images = [];

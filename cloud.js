@@ -97,14 +97,63 @@ const Cloud = (() => {
   const designsCol = () => fb.collection(db, 'users', user.uid, 'designs');
   const fontsCol = () => fb.collection(db, 'users', user.uid, 'fonts');
 
+  // ---------- כיווץ עיצוב לפני השמירה ----------
+  // תבנית שלי (למשל קווים שהועתקו מתמונה) נשמרת בכל כרטיס בנפרד, ויכולה לשקול עשרות קילובייטים.
+  // בסדרה של הרבה כרטיסים העיצוב עבר את המגבלה של Firestore (1MB למסמך), והשמירה נכשלה שוב ושוב.
+  // לכן בענן כל רשימת פריטים זהה נשמרת פעם אחת ב-itemPool, ובכרטיסים נשאר רק מספר ("@3").
+  // בטעינה הכל חוזר למבנה הרגיל, כך ששאר האתר לא יודע על זה בכלל.
+  const DOC_LIMIT = 1000000; // קצת פחות מ-1MB, כי גם שמות השדות נספרים
+  const DESIGN_LIMIT = 900000; // כללי האבטחה (firestore.rules) מקבלים עיצוב עד 900,000 תווים
+  function pack(d) {
+    const pool = [], index = new Map();
+    const json = JSON.stringify(d, function (k, v) {
+      if (k !== 'items' || !v || typeof v !== 'object' || Array.isArray(v)) return v;
+      const out = {};
+      for (const [id, list] of Object.entries(v)) {
+        if (!Array.isArray(list)) { out[id] = list; continue; }
+        const key = JSON.stringify(list);
+        if (!index.has(key)) { index.set(key, pool.length); pool.push(list); }
+        out[id] = '@' + index.get(key);
+      }
+      return out;
+    });
+    if (!pool.length) return json;
+    const obj = JSON.parse(json);
+    obj.itemPool = pool;
+    return JSON.stringify(obj);
+  }
+  function unpackObj(d) {
+    const pool = d && d.itemPool;
+    if (!pool) return d;
+    delete d.itemPool;
+    const walk = o => {
+      if (!o || typeof o !== 'object') return;
+      for (const [k, v] of Object.entries(o)) {
+        if (k === 'items' && v && typeof v === 'object' && !Array.isArray(v)) {
+          for (const [id, ref] of Object.entries(v)) if (typeof ref === 'string' && ref[0] === '@') v[id] = structuredClone(pool[+ref.slice(1)] || []);
+        } else walk(v);
+      }
+    };
+    walk(d);
+    return d;
+  }
+  const unpack = json => unpackObj(JSON.parse(json));
+  const bytes = str => new TextEncoder().encode(str).length;
+  // עיצוב שגדול מדי לענן גם אחרי הכיווץ: שגיאה ברורה, במקום ניסיונות חוזרים שלא יצליחו
+  function packChecked(d) {
+    const json = pack(d);
+    if (json.length >= DESIGN_LIMIT || bytes(json) > DOC_LIMIT) { const e = new Error('too large'); e.code = 'too-large'; throw e; }
+    return json;
+  }
+
   async function loadDesigns() {
     const snap = await fb.getDocs(designsCol());
     const list = [];
-    snap.forEach(d => { try { list.push(JSON.parse(d.data().json)); } catch (e) { console.warn('עיצוב פגום בענן', d.id); } });
+    snap.forEach(d => { try { list.push(unpack(d.data().json)); } catch (e) { console.warn('עיצוב פגום בענן', d.id); } });
     return list;
   }
-  function saveDesign(d) {
-    return fb.setDoc(fb.doc(designsCol(), d.id), { json: JSON.stringify(d), updated: d.updated || Date.now(), deleted: d.deleted || null });
+  async function saveDesign(d) {
+    return fb.setDoc(fb.doc(designsCol(), d.id), { json: packChecked(d), updated: d.updated || Date.now(), deleted: d.deleted || null });
   }
   const deleteDesign = id => fb.deleteDoc(fb.doc(designsCol(), id));
 
@@ -115,12 +164,17 @@ const Cloud = (() => {
   async function listVersions(id, owner) {
     const snap = await fb.getDocs(versionsCol(owner, id));
     const list = [];
-    snap.forEach(x => list.push({ id: x.id, ...x.data() }));
+    snap.forEach(x => {
+      const v = { id: x.id, ...x.data() };
+      // גרסה שנשמרה מכווצת חוזרת לטקסט הרגיל של העיצוב
+      if (v.json && v.json.includes('"itemPool"')) { try { v.json = JSON.stringify(unpack(v.json)); } catch (e) {} }
+      list.push(v);
+    });
     return list.sort((a, b) => b.at - a.at);
   }
   async function saveVersion(id, json, reason, owner) {
     const at = Date.now();
-    await fb.setDoc(fb.doc(versionsCol(owner, id), String(at)), { json, at, reason: reason || '' });
+    await fb.setDoc(fb.doc(versionsCol(owner, id), String(at)), { json: packChecked(JSON.parse(json)), at, reason: reason || '' });
     const list = await listVersions(id, owner);
     await Promise.all(list.slice(VERSIONS_MAX).map(v => fb.deleteDoc(fb.doc(versionsCol(owner, id), v.id))));
   }
@@ -222,13 +276,13 @@ const Cloud = (() => {
   // עיצוב של מישהו אחר ששותף איתי
   async function loadShared(owner, designId) {
     const s = await fb.getDoc(fb.doc(db, 'users', owner, 'designs', designId));
-    return s.exists() ? JSON.parse(s.data().json) : null;
+    return s.exists() ? unpack(s.data().json) : null;
   }
   // שותף עם הרשאת עריכה שומר רק את העיצוב עצמו (לא מוחק, לא מעביר לפח)
-  const saveShared = (owner, d) => fb.updateDoc(fb.doc(db, 'users', owner, 'designs', d.id), { json: JSON.stringify(d), updated: d.updated || Date.now() });
+  const saveShared = async (owner, d) => fb.updateDoc(fb.doc(db, 'users', owner, 'designs', d.id), { json: packChecked(d), updated: d.updated || Date.now() });
   // מעקב חי אחרי עיצוב משותף: כשמישהו אחר משנה אותו, מקבלים את הגרסה החדשה
   const watchDesign = (owner, designId, fn) => fb.onSnapshot(fb.doc(db, 'users', owner, 'designs', designId),
-    s => { if (s.exists() && !s.metadata.hasPendingWrites) { try { fn(JSON.parse(s.data().json)); } catch (e) {} } }, () => {});
+    s => { if (s.exists() && !s.metadata.hasPendingWrites) { try { fn(unpack(s.data().json)); } catch (e) {} } }, () => {});
 
   // ---------- תגובות ----------
   const commentsCol = (owner, designId) => fb.collection(db, 'users', owner, 'designs', designId, 'comments');
@@ -243,10 +297,14 @@ const Cloud = (() => {
     return s.exists() ? s.data() : {};
   }
   // async: גם שגיאה מיידית הופכת להבטחה שנדחית, כך שה-catch של מי שקרא לה תופס אותה
-  const setMeta = async data => fb.setDoc(userDoc(), data, { merge: true });
+  // גם כאן יש מגבלה של 1MB (התבניות שלי עם קווים מתמונה יכולות להגיע אליה)
+  const setMeta = async data => {
+    if (bytes(JSON.stringify(data)) > DOC_LIMIT) { const e = new Error('too large'); e.code = 'too-large'; throw e; }
+    return fb.setDoc(userDoc(), data, { merge: true });
+  };
 
   return {
-    configured, hasSavedLogin, start, ready, signIn, signOut, loadDesigns, saveDesign, deleteDesign, listVersions, saveVersion, saveFont, loadFonts, getMeta, setMeta,
+    pack, unpack, configured, hasSavedLogin, start, ready, signIn, signOut, loadDesigns, saveDesign, deleteDesign, listVersions, saveVersion, saveFont, loadFonts, getMeta, setMeta,
     saveImage, loadImages, deleteImage,
     myShares, myInvites, watchMyShares, watchInvites, invite, setShareRole, removeShare, answerInvite, loadShared, saveShared, watchDesign,
     watchComments, addComment, deleteComment,
