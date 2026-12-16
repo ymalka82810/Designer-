@@ -72,7 +72,9 @@ const Cloud = (() => {
     const app = fb.initializeApp(FIREBASE_CONFIG);
     auth = fb.getAuth(app);
     // memoryLocalCache: גם Firestore לא שומר עותק בדפדפן
-    db = fb.initializeFirestore(app, { localCache: fb.memoryLocalCache() });
+    // ignoreUndefinedProperties: שדה ריק (undefined) באחת התבניות או ההגדרות לא מפיל את השמירה כולה.
+    // בלי זה setDoc זורק שגיאה מיד, והאתר הציג "משהו השתבש" למשל בסוף גרירת הפס שבין הכלים לכרטיס
+    db = fb.initializeFirestore(app, { localCache: fb.memoryLocalCache(), ignoreUndefinedProperties: true });
     if (window.FIREBASE_EMULATOR) {
       fb.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
       fb.connectFirestoreEmulator(db, '127.0.0.1', 8080);
@@ -240,7 +242,8 @@ const Cloud = (() => {
     const s = await fb.getDoc(userDoc());
     return s.exists() ? s.data() : {};
   }
-  const setMeta = data => fb.setDoc(userDoc(), data, { merge: true });
+  // async: גם שגיאה מיידית הופכת להבטחה שנדחית, כך שה-catch של מי שקרא לה תופס אותה
+  const setMeta = async data => fb.setDoc(userDoc(), data, { merge: true });
 
   return {
     configured, hasSavedLogin, start, ready, signIn, signOut, loadDesigns, saveDesign, deleteDesign, listVersions, saveVersion, saveFont, loadFonts, getMeta, setMeta,
