@@ -34,6 +34,22 @@ function open3d() {
     `<i class="p3d-edge" style="width:${pw}px;height:${T}px;left:0;top:${ph - T / 2}px;transform:rotateX(90deg)"></i>` +
     `<i class="p3d-edge p3d-edge-v" style="width:${T}px;height:${ph}px;left:${-T / 2}px;top:0;transform:rotateY(90deg)"></i>` +
     `<i class="p3d-edge p3d-edge-v" style="width:${T}px;height:${ph}px;left:${pw - T / 2}px;top:0;transform:rotateY(90deg)"></i>`;
+  // פינות מעוגלות: רק בפינות של הדף כולו (לא בקווי הקיפול). העובי נבנה משכבות דקות באותה צורה, כדי שגם הוא יהיה מעוגל
+  const R = cornerRadius(d) * k;
+  const radii = i => {
+    if (!R) return null;
+    const first = i === 0, last = i === plan.n - 1;
+    const tl = plan.axis === 'x' ? first : first, tr = plan.axis === 'x' ? last : first;
+    const bl = plan.axis === 'x' ? first : last, br = last;
+    return [tl, tr, br, bl].map(on => (on ? R : 0));
+  };
+  const css = r => (r ? `border-radius:${r.map(v => v.toFixed(1) + 'px').join(' ')};` : '');
+  const mirror = r => r && [r[1], r[0], r[3], r[2]]; // הצד הפנימי מסובב, אז ימין ושמאל מתחלפים
+  const layers = r => {
+    let h = '';
+    for (let z = -T / 2 + 0.75; z < T / 2; z += 0.75) h += `<i class="p3d-layer" style="${css(r)}transform:translateZ(${z.toFixed(2)}px)"></i>`;
+    return h;
+  };
   const outer = cardSvg(d, card.sides.front, {});
   const inner = d.oneSided || sideIsEmpty(card.sides.back) && !state.fold ? '' : cardSvg(d, card.sides.back, {});
   // חתיכה מהדף: הצד החיצוני כמו שהוא; הצד הפנימי הפוך (כשהופכים דף, מה שהיה מימין עובר לשמאל)
@@ -48,9 +64,10 @@ function open3d() {
   for (let j = order.length - 1; j >= 0; j--) {
     const i = order[j];
     const ii = plan.axis === 'x' ? plan.n - 1 - i : i;
+    const r = radii(i);
     const panel = `<div class="p3d-panel" data-j="${j}" style="width:${pw}px;height:${ph}px">` +
-      `<div class="p3d-face p3d-out">${slice(outer, i)}<i class="p3d-light"></i></div>` +
-      `<div class="p3d-face p3d-in">${slice(inner, ii)}<i class="p3d-light"></i></div>${edges}${html}</div>`;
+      `<div class="p3d-face p3d-out" style="${css(r)}">${slice(outer, i)}<i class="p3d-light"></i></div>` +
+      `<div class="p3d-face p3d-in" style="${css(mirror(r))}">${slice(inner, ii)}<i class="p3d-light"></i></div>${r ? layers(r) : edges}${html}</div>`;
     html = j === 0 ? panel : `<div class="p3d-hinge p3d-${plan.axis}" data-h="${j - 1}" style="width:${pw}px;height:${ph}px">${panel}</div>`;
   }
   const folds = !!state.fold;

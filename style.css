@@ -2051,3 +2051,5 @@ body.desk-fit .panel .actions { flex-wrap: wrap; }
 /* הסרת רקע ולתבנית ב"התמונות שלי" */
 .img-btns { display: flex; flex-wrap: wrap; gap: 6px; }
 .img-btns .btn { flex: 1 1 auto; }
+/* עובי של כרטיס עם פינות מעוגלות: שכבות דקות בצורת הכרטיס */
+.p3d-layer { position: absolute; inset: 0; display: block; background: #e3d7c4; backface-visibility: visible; }
