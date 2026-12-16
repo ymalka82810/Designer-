@@ -31,20 +31,21 @@ async function prepareImage(file) {
 }
 
 async function addImageFiles(files, placeOnCard) {
-  let added = 0, last = null;
+  let fresh = [];
   for (const f of files) {
-    try {
-      const im = await prepareImage(f);
-      images.unshift(im);
-      last = im;
-      added++;
-      if (account === 'user') await Cloud.saveImage(im).catch(e => { console.warn(e); toast('התמונה נוספה, אבל השמירה שלה בחשבון לא הצליחה', 4000); });
-    } catch (e) {
+    try { fresh.push(await prepareImage(f)); }
+    catch (e) {
       console.warn('לא הצלחתי לקרוא תמונה', e);
       toast('לא הצלחתי לפתוח את הקובץ הזה כתמונה');
     }
   }
-  if (!added) return;
+  if (!fresh.length) return;
+  fresh = await offerBgRemoval(fresh); // אפשר להסיר רקע כבר בהעלאה (js/bgremove.js)
+  for (const im of fresh) {
+    images.unshift(im);
+    if (account === 'user') await Cloud.saveImage(im).catch(e => { console.warn(e); toast('התמונה נוספה, אבל השמירה שלה בחשבון לא הצליחה', 4000); });
+  }
+  const added = fresh.length, last = fresh[fresh.length - 1];
   buildImageRow();
   if (currentView === 'settings') buildSettingsPage();
   if (placeOnCard && last) placeImage(last.id);
@@ -116,6 +117,8 @@ function buildItemTools() {
       <button class="chip" data-a="bigger">+ גדול יותר</button>
       <button class="chip" data-a="rot">⟳ סיבוב</button>
       <button class="chip" data-a="center">למרכז</button>
+      <button class="chip" data-a="bg">הסרת רקע</button>
+      <button class="chip" data-a="tpl">לתבנית</button>
       <button class="chip chip-danger" data-a="remove">הסרה</button>
     </div>`;
   hscroll(box.querySelector('.it-row'));
@@ -128,6 +131,8 @@ function imageAction(a) {
   if (!im) return;
   const { w: W, h: H } = sizeOf(state);
   if (a === 'next') { selImg = (selImg + 1) % list.length; renderStack(); buildItemTools(); return; }
+  if (a === 'bg') return void removeImageBg(im.id, { onCard: true });
+  if (a === 'tpl') return imageToTemplate(im.id);
   if (a === 'remove') {
     return confirmThen({ title: 'להסיר את התמונה מהכרטיס?', text: 'התמונה תוסר מהצד הזה של הכרטיס, ותישאר ברשימת התמונות שלכם.', ok: 'להסיר', danger: true }, () => {
       list.splice(selImg, 1);

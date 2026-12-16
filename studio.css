@@ -142,3 +142,7 @@ body.studio-open { overflow: hidden; }
   .sd-sizes { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; justify-content: flex-start; scrollbar-width: none; }
   .sd-sizes .chip { flex: none; }
 }
+
+/* חלונות אישור, חלון עבודה והודעות מופיעים מעל עורך התבניות (קודם הם נשארו מוסתרים מאחוריו) */
+body.studio-open .modal { z-index: 1000; }
+body.studio-open .toast { z-index: 1001; }
