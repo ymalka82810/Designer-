@@ -140,6 +140,10 @@ test('מתקפל לשלוש: דף פתוח ברוחב שלושה חלקים, ט�
   expect(r.screen).toBe(2);
   expect(r.print).toBe(0);
   expect(r.names).toEqual(['בחוץ', 'בפנים']);
+  // אקורדיון: אותו דף, שמות אחרים לחלקים
+  await page.click('.fold-btn[data-fold=zig]');
+  expect(await page.evaluate(() => [state.fold, sizeOf(out()).mm, [...document.querySelectorAll('#card svg .fold-guide text')].map(t => t.textContent)]))
+    .toEqual(['zig', [297, 210], ['שער', 'אמצע', 'קצה']]);
   // בחירת החלק האמצעי מזיזה את הטקסט למרכז
   await page.evaluate(() => showStep('text'));
   await page.click('.panel-btn[data-p="1"]');

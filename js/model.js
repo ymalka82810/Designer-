@@ -187,7 +187,7 @@ const knownSize = d => d.size === 'custom' || SIZES.some(s => s.id === d.size);
 function sizeOf(d) {
   const sz = d.size === 'custom' ? customSize(d) : SIZES.find(s => s.id === d.size) || SIZES[0];
   // כרטיס מתקפל לשלוש: הגודל שנבחר הוא חלק אחד, ועורכים את הדף הפתוח (שלושה חלקים לרוחב)
-  const mm = d.fold === 'tri' ? [sz.mm[0] * 3, sz.mm[1]] : sz.mm;
+  const mm = isTri(d) ? [sz.mm[0] * 3, sz.mm[1]] : sz.mm;
   return { ...sz, mm, w: mm[0] * 10, h: mm[1] * 10 };
 }
 const kindOf = d => KINDS.find(k => k.id === d.kind) || KINDS[0];
@@ -200,7 +200,7 @@ const cornerRadius = d => (CORNERS[d.corners || 0]?.r || 0) * scaleOf(sizeOf(d).
 function rawFieldStyle(d, s, key) {
   const { w: W, h } = sizeOf(d);
   // כרטיס מתקפל לשלוש: הטקסט מסודר בתוך חלק אחד של הדף (panelOf), ולא על הקיפולים
-  const w = d.fold === 'tri' ? W / 3 : W, ox = d.fold === 'tri' ? panelOf(s) * w : 0;
+  const w = isTri(d) ? W / 3 : W, ox = isTri(d) ? panelOf(s) * w : 0;
   const lead = leadOf(s);
   // תבנית מסובבת: הטקסט עובר למרכז, כי המקום שתוכנן לו כבר לא פנוי
   const tb = lead && !rotOf(s, lead.id) ? lead.text(w, h) : defaultText(w, h);
