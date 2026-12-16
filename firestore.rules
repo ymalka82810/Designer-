@@ -56,6 +56,11 @@ service cloud.firestore {
         }
       }
 
+      // התבניות שלי: כל תבנית במסמך משלה
+      match /templates/{tplId} {
+        allow read, write: if signedIn() && request.auth.uid == uid;
+      }
+
       match /fonts/{fontId} {
         allow read, write: if signedIn() && request.auth.uid == uid;
         match /parts/{part} {

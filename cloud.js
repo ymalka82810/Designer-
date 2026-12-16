@@ -4,6 +4,7 @@
 //   users/{uid}/designs/{id}          { json, updated, deleted }
 //   users/{uid}/fonts/{id}            { name, parts, size }
 //   users/{uid}/fonts/{id}/parts/{i}  { data } (חלקים של קובץ הגופן, כי מסמך מוגבל ל-1MB)
+//   users/{uid}/templates/{id}        { json, order } (התבניות שלי, כל תבנית במסמך משלה)
 //   users/{uid}/images/{id}           { name, type, ar, parts, size, created } (תמונות וציורים שהעלו לכרטיסים)
 //   users/{uid}/images/{id}/parts/{i} { data }
 //   users/{uid}/designs/{id}/versions/{at}  { json, at, reason } (גרסאות קודמות, עד 30)
@@ -155,7 +156,51 @@ const Cloud = (() => {
   async function saveDesign(d) {
     return fb.setDoc(fb.doc(designsCol(), d.id), { json: packChecked(d), updated: d.updated || Date.now(), deleted: d.deleted || null });
   }
-  const deleteDesign = id => fb.deleteDoc(fb.doc(designsCol(), id));
+  // מחיקה לצמיתות: גם הגרסאות הקודמות, התגובות וההזמנות לשיתוף נמחקות, ולא נשאר מהעיצוב כלום בענן
+  async function deleteDesign(id) {
+    const sub = async name => {
+      const snap = await fb.getDocs(fb.collection(db, 'users', user.uid, 'designs', id, name));
+      await Promise.all(snap.docs.map(x => fb.deleteDoc(x.ref)));
+    };
+    await Promise.all([sub('versions'), sub('comments'),
+      fb.getDocs(fb.query(sharesCol(), fb.where('owner', '==', user.uid), fb.where('designId', '==', id)))
+        .then(snap => Promise.all(snap.docs.map(x => fb.deleteDoc(x.ref))))]);
+    await fb.deleteDoc(fb.doc(designsCol(), id));
+  }
+
+  // ---------- התבניות שלי ----------
+  // כל תבנית במסמך משלה (קודם כולן ישבו במסמך המשתמש, שמוגבל ל-1MB, ו-18 תבניות קווים כבר מילאו אותו).
+  // saved: מה שכבר נמצא בענן (מזהה -> תוכן), כדי לשלוח רק תבניות שהשתנו ולמחוק רק מה שהוסר
+  const templatesCol = () => fb.collection(db, 'users', user.uid, 'templates');
+  let savedTpl = new Map();
+  async function loadTemplates() {
+    const snap = await fb.getDocs(templatesCol());
+    const list = [];
+    savedTpl = new Map();
+    snap.forEach(x => {
+      try {
+        const { json, order } = x.data();
+        list.push({ order: order || 0, t: JSON.parse(json) });
+        savedTpl.set(x.id, `${order || 0}|${json}`);
+      } catch (e) { console.warn('תבנית פגומה בענן', x.id); }
+    });
+    return list.sort((a, b) => a.order - b.order).map(x => x.t);
+  }
+  async function syncTemplates(list) {
+    const keep = new Set();
+    await Promise.all(list.map(async (t, order) => {
+      const json = JSON.stringify(t);
+      keep.add(t.id);
+      if (savedTpl.get(t.id) === `${order}|${json}`) return;
+      if (json.length >= DESIGN_LIMIT) { const e = new Error('too large'); e.code = 'too-large'; throw e; }
+      await fb.setDoc(fb.doc(templatesCol(), t.id), { json, order });
+      savedTpl.set(t.id, `${order}|${json}`);
+    }));
+    await Promise.all([...savedTpl.keys()].filter(id => !keep.has(id)).map(async id => {
+      await fb.deleteDoc(fb.doc(templatesCol(), id));
+      savedTpl.delete(id);
+    }));
+  }
 
   // גרסאות קודמות של עיצוב: users/{uid}/designs/{id}/versions/{at} { json, at, reason }
   // שומרים עד VERSIONS_MAX גרסאות, והישנות נמחקות
@@ -304,7 +349,7 @@ const Cloud = (() => {
   };
 
   return {
-    pack, unpack, configured, hasSavedLogin, start, ready, signIn, signOut, loadDesigns, saveDesign, deleteDesign, listVersions, saveVersion, saveFont, loadFonts, getMeta, setMeta,
+    pack, unpack, loadTemplates, syncTemplates, configured, hasSavedLogin, start, ready, signIn, signOut, loadDesigns, saveDesign, deleteDesign, listVersions, saveVersion, saveFont, loadFonts, getMeta, setMeta,
     saveImage, loadImages, deleteImage,
     myShares, myInvites, watchMyShares, watchInvites, invite, setShareRole, removeShare, answerInvite, loadShared, saveShared, watchDesign,
     watchComments, addComment, deleteComment,

@@ -121,10 +121,12 @@ async function saveDirty() {
       }
       if (d) await Cloud.saveDesign(d); else await Cloud.saveShared(sh.share.owner, sh.design);
       if (shared) { syncBase[target.id] = plainJson(target); syncRev[target.id] = target.rev; knownRev(target.rev, syncBase[target.id]); }
+      if (id === state.id && !dirty.has(id)) noteSaved(true);
     }
     catch (e) {
       console.warn('השמירה בענן נכשלה', e);
       dirty.add(id);
+      if (id === state.id) noteSaved(false);
       // עיצוב גדול מדי: ניסיון חוזר לא יעזור. אומרים מה קרה ומה אפשר לעשות, ומנסים שוב רק אחרי השינוי הבא
       if (e && e.code === 'too-large') {
         if (Date.now() - tooLargeShown > 60000) {
@@ -152,8 +154,9 @@ function touch(quiet = false) {
   persist();
   updateCounts();
   const el = document.getElementById('savedNote');
-  // אורח: שום דבר לא נשמר אחרי סגירת הדף, אז לא כותבים "נשמר"
-  el.textContent = account === 'guest' ? 'אורח: לא נשמר' : 'נשמר ✓';
+  // אורח: שום דבר לא נשמר אחרי סגירת הדף, אז לא כותבים "נשמר".
+  // מחובר: "שומר…" עד שהענן מאשר, ורק אז "נשמר ✓" (noteSaved)
+  el.textContent = account === 'guest' ? 'אורח: לא נשמר' : account === 'user' ? 'שומר…' : 'נשמר ✓';
   if (account === 'guest') showGuestNudge();
   // בלחיצה על "שמירה" ההודעה פורחת מהכפתור, ולכן לא מציגים אותה גם בצד
   if (quiet) { clearTimeout(touch.t); el.classList.remove('on'); return; }
@@ -161,6 +164,16 @@ function touch(quiet = false) {
   if (!document.getElementById('guestNudge').hidden) return;
   el.classList.add('on');
   clearTimeout(touch.t);
+  // מחובר: ההודעה נשארת עד שהשמירה מסתיימת (ולכל היותר 15 שניות)
+  touch.t = setTimeout(() => el.classList.remove('on'), account === 'user' ? 15000 : 1500);
+}
+// הענן סיים לשמור את העיצוב הפתוח. אם "שומר…" מוצג, הופך ל"נשמר ✓" ונעלם. בכישלון ההודעה נעלמת (יש הודעה אחרת)
+function noteSaved(ok) {
+  const el = document.getElementById('savedNote');
+  if (!el.classList.contains('on')) return;
+  clearTimeout(touch.t);
+  if (!ok) { el.classList.remove('on'); return; }
+  el.textContent = 'נשמר ✓';
   touch.t = setTimeout(() => el.classList.remove('on'), 1500);
 }
 
