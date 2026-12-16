@@ -174,6 +174,23 @@ test('קיפול: טקסט שנגרר אל הקיפול זז הצידה, ובד�
   expect(errors).toEqual([]);
 });
 
+test('תצוגה בתלת ממד: חלק לכל צד של הקיפול, עם העיצוב של המשתמש, פתיחה וקיפול', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => { showStep('kind'); setFold('zig'); side().fields.title.text = 'שלום תלת ממד'; changed(); });
+  await page.click('#view3dBtn');
+  await expect(page.locator('.p3d-stage')).toBeVisible();
+  expect(await page.locator('.p3d-panel').count()).toBe(3);
+  expect(await page.locator('.p3d-out text', { hasText: 'שלום תלת ממד' }).count()).toBeGreaterThan(0);
+  await page.click('.p3d-controls .chip[data-a=close]');
+  await page.waitForTimeout(1100);
+  expect(await page.evaluate(() => [Math.round(view3d.t * 100), document.querySelector('.p3d-hinge').style.transform])).toEqual([100, 'rotateY(174deg)']);
+  await page.click('.sheet-x');
+  await page.evaluate(() => { setFold(''); });
+  await page.click('#view3dBtn');
+  expect(await page.locator('.p3d-panel').count()).toBe(1);
+  expect(errors).toEqual([]);
+});
+
 test('כרטיס ישיבה: שולחני, דף אחד בגובה כפול', async ({ page }) => {
   const errors = await open(page);
   await page.evaluate(() => { showStep('kind'); document.querySelector('.kind-chip[data-id=place]').click(); });

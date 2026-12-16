@@ -11,8 +11,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="כרטיסים">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=20261216133358">
-  <link rel="stylesheet" href="studio.css?v=20261216133358">
+  <link rel="stylesheet" href="style.css?v=20261216135134">
+  <link rel="stylesheet" href="studio.css?v=20261216135134">
   <!-- ספריית Firebase גדולה: מתחילים להוריד אותה מיד, במקביל לשאר הדף -->
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
 </head>
@@ -201,6 +201,8 @@
       <div id="cardGrid" class="card-grid" hidden></div>
       <i id="gridProbe" class="grid-probe" aria-hidden="true"></i>
       <div id="suggest" class="suggest" hidden></div>
+      <!-- תצוגה בתלת ממד: פותחים, מקפלים והופכים את הכרטיס -->
+      <button id="view3dBtn" class="chip view3d-btn" title="תצוגה בתלת ממד: פותחים, מקפלים והופכים"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>תלת ממד</button>
       <p id="swipeHint" class="hint-small stack-hint"></p>
       <div class="series-bar">
         <button id="prevCard" class="round-btn" title="לכרטיס הקודם">›</button>
@@ -415,21 +417,22 @@
       });
     })();
   </script>
-  <script src="firebase-config.js?v=20261216133358"></script>
-  <script src="cloud.js?v=20261216133358"></script>
-  <script src="fonts.js?v=20261216133358"></script>
-  <script src="templates.js?v=20261216133358"></script>
-  <script src="js/fold.js?v=20261216133358"></script>
-  <script src="js/card-tools.js?v=20261216133358"></script>
-  <script src="js/model.js?v=20261216133358"></script>
-  <script src="js/workspace.js?v=20261216133358"></script>
-  <script src="js/editor.js?v=20261216133358"></script>
-  <script src="js/output.js?v=20261216133358"></script>
-  <script src="js/settings.js?v=20261216133358"></script>
-  <script src="js/media.js?v=20261216133358"></script>
-  <script src="js/ui.js?v=20261216133358"></script>
-  <script src="js/account.js?v=20261216133358"></script>
-  <script src="js/main.js?v=20261216133358"></script>
-  <script src="studio.js?v=20261216133358"></script>
+  <script src="firebase-config.js?v=20261216135134"></script>
+  <script src="cloud.js?v=20261216135134"></script>
+  <script src="fonts.js?v=20261216135134"></script>
+  <script src="templates.js?v=20261216135134"></script>
+  <script src="js/fold.js?v=20261216135134"></script>
+  <script src="js/card-tools.js?v=20261216135134"></script>
+  <script src="js/model.js?v=20261216135134"></script>
+  <script src="js/workspace.js?v=20261216135134"></script>
+  <script src="js/editor.js?v=20261216135134"></script>
+  <script src="js/output.js?v=20261216135134"></script>
+  <script src="js/settings.js?v=20261216135134"></script>
+  <script src="js/media.js?v=20261216135134"></script>
+  <script src="js/ui.js?v=20261216135134"></script>
+  <script src="js/account.js?v=20261216135134"></script>
+  <script src="js/preview3d.js?v=20261216135134"></script>
+  <script src="js/main.js?v=20261216135134"></script>
+  <script src="studio.js?v=20261216135134"></script>
 </body>
 </html>
