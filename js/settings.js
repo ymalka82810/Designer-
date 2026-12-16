@@ -218,8 +218,10 @@ const SECTION_HTML = {
   },
   images() {
     const list = images.map(im => `<div class="img-item"><div class="img-thumb"><img src="${im.url}" alt=""></div>
-      <button class="btn btn-small btn-danger" data-del="${im.id}">מחיקה</button></div>`).join('');
-    return setBlock('תמונות וציורים לכרטיסים', 'מעלים כאן תמונה או ציור (גם סריקה של ציור ביד). אחר כך, בשלב "עיצוב", לוחצים על התמונה כדי לשים אותה על הכרטיס, וגוררים אותה למקום.',
+      <div class="img-btns"><button class="btn btn-small btn-light" data-bg="${im.id}" title="בינה מלאכותית מורידה את הרקע ומשאירה רק את האובייקט">הסרת רקע</button>
+      <button class="btn btn-small btn-light" data-tpl="${im.id}" title="הופכים את התמונה לקווים ועיגולים, או גוזרים ממנה אובייקט, בעורך התבניות">לתבנית</button>
+      <button class="btn btn-small btn-danger" data-del="${im.id}">מחיקה</button></div></div>`).join('');
+    return setBlock('תמונות וציורים לכרטיסים', 'מעלים כאן תמונה או ציור (גם סריקה של ציור ביד). אחר כך, בשלב "עיצוב", לוחצים על התמונה כדי לשים אותה על הכרטיס, וגוררים אותה למקום. "הסרת רקע" משאירה רק את האובייקט (התמונה המקורית נשארת), ו"לתבנית" פותח אותה בעורך התבניות.',
       `<button class="btn btn-main set-wide" id="imgUpload">+ העלאת תמונה או ציור</button>
       ${list ? `<div class="img-grid">${list}</div>` : '<p class="empty small">עוד לא הועלו תמונות.</p>'}
       <p class="hint-small">ציור על רקע שקוף (קובץ PNG) משתלב הכי יפה עם העיצוב.</p>`);
@@ -319,6 +321,8 @@ const SECTION_WIRE = {
   images(body) {
     body.querySelector('#imgUpload').onclick = () => document.getElementById('imageFile').click();
     body.querySelectorAll('[data-del]').forEach(b => (b.onclick = () => removeImage(b.dataset.del)));
+    body.querySelectorAll('[data-bg]').forEach(b => (b.onclick = () => removeImageBg(b.dataset.bg)));
+    body.querySelectorAll('[data-tpl]').forEach(b => (b.onclick = () => imageToTemplate(b.dataset.tpl)));
   },
   text(body) {
     body.querySelector('#addFontBtn').onclick = () => document.getElementById('fontFile').click();

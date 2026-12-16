@@ -111,6 +111,7 @@ test('העלאת תמונה, הנחה על הכרטיס וייצוא', async ({ 
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR42mP8z8DwHwMDAwMjIwMDAwBA+wP9u3K5WQAAAABJRU5ErkJggg==', 'base64');
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('.img-add')]);
   await chooser.setFiles({ name: 'dot.png', mimeType: 'image/png', buffer: png });
+  await page.click('#dialog .dlg-cancel'); // בלי הסרת רקע
   await expect(page.locator('#card svg image')).toHaveCount(1);
   const size = await page.evaluate(async () => (await sideCanvas(state, side(), 1)).width);
   expect(size).toBeGreaterThan(100);

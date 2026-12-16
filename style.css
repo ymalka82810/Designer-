@@ -2048,3 +2048,6 @@ body.desk-fit .panel .actions { flex-wrap: wrap; }
   .cmp-face { max-height: 30vh; }
   .cmp-seg button { padding: 5px 11px; }
 }
+/* הסרת רקע ולתבנית ב"התמונות שלי" */
+.img-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.img-btns .btn { flex: 1 1 auto; }
