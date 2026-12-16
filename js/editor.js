@@ -851,12 +851,17 @@ function renderSeries() {
 
 // ---------- שמירה ----------
 // הכל נשמר אוטומטית. הכפתור שומר מיד ונותן לדעת שזה נשמר.
-function saveNow(e) {
+// למשתמש מחובר "נשמר ✓" מופיע רק אחרי שהענן באמת קיבל את העיצוב
+async function saveNow(e) {
   state.name = document.getElementById('designName').value;
   touch(true);
   const btn = e && e.currentTarget;
-  const msg = account === 'guest' ? 'נשמר עד שסוגרים את הדף' : 'נשמר ✓';
-  if (btn) bloomFrom(btn, msg); else toast(msg);
+  if (btn) btn.disabled = true;
+  if (account === 'user') await flushSaves();
+  if (btn) btn.disabled = false;
+  const msg = account === 'guest' ? 'נשמר עד שסוגרים את הדף'
+    : account === 'user' && dirty.has(state.id) ? 'עוד לא נשמר בענן. ננסה שוב' : 'נשמר ✓';
+  if (btn && btn.isConnected) bloomFrom(btn, msg); else toast(msg);
 }
 // הודעה קטנה שפורחת מתוך הכפתור עצמו ונעלמת, במקום הודעה בצד המסך
 function bloomFrom(btn, msg) {

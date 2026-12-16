@@ -88,8 +88,20 @@ function persist(...list) {
   clearTimeout(persist.t);
   persist.t = setTimeout(flushSaves, 1000);
 }
-async function flushSaves() {
+// שמירות יוצאות אחת אחרי השנייה (לא במקביל), כך שמי שמחכה לשמירה יודע מתי היא באמת הסתיימה,
+// ושתי שמירות של אותו עיצוב לא עוקפות זו את זו
+let saveChain = Promise.resolve(), savesRunning = 0;
+function flushSaves() {
   clearTimeout(persist.t);
+  savesRunning++;
+  const run = saveChain.then(saveDirty);
+  saveChain = run.catch(() => {}).finally(() => savesRunning--);
+  return saveChain;
+}
+// האם יש שינויים שעוד לא הגיעו לענן (כדי להזהיר לפני סגירת הדף)
+const unsavedWork = () => account === 'user' && (dirty.size > 0 || savesRunning > 0 || settingsPending());
+let tooLargeShown = 0;
+async function saveDirty() {
   if (account !== 'user' || !dirty.size) return;
   const ids = [...dirty];
   dirty.clear();
@@ -113,6 +125,14 @@ async function flushSaves() {
     catch (e) {
       console.warn('השמירה בענן נכשלה', e);
       dirty.add(id);
+      // עיצוב גדול מדי: ניסיון חוזר לא יעזור. אומרים מה קרה ומה אפשר לעשות, ומנסים שוב רק אחרי השינוי הבא
+      if (e && e.code === 'too-large') {
+        if (Date.now() - tooLargeShown > 60000) {
+          tooLargeShown = Date.now();
+          toast('העיצוב גדול מדי לשמירה בענן. כדאי לשמור קובץ גיבוי, ולפצל את הסדרה לשני עיצובים או להוריד ממנה תבנית של קווים מתמונה', 9000);
+        }
+        return;
+      }
       if (Date.now() - lastSaveError > 15000) { lastSaveError = Date.now(); toast('השמירה בענן לא הצליחה. ננסה שוב עוד רגע', 4000); }
       clearTimeout(persist.t);
       persist.t = setTimeout(flushSaves, 8000);
