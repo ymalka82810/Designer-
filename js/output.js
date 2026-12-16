@@ -558,9 +558,9 @@ function contrastOf(a, b) {
 async function printChecks(d = state, cards = srcPrintCards()) {
   const { w: W, h: H } = sizeOf(d);
   const SAFE_EDGE = safeEdgeOf(d);
-  const small = new Set(), pale = new Set(), edge = new Set(), fonts = new Set();
+  const small = new Set(), pale = new Set(), edge = new Set(), fold = new Set(), fonts = new Set();
   const many = d.cards.length > 1;
-  const where = (c, key) => (many ? `כרטיס ${d.cards.indexOf(c) + 1}, ` : '') + (key === 'front' ? 'פנים' : 'גב');
+  const where = (c, key) => (many ? `כרטיס ${d.cards.indexOf(c) + 1}, ` : '') + sideName(d, key);
   for (const c of cards) for (const key of sidesOf(d, c)) {
     const s = c.sides[key];
     const bg = palColor(d, bgOf(s));
@@ -571,6 +571,7 @@ async function printChecks(d = state, cards = srcPrintCards()) {
       if (st.size < MIN_TEXT) small.add(where(c, key));
       if (contrastOf(st.color, bg) < 3) pale.add(where(c, key));
       if (textOutOfSafe(d, s, k)) edge.add(where(c, key));
+      if (d.fold && textOnFold(d, key, s, k)) fold.add(where(c, key));
     }
   }
   const broken = [];
@@ -584,6 +585,8 @@ async function printChecks(d = state, cards = srcPrintCards()) {
   out.push(pale.size ? { ok: false, text: `טקסט בהיר מדי ביחס לרקע, יצא דהוי (${list(pale)}). כדאי צבע כהה יותר.` } : { ok: true, text: 'הטקסט כהה מספיק ביחס לרקע' });
   const mm = SAFE_EDGE / 10;
   out.push(edge.size ? { ok: false, fix: 'edges', text: `טקסט קרוב מדי לקצה, פחות מ-${mm} מ"מ מקו החיתוך (${list(edge)}).` } : { ok: true, text: `הטקסט רחוק לפחות ${mm} מ"מ מקו החיתוך` });
+  if (d.fold) out.push(fold.size ? { ok: false, text: `טקסט על קו הקיפול או קרוב אליו, פחות מ-${FOLD_SAFE / 10} מ"מ (${list(fold)}). כדאי לגרור אותו אל מחוץ לפס המסומן.` }
+    : { ok: true, text: `הטקסט רחוק לפחות ${FOLD_SAFE / 10} מ"מ מהקיפולים` });
   out.push(broken.length ? { ok: false, text: `הגופן לא נטען: ${broken.join(', ')}. בהדפסה הוא יוחלף בגופן אחר. כדאי לרענן את הדף או לבחור גופן אחר.` } : { ok: true, text: 'כל הגופנים נטענו' });
   if (d.corners) out.push({ ok: true, info: true, text: `פינות מעוגלות: בקובץ לבית דפוס הפינות ישרות, ומבקשים מבית הדפוס לעגל (רדיוס ${Math.round(cornerRadius(d) / 10)} מ"מ).` });
   return out;

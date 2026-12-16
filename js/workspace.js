@@ -142,7 +142,7 @@ function renderStack() {
     el.style.opacity = 1 - i * 0.18;
     stack.insertBefore(el, top);
   }
-  setSvg(top, cardSvg(state, side(), { focus: focusField, guide: !!state.bleed, sel: currentStep === 'design' ? selImg : -1 }));
+  setSvg(top, cardSvg(state, side(), { focus: focusField, guide: !!state.bleed, foldSide: sideKey, sel: currentStep === 'design' ? selImg : -1 }));
   // הגדלה נשמרת בזמן עריכה, ומתאפסת כשעוברים לכרטיס, לצד או לעיצוב אחר
   const key = [cardIdx, sideKey, state.size];
   if (zoom.state !== state || zoom.key.join() !== key.join()) { zoom.z = 1; zoom.x = 0; zoom.y = 0; }
@@ -224,6 +224,7 @@ async function render() {
   document.getElementById('swapSides').hidden = editSides(state).length < 2;
   document.querySelectorAll('.palette').forEach(b => b.classList.toggle('active', b.dataset.id === paletteOf(state).id));
   document.querySelectorAll('.align-btn').forEach(b => b.classList.toggle('active', b.dataset.a === (s.align || 'center')));
+  buildPanelPicker(state, sideKey, s);
 
   // תמונות קטנות של כל שכבה, על הצד הנוכחי (בשורה, ובחלון הצף אם הוא פתוח)
   buildLayers();

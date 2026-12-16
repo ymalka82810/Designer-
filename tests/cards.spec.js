@@ -117,6 +117,80 @@ test('כרטיס מתקפל כמו ספר: שער, בפנים וגב, והדף �
   expect(errors).toEqual([]);
 });
 
+test('מתקפל לשלוש: דף פתוח ברוחב שלושה חלקים, טקסט בתוך חלק אחד, קווי קיפול רק במסך', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => showStep('kind'));
+  await page.click('.fold-btn[data-fold=tri]');
+  const r = await page.evaluate(async () => {
+    const D = out();
+    const { w: W } = sizeOf(state);
+    const st = fieldStyle(state, side(), 'title');
+    const c = await sideCanvas(D, D.cards[0].sides.front, 1, 0, false, 0);
+    return { mm: sizeOf(D).mm, tri: D.fold, x: st.x / W, w: st.w / W, canvas: [c.width, c.height],
+      screen: document.querySelectorAll('#card svg .fold-guide line').length,
+      print: (cardSvg(D, D.cards[0].sides.front, {}).match(/fold-guide/g) || []).length,
+      names: [...document.querySelectorAll('.side-btn:not([hidden])')].map(b => b.textContent) };
+  });
+  // 10×15 לא נכנס ב-A4 כשהוא פי שלוש, ולכן עובר לשליש A4: הדף הפתוח הוא A4 לרוחב
+  expect(r.mm).toEqual([297, 210]);
+  expect(r.tri).toBe('tri');
+  expect(r.x).toBeLessThan(1 / 3); // בחוץ הטקסט על השער (החלק השמאלי)
+  expect(r.w).toBeLessThan(1 / 3);
+  expect(r.canvas).toEqual([2970, 2100]);
+  expect(r.screen).toBe(2);
+  expect(r.print).toBe(0);
+  expect(r.names).toEqual(['בחוץ', 'בפנים']);
+  // אקורדיון: אותו דף, שמות אחרים לחלקים
+  await page.click('.fold-btn[data-fold=zig]');
+  expect(await page.evaluate(() => [state.fold, sizeOf(out()).mm, [...document.querySelectorAll('#card svg .fold-guide text')].map(t => t.textContent)]))
+    .toEqual(['zig', [297, 210], ['שער', 'אמצע', 'קצה']]);
+  // בחירת החלק האמצעי מזיזה את הטקסט למרכז
+  await page.evaluate(() => showStep('text'));
+  await page.click('.panel-btn[data-p="1"]');
+  const mid = await page.evaluate(() => fieldStyle(state, side(), 'title').x / sizeOf(state).w);
+  expect(mid).toBeGreaterThan(1 / 3);
+  expect(mid).toBeLessThan(2 / 3);
+  expect(errors).toEqual([]);
+});
+
+test('קיפול: טקסט שנגרר אל הקיפול זז הצידה, ובדיקת ההדפסה מזהירה', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => showStep('kind'));
+  await page.click('.fold-btn[data-fold=book]');
+  const r = await page.evaluate(async () => {
+    const s = side();
+    s.fields.title.text = 'שלום';
+    const { w: W } = sizeOf(state);
+    // מזיזים את הכותרת עד שהיא נוגעת בקיפול (הקצה הימני של השער)
+    const e = textExtent(state, s, 'title');
+    s.fields.title.dx = (s.fields.title.dx || 0) + (W - 20 - e.x2);
+    const before = textOnFold(state, 'front', s, 'title');
+    const warn = (await printChecks()).some(i => !i.ok && i.text.includes('קיפול'));
+    const moved = nudgeOffFold(state, 'front', s, 'title');
+    return { before, warn, moved, after: textOnFold(state, 'front', s, 'title'),
+      guide: document.querySelectorAll('#card svg .fold-guide').length };
+  });
+  expect(r).toEqual({ before: true, warn: true, moved: true, after: false, guide: 1 });
+  expect(errors).toEqual([]);
+});
+
+test('תצוגה בתלת ממד: חלק לכל צד של הקיפול, עם העיצוב של המשתמש, פתיחה וקיפול', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => { showStep('kind'); setFold('zig'); side().fields.title.text = 'שלום תלת ממד'; changed(); });
+  await page.click('#view3dBtn');
+  await expect(page.locator('.p3d-stage')).toBeVisible();
+  expect(await page.locator('.p3d-panel').count()).toBe(3);
+  expect(await page.locator('.p3d-out text', { hasText: 'שלום תלת ממד' }).count()).toBeGreaterThan(0);
+  await page.click('.p3d-controls .chip[data-a=close]');
+  await page.waitForTimeout(1100);
+  expect(await page.evaluate(() => [Math.round(view3d.t * 100), document.querySelector('.p3d-hinge').style.transform])).toEqual([100, 'rotateY(174deg)']);
+  await page.click('.sheet-x');
+  await page.evaluate(() => { setFold(''); });
+  await page.click('#view3dBtn');
+  expect(await page.locator('.p3d-panel').count()).toBe(1);
+  expect(errors).toEqual([]);
+});
+
 test('כרטיס ישיבה: שולחני, דף אחד בגובה כפול', async ({ page }) => {
   const errors = await open(page);
   await page.evaluate(() => { showStep('kind'); document.querySelector('.kind-chip[data-id=place]').click(); });

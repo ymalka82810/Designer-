@@ -121,14 +121,14 @@ function renderRow() {
     it.className = 'row-card';
     row.appendChild(it);
   }
-  const common = JSON.stringify([state.size, state.palette, state.corners, state.bleed, sideKey]);
+  const common = JSON.stringify([state.size, state.palette, state.corners, state.bleed, state.fold, sideKey]);
   [...row.children].forEach((it, i) => {
     const s = state.cards[i].sides[sideKey];
     const cur = i === cardIdx;
     // מציירים מחדש רק כרטיס שהשתנה
     const key = common + JSON.stringify(s) + (cur ? '|cur|' + focusField : '');
     if (it.dataset.key !== key) {
-      it.innerHTML = cardSvg(state, s, cur ? { focus: focusField, guide: !!state.bleed } : {}) +
+      it.innerHTML = cardSvg(state, s, cur ? { focus: focusField, guide: !!state.bleed, foldSide: sideKey } : {}) +
         (state.cards.length > 1 ? `<span class="row-num">${i + 1}</span>` : '');
       it.dataset.key = key;
     }
@@ -272,7 +272,7 @@ function renderGrid() {
   const before = new Map();
   if (visible) for (const el of grid.children) before.set(el.dataset.k, el.getBoundingClientRect());
   const items = new Map([...grid.children].map(el => [el.dataset.k, el]));
-  const common = JSON.stringify([state.size, state.palette, state.corners, state.bleed, sides]);
+  const common = JSON.stringify([state.size, state.palette, state.corners, state.bleed, state.fold, sides]);
   list.forEach(i => {
     const k = String(i);
     let it = items.get(k);
@@ -285,8 +285,8 @@ function renderGrid() {
       it.innerHTML = `<div class="grid-pair">${sides.map(s => {
         const on = cur && s === sideKey;
         return `<div class="grid-card${on ? ' current' : ''}" data-i="${i}" data-side="${s}">` +
-          cardSvg(state, card.sides[s], on ? { focus: focusField, guide: !!state.bleed } : {}) +
-          (cmp.both ? `<span class="grid-side">${s === 'front' ? 'פנים' : 'גב'}</span>` : '') + '</div>';
+          cardSvg(state, card.sides[s], on ? { focus: focusField, guide: !!state.bleed, foldSide: s } : {}) +
+          (cmp.both ? `<span class="grid-side">${sideName(state, s)}</span>` : '') + '</div>';
       }).join('')}</div><div class="grid-cap"><span class="grid-num">${i + 1}</span><span class="grid-cap-text">${cur ? 'עורכים עכשיו' : 'כרטיס ' + (i + 1)}</span></div>`;
       it.dataset.key = key;
     }
