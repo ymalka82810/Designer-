@@ -183,7 +183,11 @@ test('תצוגה בתלת ממד: חלק לכל צד של הקיפול, עם ה�
   expect(await page.locator('.p3d-out text', { hasText: 'שלום תלת ממד' }).count()).toBeGreaterThan(0);
   await page.click('.p3d-controls .chip[data-a=close]');
   await page.waitForTimeout(1100);
-  expect(await page.evaluate(() => [Math.round(view3d.t * 100), document.querySelector('.p3d-hinge').style.transform])).toEqual([100, 'rotateY(174deg)']);
+  const [t, tr] = await page.evaluate(() => [Math.round(view3d.t * 100), document.querySelector('.p3d-hinge').style.transform]);
+  expect(t).toBe(100);
+  expect(tr).toContain('rotateY(174deg)');
+  // לנייר יש עובי: ארבעה קצוות לכל חלק
+  expect(await page.locator('.p3d-edge').count()).toBe(12);
   await page.click('.sheet-x');
   await page.evaluate(() => { setFold(''); });
   await page.click('#view3dBtn');

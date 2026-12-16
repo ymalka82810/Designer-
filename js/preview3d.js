@@ -8,7 +8,7 @@ function foldPlan(d) {
   const t2 = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
   if (d.fold === 'book') return { n: 2, axis: 'x', hinges: t => [176 * t] };
   // שני הצדדים פנימה: קודם הדש נכנס פנימה, ואז הכל מתקפל מאחורי השער
-  if (d.fold === 'tri') return { n: 3, axis: 'x', hinges: t => [166 * t2(t, 0.45, 1), 176 * t2(t, 0, 0.55)] };
+  if (d.fold === 'tri') return { n: 3, axis: 'x', hinges: t => [168 * t2(t, 0.45, 1), 180 * t2(t, 0, 0.55)] };
   // אקורדיון: שני הקיפולים לכיוונים הפוכים
   if (d.fold === 'zig') return { n: 3, axis: 'x', hinges: t => [174 * t, -174 * t] };
   // כרטיס שולחני: נפתח עד שהוא עומד (60° בין שני החלקים)
@@ -28,6 +28,12 @@ function open3d() {
   const k = Math.min(maxW / W, maxH / H);
   const sw = W * k, sh = H * k;
   const pw = plan.axis === 'x' ? sw / plan.n : sw, ph = plan.axis === 'y' ? sh / plan.n : sh;
+  // עובי הנייר: מוגזם קצת (בערך 1 מ"מ), כדי שהכרטיס ייראה כמו חפץ ולא כמו דף שקוף
+  const T = Math.max(3, Math.min(7, Math.round(Math.min(pw, ph) * 0.022)));
+  const edges = `<i class="p3d-edge" style="width:${pw}px;height:${T}px;left:0;top:${-T / 2}px;transform:rotateX(90deg)"></i>` +
+    `<i class="p3d-edge" style="width:${pw}px;height:${T}px;left:0;top:${ph - T / 2}px;transform:rotateX(90deg)"></i>` +
+    `<i class="p3d-edge p3d-edge-v" style="width:${T}px;height:${ph}px;left:${-T / 2}px;top:0;transform:rotateY(90deg)"></i>` +
+    `<i class="p3d-edge p3d-edge-v" style="width:${T}px;height:${ph}px;left:${pw - T / 2}px;top:0;transform:rotateY(90deg)"></i>`;
   const outer = cardSvg(d, card.sides.front, {});
   const inner = d.oneSided || sideIsEmpty(card.sides.back) && !state.fold ? '' : cardSvg(d, card.sides.back, {});
   // חתיכה מהדף: הצד החיצוני כמו שהוא; הצד הפנימי הפוך (כשהופכים דף, מה שהיה מימין עובר לשמאל)
@@ -42,15 +48,15 @@ function open3d() {
   for (let j = order.length - 1; j >= 0; j--) {
     const i = order[j];
     const ii = plan.axis === 'x' ? plan.n - 1 - i : i;
-    const panel = `<div class="p3d-panel" style="width:${pw}px;height:${ph}px">` +
-      `<div class="p3d-face p3d-out">${slice(outer, i)}</div>` +
-      `<div class="p3d-face p3d-in">${slice(inner, ii)}</div>${html}</div>`;
+    const panel = `<div class="p3d-panel" data-j="${j}" style="width:${pw}px;height:${ph}px">` +
+      `<div class="p3d-face p3d-out">${slice(outer, i)}<i class="p3d-light"></i></div>` +
+      `<div class="p3d-face p3d-in">${slice(inner, ii)}<i class="p3d-light"></i></div>${edges}${html}</div>`;
     html = j === 0 ? panel : `<div class="p3d-hinge p3d-${plan.axis}" data-h="${j - 1}" style="width:${pw}px;height:${ph}px">${panel}</div>`;
   }
   const folds = !!state.fold;
-  Object.assign(view3d, { rx: -14, ry: folds ? -22 : -28, t: folds ? 0.35 : 0 });
+  Object.assign(view3d, { rx: -16, ry: folds ? -28 : -32, t: folds ? 0.35 : 0 });
   const body = openSheet('תצוגה בתלת ממד', `
-    <div class="p3d-stage" dir="ltr"><div class="p3d-scene" style="width:${pw}px;height:${ph}px">${html}</div></div>
+    <div class="p3d-stage" dir="ltr" style="--t:${T}px"><i class="p3d-shadow"></i><div class="p3d-scene" style="width:${pw}px;height:${ph}px">${html}</div></div>
     <p class="hint-small p3d-hint">גוררים כדי לסובב${folds ? '. הפס למטה פותח וסוגר את הכרטיס' : ''}</p>
     <div class="p3d-controls">
       ${folds ? `<label class="p3d-range"><span>פתוח</span><input type="range" min="0" max="100" value="${Math.round(view3d.t * 100)}" aria-label="פתיחה וקיפול"><span>סגור</span></label>` : ''}
@@ -62,7 +68,7 @@ function open3d() {
     </div>`, () => { view3d.el = null; cancelAnimationFrame(view3d.raf); });
   body.closest('.sheet-card').classList.add('p3d-card');
   view3d.el = body;
-  view3d.plan = plan; view3d.pw = pw; view3d.ph = ph;
+  Object.assign(view3d, { plan, pw, ph, T });
   apply3d();
   const range = body.querySelector('input[type=range]');
   if (range) range.oninput = () => { cancelAnimationFrame(view3d.raf); view3d.t = range.value / 100; apply3d(); };
@@ -71,7 +77,7 @@ function open3d() {
     if (a === 'open') animate3d({ t: 0 });
     if (a === 'close') animate3d({ t: 1 });
     if (a === 'flip') animate3d({ ry: view3d.ry + 180 });
-    if (a === 'reset') animate3d({ rx: -12, ry: -18, t: folds ? 0.5 : 0 });
+    if (a === 'reset') animate3d({ rx: -16, ry: folds ? -28 : -32, t: folds ? 0.35 : 0 });
   }));
   // סיבוב בגרירה (עכבר ומגע)
   const stage = body.querySelector('.p3d-stage');
@@ -92,12 +98,32 @@ function open3d() {
 function apply3d() {
   const b = view3d.el;
   if (!b) return;
-  const { plan, pw, ph, t } = view3d;
+  const { plan, pw, ph, t, T } = view3d;
   const angles = plan.hinges(t);
+  // הציר של הקיפול נמצא על פני הנייר בצד שאליו מקפלים, כך שהחלקים נחים זה על זה ולא חודרים זה לזה
   b.querySelectorAll('.p3d-hinge').forEach(h => {
-    const a = angles[Number(h.dataset.h)] || 0;
-    h.style.transform = plan.axis === 'x' ? `rotateY(${a}deg)` : `rotateX(${a}deg)`;
+    const a = angles[Number(h.dataset.h)] || 0, z = a > 0 ? -T / 2 : T / 2;
+    h.style.transform = `translateZ(${z}px) ${plan.axis === 'x' ? 'rotateY' : 'rotateX'}(${a}deg) translateZ(${-z}px)`;
   });
+  // תאורה: כל צד של כל חלק מקבל צל לפי הכיוון שלו ביחס לאור (מלמעלה, משמאל ומלפנים)
+  const rad = Math.PI / 180, L = [-0.31, -0.26, 0.914];
+  b.querySelectorAll('.p3d-panel').forEach(p => {
+    const j = Number(p.dataset.j);
+    const local = angles.slice(0, j).reduce((s, a) => s + a, 0) * rad;
+    // הכיוון של הצד החיצוני: סיבוב החלק, ואז הסיבוב של כל הסצנה
+    let n = plan.axis === 'x' ? [Math.sin(local), 0, Math.cos(local)] : [0, -Math.sin(local), Math.cos(local)];
+    const ry = view3d.ry * rad, rx = view3d.rx * rad;
+    n = [n[0] * Math.cos(ry) + n[2] * Math.sin(ry), n[1], -n[0] * Math.sin(ry) + n[2] * Math.cos(ry)];
+    n = [n[0], n[1] * Math.cos(rx) - n[2] * Math.sin(rx), n[1] * Math.sin(rx) + n[2] * Math.cos(rx)];
+    const lit = v => (0.36 * Math.pow(1 - Math.max(0, v), 1.2)).toFixed(3);
+    const dot = n[0] * L[0] + n[1] * L[1] + n[2] * L[2];
+    p.querySelector(':scope > .p3d-out > .p3d-light').style.opacity = lit(dot);
+    p.querySelector(':scope > .p3d-in > .p3d-light').style.opacity = lit(-dot);
+  });
+  // הצל על הרצפה: רחב כשהכרטיס פתוח, צר כשהוא סגור או מסובב בצד
+  const span = (plan.axis === 'x' ? pw : ph) * (1 + (plan.n - 1) * (1 - Math.min(1, t * 1.3)));
+  const sh = b.querySelector('.p3d-shadow');
+  if (sh) sh.style.width = `${Math.max(pw * 0.6, span * (0.35 + 0.65 * Math.abs(Math.cos(view3d.ry * rad))))}px`;
   // הכרטיס נשאר באמצע החלון: פתוח, המרכז הוא אמצע הדף; סגור, המרכז הוא החלק הראשון
   const open = 1 - Math.min(1, t * 1.6);
   const shift = plan.axis === 'x' ? `translateX(${(-(plan.n - 1) * pw * open) / 2}px)` : `translateY(${((plan.n - 1) * ph * open) / 2}px)`;

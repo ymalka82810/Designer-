@@ -1913,15 +1913,21 @@ body.desk-fit .panel .actions { flex-wrap: wrap; }
 
 /* ---------- תצוגה בתלת ממד ---------- */
 .sheet-card.p3d-card { max-width: 720px; width: min(720px, calc(100vw - 24px)); }
-.p3d-stage { height: min(56vh, 500px); perspective: 1500px; display: flex; align-items: center; justify-content: center; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
+.p3d-stage { position: relative; height: min(56vh, 500px); perspective: 1100px; display: flex; align-items: center; justify-content: center; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
   background: radial-gradient(ellipse at 50% 60%, rgba(217,130,43,.10), transparent 65%); border-radius: 18px; overflow: hidden; }
 .p3d-stage:active { cursor: grabbing; }
 .p3d-scene, .p3d-panel, .p3d-hinge { transform-style: preserve-3d; }
 .p3d-scene { position: relative; }
 .p3d-panel { position: relative; }
 .p3d-face { position: absolute; inset: 0; overflow: hidden; background: #fff; backface-visibility: hidden; -webkit-backface-visibility: hidden;
-  box-shadow: inset 0 0 0 .5px rgba(60,40,20,.25); }
-.p3d-in { transform: rotateY(180deg); }
+  box-shadow: inset 0 0 0 .5px rgba(60,40,20,.25); transform: translateZ(calc(var(--t) / 2)); }
+.p3d-in { transform: rotateY(180deg) translateZ(calc(var(--t) / 2)); }
+.p3d-light { position: absolute; inset: 0; background: #2a1a0c; opacity: 0; pointer-events: none; z-index: 2; }
+/* קצוות הנייר: נותנים לכרטיס עובי */
+.p3d-edge { position: absolute; display: block; background: linear-gradient(#efe6d8, #d9cbb6); }
+.p3d-edge-v { background: linear-gradient(90deg, #e9dfcf, #cfbfa8); }
+.p3d-shadow { position: absolute; left: 50%; bottom: 9%; height: 34px; width: 200px; transform: translateX(-50%); border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(60,35,15,.32), rgba(60,35,15,0)); filter: blur(4px); pointer-events: none; transition: width .15s; }
 .p3d-in::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.05), transparent 30%); pointer-events: none; }
 .p3d-slice { position: absolute; left: 0; top: 0; }
 .p3d-slice svg { width: 100%; height: 100%; display: block; }
