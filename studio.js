@@ -951,30 +951,33 @@ function wirePanel(panel) {
 }
 
 // ---------- מתמונה: המרה לקווים או גזירה ----------
-const PIC_MODES = [['lines', 'ציור לקווים'], ['edges', 'תמונה לקווי מתאר'], ['cut', 'גזירת אובייקט'], ['whole', 'כל התמונה']];
+const PIC_MODES = [['lines', 'ציור לקווים'], ['edges', 'תמונה לקווי מתאר'], ['smart', 'הסרת רקע חכמה'], ['cut', 'גזירה לפי צבע'], ['whole', 'כל התמונה']];
 function picPanel() {
   const pic = studio.pic;
   if (!pic) {
-    const lib = (typeof images !== 'undefined' ? images : []).slice(0, 18);
+    const lib = typeof images !== 'undefined' ? images : [];
     return `<p class="hint-small">מעלים ציור (גם צילום של ציור ביד) או תמונה. אפשר להפוך אותם לקווים ועיגולים בסגנון האתר, או לגזור מהם אובייקט.</p>
       <button class="btn btn-main set-wide" data-a="file">+ בחירת תמונה</button>
       ${lib.length ? `<div class="label-line">או מהתמונות שלי</div><div class="sd-lib">${lib.map(im => `<button class="sd-libimg" data-img="${im.id}"><img src="${im.url}" alt=""></button>`).join('')}</div>` : ''}`;
   }
-  const isCut = pic.mode === 'cut' || pic.mode === 'whole';
+  const isCut = pic.mode === 'cut' || pic.mode === 'whole' || pic.mode === 'smart';
   let opts = '';
   if (pic.mode === 'lines' || pic.mode === 'edges') {
     opts += `<div class="label-line">כמה פרטים</div>` + chipRow('data-detail', pic.detail, [[0, 'מעט'], [1, 'בינוני'], [2, 'הרבה']]);
     opts += `<div class="label-line">צבעים</div>` + chipRow('data-colors', pic.colors ? 1 : 0, [[0, 'צבע אחד'], [1, 'צבעים מהתמונה']]);
     opts += `<div class="label-line">עיגולים</div>` + chipRow('data-circles', pic.circles ? 1 : 0, [[1, 'ליישר לעיגולים מדויקים'], [0, 'כמו בציור']]);
+    opts += `<div class="label-line">רקע</div>` + chipRow('data-smartfirst', pic.smartFirst ? 1 : 0, [[0, 'כל התמונה'], [1, 'רק האובייקט (הסרת רקע חכמה)']]);
     opts += `<p class="hint-small">נכנס קו מיותר (למשל קצה הדף בצילום)? נוגעים בו בתצוגה למטה והוא יימחק.</p>`;
     if (pic.removed && pic.removed.length) opts += `<div class="st-actions"><button class="btn btn-small btn-light" data-a="unremove">החזרת הקו שנמחק</button></div>`;
+  } else if (pic.mode === 'smart') {
+    opts += `<p class="hint-small">בינה מלאכותית מזהה את האובייקט (אדם, פרח, חפץ) ומורידה את כל השאר. הכול קורה במכשיר שלכם, והתמונה לא נשלחת לשום מקום.</p>`;
   } else if (pic.mode === 'cut') {
     opts += `<div class="label-line">כמה רקע להוריד</div>` + chipRow('data-tol', pic.tol, [[0, 'מעט'], [1, 'בינוני'], [2, 'הרבה']]);
     opts += `<p class="hint-small">הרקע שנוגע בשולי התמונה יורד מעצמו. נשאר עוד רקע? נוגעים בו בתצוגה למטה כדי להוריד גם אותו.</p>`;
     if (pic.erase.length) opts += `<div class="st-actions"><button class="btn btn-small btn-light" data-a="unerase">ביטול הנגיעה האחרונה</button></div>`;
   }
   return `<div class="label-line">מה לעשות עם התמונה?</div>${chipRow('data-mode', pic.mode, PIC_MODES)}${opts}
-    <div class="sd-preview${isCut ? ' checker' : ''}${pic.busy ? ' busy' : ''}" data-a="previewTap">${pic.preview || ''}${pic.busy ? '<span class="sd-busy">ממיר...</span>' : ''}</div>
+    <div class="sd-preview${isCut ? ' checker' : ''}${pic.busy ? ' busy' : ''}" data-a="previewTap">${pic.preview || ''}${pic.busy ? `<span class="sd-busy">${pic.busyText || 'ממיר...'}</span>` : ''}</div>
     ${pic.error ? `<p class="hint-small sd-err">${pic.error}</p>` : ''}
     <div class="st-actions"><button class="btn btn-main" data-a="addPic"${pic.ready ? '' : ' disabled'}>הוספה לתבנית</button>
     <button class="btn btn-small btn-light" data-a="otherPic">תמונה אחרת</button></div>`;
@@ -986,7 +989,15 @@ function wirePicPanel(panel) {
   const pic = studio.pic;
   if (!pic) return;
   const set = (k, v) => { pic[k] = v; runPic(); };
-  on('[data-mode]', b => set('mode', b.dataset.mode));
+  on('[data-mode]', async b => {
+    if (b.dataset.mode === 'smart' && !(await SmartBg.confirmDownload())) return;
+    if (studio?.pic === pic) { pic.auto = false; set('mode', b.dataset.mode); }
+  });
+  on('[data-smartfirst]', async b => {
+    const v = b.dataset.smartfirst === '1';
+    if (v && !(await SmartBg.confirmDownload())) return;
+    if (studio?.pic === pic) set('smartFirst', v);
+  });
   on('[data-detail]', b => set('detail', Number(b.dataset.detail)));
   on('[data-colors]', b => { pic.colors = b.dataset.colors === '1'; renderPanel(); });
   on('[data-circles]', b => set('circles', b.dataset.circles === '1'));
@@ -1001,7 +1012,7 @@ function wirePicPanel(panel) {
     if (pic.busy) return;
     const part = e.target.closest('[data-part]');
     if (part && pic.res) { pic.removed.push(Number(part.dataset.part)); retrace(); return; }
-    if (pic.mode !== 'cut') return;
+    if (pic.mode !== 'cut') return; // בהסרה החכמה אין נגיעות: המודל מחליט לבד
     const img = pv.querySelector('img');
     if (!img || !pic.box) return;
     const r = img.getBoundingClientRect();
@@ -1019,25 +1030,36 @@ async function studioPickFile(f) {
 }
 function startPic(p) {
   studio.tab = 'image';
-  studio.pic = { ...p, mode: 'lines', detail: 1, colors: false, circles: true, tol: 1, erase: [], preview: '', ready: false };
+  studio.pic = { ...p, mode: 'lines', detail: 1, colors: false, circles: true, smartFirst: false, tol: 1, erase: [], preview: '', ready: false, auto: true };
   runPic();
 }
 let picToken = 0;
 async function runPic() {
   const pic = studio.pic, token = ++picToken;
-  pic.busy = true; pic.ready = false; pic.error = ''; pic.item = null; pic.canvas = null;
+  pic.busy = true; pic.busyText = ''; pic.ready = false; pic.error = ''; pic.item = null; pic.canvas = null;
   renderPanel();
   await new Promise(r => setTimeout(r, 30));
   try {
     if (pic.mode === 'lines' || pic.mode === 'edges') {
-      const res = await Trace.vectorize(pic.src, { mode: pic.mode, detail: pic.detail, circles: pic.circles });
+      const src = pic.smartFirst ? await smartCanvas(pic).then(c => c && onWhite(c)) : pic.src;
+      if (token !== picToken || studio?.pic !== pic) return;
+      if (!src) throw Object.assign(new Error('no object'), { noObject: true });
+      const res = await Trace.vectorize(src, { mode: pic.mode, detail: pic.detail, circles: pic.circles });
       if (token !== picToken || studio?.pic !== pic) return;
       pic.res = res;
       pic.removed = [];
       const item = Trace.toItem(res);
+      // תמונה רגילה (לא ציור) ב"ציור לקווים" לא נותנת כלום: עוברים לבד ל"קווי מתאר"
+      if (!item && pic.auto && pic.mode === 'lines') { pic.auto = false; pic.mode = 'edges'; return runPic(); }
       pic.item = item;
       pic.ready = !!item;
       if (!item) pic.error = pic.mode === 'lines' ? 'לא נמצאו קווים. נסו "תמונה לקווי מתאר" או יותר פרטים.' : 'לא נמצאו קווים. נסו יותר פרטים.';
+    } else if (pic.mode === 'smart') {
+      const canvas = await smartCanvas(pic);
+      if (token !== picToken || studio?.pic !== pic) return;
+      pic.canvas = canvas;
+      pic.ready = !!canvas;
+      if (!canvas) pic.error = 'לא נמצא אובייקט ברור בתמונה. נסו "גזירה לפי צבע".';
     } else {
       const canvas = await Trace.cutout(pic.src, { tol: pic.tol, erase: pic.erase.map(([x, y]) => [x, y]), whole: pic.mode === 'whole' });
       if (token !== picToken || studio?.pic !== pic) return;
@@ -1049,12 +1071,35 @@ async function runPic() {
   } catch (e) {
     console.warn('המרת התמונה נכשלה', e);
     if (token !== picToken) return;
-    pic.error = 'לא הצלחתי לקרוא את התמונה הזו.';
+    pic.error = e.noObject ? 'לא נמצא אובייקט ברור בתמונה. נסו "כל התמונה".' : pic.mode === 'smart' || pic.smartFirst ? BG_FAIL + '.' : 'לא הצלחתי לקרוא את התמונה הזו.';
   }
   if (token !== picToken || !studio || studio.pic !== pic) return;
   pic.busy = false;
   pic.preview = picPreview(pic);
   if (studio.tab === 'image' && !sdItem()) renderPanel();
+}
+// הסרת רקע חכמה (js/bgremove.js). התוצאה נשמרת לתמונה הזו, כדי שמעבר בין אפשרויות לא יריץ אותה שוב
+function smartCanvas(pic) {
+  if (pic.smartP) return pic.smartP;
+  const label = t => {
+    if (studio?.pic !== pic || !pic.busy) return;
+    pic.busyText = t;
+    const el = document.querySelector('#studio .sd-busy');
+    if (el) el.textContent = t;
+  };
+  pic.smartP = SmartBg.remove(pic.src, { progress: f => label(f < 1 ? `מורידים את כלי הסרת הרקע (פעם אחת בלבד)... ${Math.round(f * 100)}%` : 'מזהים את האובייקט...') });
+  pic.smartP.catch(() => (pic.smartP = null)); // אחרי תקלה אפשר לנסות שוב
+  return pic.smartP;
+}
+// לציור קווים: האובייקט על רקע לבן
+function onWhite(c) {
+  const o = document.createElement('canvas');
+  const pad = Math.round(Math.max(c.width, c.height) * 0.04);
+  o.width = c.width + pad * 2; o.height = c.height + pad * 2;
+  const x = o.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, o.width, o.height);
+  x.drawImage(c, pad, pad);
+  return o.toDataURL('image/png');
 }
 function picPreview(pic) {
   if (pic.mode === 'lines' || pic.mode === 'edges') {
@@ -1077,7 +1122,7 @@ async function addPic() {
     let id = pic.mode === 'whole' && pic.imgId;
     const ar = pic.canvas.width / pic.canvas.height;
     if (!id) {
-      const rec = await canvasImageRecord(pic.canvas, (pic.name || 'גזירה') + ' (גזור)');
+      const rec = await canvasImageRecord(pic.canvas, (pic.name || 'גזירה') + (pic.mode === 'smart' ? ' (בלי רקע)' : ' (גזור)'));
       images.unshift(rec);
       id = rec.id;
       if (account === 'user') Cloud.saveImage(rec).catch(e => { console.warn(e); toast('האובייקט נוסף, אבל השמירה שלו בחשבון לא הצליחה', 4000); });

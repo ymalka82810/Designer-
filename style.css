@@ -2001,3 +2001,7 @@ body.desk-fit .panel .actions { flex-wrap: wrap; }
 @media (max-width: 900px) {
   html:has(#view-edit:not([hidden])) { scroll-padding-top: calc(var(--stage-h, 0px) + 8px); scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
 }
+
+/* הסרת רקע ולתבנית ב"התמונות שלי" */
+.img-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.img-btns .btn { flex: 1 1 auto; }
