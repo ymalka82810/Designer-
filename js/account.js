@@ -698,6 +698,7 @@ async function onAuth(user) {
     designs = [];
     dirty.clear();
     settingsDirty = false;
+    templatesInCloud = false;
     clearTimeout(saveSettings.t);
     uploadedFonts.length = 0;
     for (const k in uploadedFontData) delete uploadedFontData[k];
@@ -742,9 +743,16 @@ async function enterUser(user) {
     if (meta.settings) settings = { ...DEFAULT_SETTINGS, ...meta.settings };
     applySettings(false);
     buildPalettes();
-    myTemplates = [...(meta.templates || []), ...guestTemplates.filter(t => !(meta.templates || []).some(x => x.id === t.id))];
+    // התבניות שלי: מהאוסף שלהן, ועוד תבניות ישנות שעדיין במסמך המשתמש (עוברות לאוסף בשמירה הבאה)
+    let cloudTpl = null;
+    try { cloudTpl = await Cloud.loadTemplates(); }
+    catch (e) { console.warn('התבניות שלי נשמרות במסמך המשתמש עד שיפורסמו כללי האבטחה החדשים', e); }
+    templatesInCloud = !!cloudTpl;
+    const oldTpl = (meta.templates || []).filter(t => !(cloudTpl || []).some(x => x.id === t.id));
+    const known = [...(cloudTpl || []), ...oldTpl];
+    myTemplates = [...known, ...guestTemplates.filter(t => !known.some(x => x.id === t.id))];
     layerRowKey = '';
-    if (guestPalettes.length || guestTemplates.length) saveSettings();
+    if (guestPalettes.length || guestTemplates.length || (templatesInCloud && oldTpl.length)) saveSettings();
     try {
       images = await Cloud.loadImages();
       images.sort((a, b) => (b.created || 0) - (a.created || 0));

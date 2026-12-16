@@ -32,6 +32,9 @@ function applySettings(redraw = true) {
 // ההגדרות, ערכות הצבעים והתבניות שלי נשמרות יחד במסמך של המשתמש.
 // אם השמירה נכשלת אומרים את זה ומנסים שוב (קודם זה נכשל בשקט, ותבניות חדשות נעלמו אחרי רענון)
 let settingsDirty = false, settingsError = 0;
+// האם אפשר לשמור את התבניות באוסף משלהן. false אם כללי האבטחה החדשים עוד לא פורסמו ב-Firebase:
+// אז הן נשמרות כמו קודם במסמך המשתמש, ושום דבר לא הולך לאיבוד
+let templatesInCloud = false;
 const settingsPending = () => settingsDirty;
 function saveSettings() {
   clearTimeout(saveSettings.t);
@@ -44,7 +47,13 @@ async function flushSettings() {
   if (account !== 'user' || !settingsDirty) return;
   settingsDirty = false;
   try {
-    await Cloud.setMeta({ settings, palettes: customPalettes, templates: myTemplates });
+    const meta = { settings, palettes: customPalettes };
+    if (templatesInCloud) {
+      // התבניות באוסף משלהן. אחרי שהן שם, מרוקנים את הרשימה הישנה שבמסמך המשתמש
+      await Cloud.syncTemplates(myTemplates);
+      meta.templates = [];
+    } else meta.templates = myTemplates;
+    await Cloud.setMeta(meta);
   } catch (e) {
     console.warn('שמירת ההגדרות נכשלה', e);
     if (account !== 'user') return;
