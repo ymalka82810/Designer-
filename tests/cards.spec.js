@@ -280,3 +280,21 @@ test('עריכה משותפת: מיזוג שומר שינויים של שני ה
   expect(r).toEqual(['שלי', 'של השותף', ['speckle'], 'שם חדש', 'א']);
   expect(errors).toEqual([]);
 });
+
+test('תלת ממד: כרטיס עם פינות מעוגלות מעוגל גם בתצוגה, כולל העובי', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => { state.corners = Object.keys(CORNERS).length - 1; delete state.fold; changed(); });
+  await page.click('#view3dBtn');
+  await expect(page.locator('.p3d-out')).toHaveCount(1);
+  const r = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.p3d-out')).borderTopLeftRadius));
+  expect(r).toBeGreaterThan(2);
+  await expect(page.locator('.p3d-edge')).toHaveCount(0);
+  expect(await page.locator('.p3d-layer').count()).toBeGreaterThan(2);
+  // כרטיס מקופל: רק פינות הדף מעוגלות, לא קו הקיפול
+  await page.evaluate(() => { closeSheet(); state.fold = 'book'; changed(); });
+  await page.click('#view3dBtn');
+  const rr = await page.evaluate(() => [...document.querySelectorAll('.p3d-out')].map(e => getComputedStyle(e).borderRadius));
+  expect(rr.length).toBe(2);
+  expect(rr.every(x => /0px/.test(x))).toBe(true);
+  expect(errors).toEqual([]);
+});
