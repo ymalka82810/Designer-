@@ -641,3 +641,24 @@ test('ריענון חוזר לאותו מקום (אזור ושלב), והאני�
   expect(errors).toEqual([]);
 });
 });
+
+test('בטלפון: לשוניות השלבים קבועות בתחתית המסך, ויש דרך ברורה להתקין', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'רק בטלפון');
+  const errors = await open(page);
+  const vh = page.viewportSize().height;
+  const tabs = page.locator('#stepTabs');
+  const box = await tabs.boundingBox();
+  expect(box.y + box.height).toBeGreaterThan(vh - 30);
+  await page.evaluate(() => scrollTo(0, 2000));
+  const box2 = await tabs.boundingBox();
+  expect(Math.abs(box2.y - box.y)).toBeLessThan(2);
+  await page.click('.step-tab[data-step=text]');
+  await expect(page.locator('.step[data-step=text]')).toBeVisible();
+  // בלי חלון התקנה של הדפדפן: נפתח הסבר עם שלבים
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.click('#installBtn');
+  await expect(page.locator('#sheet .install-steps li')).toHaveCount(3);
+  await page.click('#ihOk');
+  await expect(page.locator('#sheet')).toBeHidden();
+  expect(errors).toEqual([]);
+});

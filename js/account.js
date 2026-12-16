@@ -734,7 +734,6 @@ async function enterUser(user) {
     lastBackup = meta.lastBackup || 0;
     customPalettes = [...(meta.palettes || []), ...guestPalettes.filter(p => !(meta.palettes || []).some(x => x.id === p.id))];
     if (meta.settings) settings = { ...DEFAULT_SETTINGS, ...meta.settings };
-    if (settings.installed) document.getElementById('installBtn').hidden = true;
     applySettings(false);
     buildPalettes();
     myTemplates = [...(meta.templates || []), ...guestTemplates.filter(t => !(meta.templates || []).some(x => x.id === t.id))];

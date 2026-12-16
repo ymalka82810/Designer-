@@ -1941,3 +1941,63 @@ body.desk-fit .panel .actions { flex-wrap: wrap; }
 .p3d-range input { flex: 1; accent-color: var(--orange, #D9822B); }
 .view3d-btn { display: flex; align-items: center; gap: 6px; margin: 10px auto 0; padding: 6px 14px; font-size: 14px; }
 .view3d-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+
+/* ====== התקנה כאפליקציה ====== */
+.install-btn { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.install-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.install-btn[hidden] { display: none; }
+.install-steps { list-style: none; margin: 14px 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.install-steps li { display: flex; align-items: flex-start; gap: 12px; font-size: 17px; line-height: 1.45; color: var(--dark); }
+.ih-num { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--orange); color: #fff; font-weight: 700; display: grid; place-items: center; }
+.ih-note { background: var(--tint); border-radius: 14px; padding: 10px 14px; font-size: 15px; line-height: 1.45; color: var(--brown); margin: 10px 0 0; }
+
+/* ====== מתחת לכרטיס: תלת ממד והסדרה ====== */
+.stage-foot { display: flex; flex-direction: column; align-items: center; gap: inherit; width: 100%; }
+.step-tab .st-ico { display: none; }
+
+/* ====== עריכה בטלפון: כרטיס קטן יותר למעלה, ושלבי העריכה כשורת לשוניות קבועה בתחתית המסך ======
+   כך תמיד רואים גם את הכרטיס, גם את הכלים של השלב, וגם איך עוברים לשלב הבא */
+@media (max-width: 900px) {
+  .stage { --maxh: calc(30vh * min(var(--card-k), 1.1)); --maxh: calc(30svh * min(var(--card-k), 1.1)); padding-top: 6px; gap: 6px; }
+  body.typing .stage { --maxh: 20svh; }
+  .stage-bar { padding-bottom: 16px; }
+  /* שורה אחת קטנה: תלת ממד, מעבר בין כרטיסים ומספר הכרטיסים */
+  .stage-foot { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 6px 8px; }
+  .stage-foot .view3d-btn { padding: 4px 12px; font-size: 14px; min-height: 36px; }
+  .stage-foot .series-bar { flex-wrap: nowrap; gap: 4px; }
+  .series-pos { font-size: 14px; }
+  .series-pos.single { display: none; }
+  .count-step { padding: 2px 4px; gap: 4px; }
+  .count-step .count-label { font-size: 13px; }
+  .count-step .round-btn { width: 32px; height: 32px; }
+  .count-step .count-input { width: 36px; font-size: 17px; }
+  body.typing .stage-foot { display: none; }
+
+  /* לשוניות השלבים: קבועות בתחתית המסך, עם סמל ומילה בכל אחת */
+  #view-edit { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  #view-edit .hs:has(> #stepTabs) {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; margin: 0; overflow: visible;
+    background: color-mix(in srgb, var(--paper) 94%, transparent); backdrop-filter: blur(8px);
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -6px 18px -8px color-mix(in srgb, var(--shade) 28%, transparent);
+    padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
+  }
+  #view-edit .hs:has(> #stepTabs) > .hs-arrow { display: none !important; }
+  #stepTabs.step-tabs, #stepTabs.step-tabs.hs-track {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 0 !important;
+    background: transparent; border: none; box-shadow: none; overflow: visible;
+  }
+  #stepTabs .step-tab { flex-direction: column; gap: 2px; padding: 6px 2px 5px; font-size: 13px; border-radius: 14px; white-space: normal; text-align: center; min-height: 58px; }
+  #stepTabs .step-tab .num { display: none; }
+  #stepTabs .step-tab .st-ico { display: block; width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #stepTabs .step-tab.active { background: var(--orange); color: #fff; }
+  body.typing #view-edit .hs:has(> #stepTabs) { display: none; }
+  #view-edit:has(.hs > #stepTabs) .panel > .step { margin-top: 0; }
+  /* חלונות שנפתחים מלמטה עולים מעל שורת הלשוניות */
+  .layer-panel { bottom: calc(80px + env(safe-area-inset-bottom)); max-height: 45svh; }
+  body:has(#view-edit:not([hidden])) .toast { bottom: calc(90px + env(safe-area-inset-bottom)); }
+}
+@media print { .stage-foot, #stepTabs { display: none !important; } }
+@media (max-width: 900px) {
+  html:has(#view-edit:not([hidden])) { scroll-padding-top: calc(var(--stage-h, 0px) + 8px); scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+}
