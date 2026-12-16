@@ -99,6 +99,7 @@ async function renderGallery(which) {
       item.querySelector('.gthumb').onclick = () => openDesign(d.id);
       add('פתיחה', '', () => openDesign(d.id));
       if (account === 'user') add('שיתוף', 'btn-light', () => openShareSheet(d));
+      add('גרסאות', 'btn-light btn-versions', () => openVersions(d));
       add('שכפול', 'btn-light', () => duplicateDesign(d.id));
       add('לפח', 'btn-danger', () => confirmThen({
         title: 'להעביר את העיצוב לפח?', text: `"${designName(d)}" יעבור לפח, ואפשר לשחזר אותו משם במשך ${TRASH_DAYS} יום.`, ok: 'להעביר לפח', danger: true,
@@ -716,6 +717,7 @@ function applyToSeries() {
 let sheetOnClose = null;
 function openSheet(title, html, onClose = null) {
   const el = document.getElementById('sheet');
+  el.querySelector('.sheet-card').className = 'modal-card sheet-card';
   el.querySelector('#sheetTitle').textContent = title;
   const body = el.querySelector('.sheet-body');
   body.innerHTML = html;

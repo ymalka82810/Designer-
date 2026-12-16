@@ -54,7 +54,6 @@ async function init() {
   document.getElementById('pdfBtn').onclick = () => runJob('מכין קובץ PDF', () => downloadPdf());
   document.getElementById('shopPdf').onclick = () => runJob('מכין קובץ לבית דפוס', () => downloadShopPdf());
   document.getElementById('saveBtn').onclick = saveNow;
-  document.getElementById('versionsBtn').onclick = openVersions;
   document.getElementById('designName').oninput = e => { state.name = e.target.value; touch(); };
   document.getElementById('addCard').onclick = addCard;
   document.getElementById('fewerCards').onclick = () => setCardCount(state.cards.length - 1);

@@ -348,43 +348,7 @@ function maybeKeepVersion() {
   if (Date.now() - mark.at > VERSION_EVERY) keepVersion('', state, hist.base);
 }
 
-async function openVersions() {
-  const body = openSheet('גרסאות קודמות', '<p class="hint-small">טוען...</p>');
-  let list = [];
-  try {
-    list = account === 'user' ? await Cloud.listVersions(state.id, sharedCtx ? sharedCtx.owner : undefined) : (guestVersions[state.id] || []);
-  } catch (e) {
-    console.warn(e);
-    body.innerHTML = '<p class="empty small">לא הצלחתי לטעון את הגרסאות.</p>';
-    return;
-  }
-  if (!list.length) {
-    body.innerHTML = '<p class="empty small">עוד אין גרסאות קודמות. גרסה נשמרת לפני כל שינוי גורף, ופעם בעשר דקות של עבודה.</p>';
-    return;
-  }
-  body.innerHTML = `<p class="hint-small">בחרו גרסה כדי לחזור אליה. המצב של עכשיו נשמר קודם כגרסה, כך שאפשר לחזור גם אליו.</p>
-    <div class="versions">${list.map((v, i) => {
-      let d = null;
-      try { d = upgrade(JSON.parse(v.json)); } catch (e) { return ''; }
-      const c = d.cards[0];
-      return `<button class="version" data-i="${i}"><span class="v-thumb" style="aspect-ratio:${sizeOf(d).w}/${sizeOf(d).h}">${cardSvg(d, c.sides.front, { rounded: false })}</span>
-        <span class="v-text"><b>${escapeXml(formatDate(v.at))}</b><span>${escapeXml(v.reason || 'שמירה במהלך העבודה')}</span>
-        <span>${d.cards.length > 1 ? `${d.cards.length} כרטיסים` : 'כרטיס אחד'}</span></span></button>`;
-    }).join('')}</div>`;
-  for (const b of body.querySelectorAll('.version')) b.onclick = () => {
-    const v = list[Number(b.dataset.i)];
-    closeSheet();
-    confirmThen({ title: 'לחזור לגרסה הזו?', text: `העיצוב יחזור למצב של ${formatDate(v.at)}. המצב של עכשיו נשמר כגרסה, ואפשר גם ↶.`, ok: 'לחזור לגרסה' }, () => {
-      keepVersion('לפני חזרה לגרסה קודמת');
-      const keepId = state.id;
-      const json = JSON.stringify({ ...upgrade(JSON.parse(v.json)), id: keepId });
-      hist.undo.push(snap());
-      hist.redo = [];
-      restoreSnapshot(json);
-      toast('חזרתם לגרסה הקודמת');
-    });
-  };
-}
+// הרשימה וההשוואה עצמן נפתחות מ"העיצובים שלי" (js/versions.js)
 
 // ---------- שלבי העריכה (לשוניות) ----------
 let currentStep = 'kind';
