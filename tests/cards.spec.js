@@ -117,6 +117,59 @@ test('כרטיס מתקפל כמו ספר: שער, בפנים וגב, והדף �
   expect(errors).toEqual([]);
 });
 
+test('מתקפל לשלוש: דף פתוח ברוחב שלושה חלקים, טקסט בתוך חלק אחד, קווי קיפול רק במסך', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => showStep('kind'));
+  await page.click('.fold-btn[data-fold=tri]');
+  const r = await page.evaluate(async () => {
+    const D = out();
+    const { w: W } = sizeOf(state);
+    const st = fieldStyle(state, side(), 'title');
+    const c = await sideCanvas(D, D.cards[0].sides.front, 1, 0, false, 0);
+    return { mm: sizeOf(D).mm, tri: D.fold, x: st.x / W, w: st.w / W, canvas: [c.width, c.height],
+      screen: document.querySelectorAll('#card svg .fold-guide line').length,
+      print: (cardSvg(D, D.cards[0].sides.front, {}).match(/fold-guide/g) || []).length,
+      names: [...document.querySelectorAll('.side-btn:not([hidden])')].map(b => b.textContent) };
+  });
+  // 10×15 לא נכנס ב-A4 כשהוא פי שלוש, ולכן עובר לשליש A4: הדף הפתוח הוא A4 לרוחב
+  expect(r.mm).toEqual([297, 210]);
+  expect(r.tri).toBe('tri');
+  expect(r.x).toBeLessThan(1 / 3); // בחוץ הטקסט על השער (החלק השמאלי)
+  expect(r.w).toBeLessThan(1 / 3);
+  expect(r.canvas).toEqual([2970, 2100]);
+  expect(r.screen).toBe(2);
+  expect(r.print).toBe(0);
+  expect(r.names).toEqual(['בחוץ', 'בפנים']);
+  // בחירת החלק האמצעי מזיזה את הטקסט למרכז
+  await page.evaluate(() => showStep('text'));
+  await page.click('.panel-btn[data-p="1"]');
+  const mid = await page.evaluate(() => fieldStyle(state, side(), 'title').x / sizeOf(state).w);
+  expect(mid).toBeGreaterThan(1 / 3);
+  expect(mid).toBeLessThan(2 / 3);
+  expect(errors).toEqual([]);
+});
+
+test('קיפול: טקסט שנגרר אל הקיפול זז הצידה, ובדיקת ההדפסה מזהירה', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => showStep('kind'));
+  await page.click('.fold-btn[data-fold=book]');
+  const r = await page.evaluate(async () => {
+    const s = side();
+    s.fields.title.text = 'שלום';
+    const { w: W } = sizeOf(state);
+    // מזיזים את הכותרת עד שהיא נוגעת בקיפול (הקצה הימני של השער)
+    const e = textExtent(state, s, 'title');
+    s.fields.title.dx = (s.fields.title.dx || 0) + (W - 20 - e.x2);
+    const before = textOnFold(state, 'front', s, 'title');
+    const warn = (await printChecks()).some(i => !i.ok && i.text.includes('קיפול'));
+    const moved = nudgeOffFold(state, 'front', s, 'title');
+    return { before, warn, moved, after: textOnFold(state, 'front', s, 'title'),
+      guide: document.querySelectorAll('#card svg .fold-guide').length };
+  });
+  expect(r).toEqual({ before: true, warn: true, moved: true, after: false, guide: 1 });
+  expect(errors).toEqual([]);
+});
+
 test('כרטיס ישיבה: שולחני, דף אחד בגובה כפול', async ({ page }) => {
   const errors = await open(page);
   await page.evaluate(() => { showStep('kind'); document.querySelector('.kind-chip[data-id=place]').click(); });

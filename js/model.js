@@ -186,7 +186,9 @@ const customSize = d => ({ id: 'custom', name: 'גודל אחר', mm: d.mm || [1
 const knownSize = d => d.size === 'custom' || SIZES.some(s => s.id === d.size);
 function sizeOf(d) {
   const sz = d.size === 'custom' ? customSize(d) : SIZES.find(s => s.id === d.size) || SIZES[0];
-  return { ...sz, w: sz.mm[0] * 10, h: sz.mm[1] * 10 };
+  // כרטיס מתקפל לשלוש: הגודל שנבחר הוא חלק אחד, ועורכים את הדף הפתוח (שלושה חלקים לרוחב)
+  const mm = d.fold === 'tri' ? [sz.mm[0] * 3, sz.mm[1]] : sz.mm;
+  return { ...sz, mm, w: mm[0] * 10, h: mm[1] * 10 };
 }
 const kindOf = d => KINDS.find(k => k.id === d.kind) || KINDS[0];
 const layersOf = s => s.layers.map(id => LAYERS.find(l => l.id === id)).filter(Boolean);
@@ -196,15 +198,18 @@ const bgOf = s => layersOf(s).find(l => l.bg)?.bg || P.cream;
 const cornerRadius = d => (CORNERS[d.corners || 0]?.r || 0) * scaleOf(sizeOf(d).w, sizeOf(d).h);
 
 function rawFieldStyle(d, s, key) {
-  const { w, h } = sizeOf(d);
+  const { w: W, h } = sizeOf(d);
+  // כרטיס מתקפל לשלוש: הטקסט מסודר בתוך חלק אחד של הדף (panelOf), ולא על הקיפולים
+  const w = d.fold === 'tri' ? W / 3 : W, ox = d.fold === 'tri' ? panelOf(s) * w : 0;
   const lead = leadOf(s);
   // תבנית מסובבת: הטקסט עובר למרכז, כי המקום שתוכנן לו כבר לא פנוי
-  const base = (lead && !rotOf(s, lead.id) ? lead.text(w, h) : defaultText(w, h))[baseKeyOf(s, key)];
+  const tb = lead && !rotOf(s, lead.id) ? lead.text(w, h) : defaultText(w, h);
+  const base = tb[baseKeyOf(s, key)];
   const f = s.fields[key];
   // יישור ומיקום: כל שלושת הטקסטים זזים יחד, והיישור הוא לפי רוחב הכותרת
-  const block = (lead && !rotOf(s, lead.id) ? lead.text(w, h) : defaultText(w, h)).title;
+  const block = tb.title;
   const align = s.align || 'center';
-  const x = align === 'right' ? block.x + block.w / 2 : align === 'left' ? block.x - block.w / 2 : base.x;
+  const x = ox + (align === 'right' ? block.x + block.w / 2 : align === 'left' ? block.x - block.w / 2 : base.x);
   return {
     font: f.font || base.font,
     // טקסט לא יורד מתחת ל-2.4 מ"מ (כ-7 נקודות), אחרת בכרטיס קטן (כרטיס ביקור, סימנייה) הוא יוצא לא קריא בהדפסה
@@ -432,7 +437,7 @@ const ANCHOR = { center: 'middle', right: 'start', left: 'end' }; // הכיוו�
 function cardSvg(d, s, opts = {}) {
   return s.panels ? panelsSvg(d, s, opts) : sideSvg(d, s, opts);
 }
-function sideSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 0, guide = false, sel = -1, tagShapes = false, selShape = null } = {}) {
+function sideSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 0, guide = false, sel = -1, tagShapes = false, selShape = null, foldSide = null } = {}) {
   const { w: W, h: H } = sizeOf(d);
   const b = bleed;
   const r = rounded && !b ? cornerRadius(d) : 0;
@@ -484,6 +489,8 @@ function sideSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 
     svg += `<rect x="${g}" y="${g}" width="${W - 2 * g}" height="${H - 2 * g}" fill="none" stroke="#2A7FBF" stroke-opacity="0.55" ` +
       `stroke-width="${n(3 * k)}" stroke-dasharray="${n(10 * k)} ${n(8 * k)}"/>`;
   }
+  // קווי קיפול והאזור שהטקסט לא אמור להיכנס אליו (רק במסך, לא בהדפסה)
+  if (foldSide && d.fold) svg += foldGuideSvg(d, foldSide);
   // סימון הטקסט שעורכים עכשיו (רק במסך, לא בהדפסה)
   if (focus && withText) {
     const b = fieldBox(d, s, focus);

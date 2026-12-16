@@ -1815,6 +1815,14 @@ body.landing-open { overflow: hidden; }
 .fold-ico { display: inline-block; width: 22px; height: 16px; margin-inline-end: 6px; vertical-align: -3px; border: 1.6px solid currentColor; border-radius: 2px; position: relative; }
 .fold-ico.fold-book::after { content: ''; position: absolute; top: -1px; bottom: -1px; left: 50%; border-left: 1.6px dashed currentColor; }
 .fold-ico.fold-tent::after { content: ''; position: absolute; left: -1px; right: -1px; top: 50%; border-top: 1.6px dashed currentColor; }
+.fold-ico.fold-tri { width: 27px; }
+.fold-ico.fold-tri::before, .fold-ico.fold-tri::after { content: ''; position: absolute; top: -1px; bottom: -1px; border-left: 1.6px dashed currentColor; }
+.fold-ico.fold-tri::before { left: 33.3%; } .fold-ico.fold-tri::after { left: 66.6%; }
+/* בחירת החלק של הדף שבו נמצא הטקסט (מתקפל לשלוש) */
+.panel-ico { display: inline-flex; gap: 2px; margin-inline-end: 6px; vertical-align: -3px; }
+.panel-ico i { display: block; width: 7px; height: 14px; border: 1.4px solid currentColor; border-radius: 1.5px; opacity: .45; }
+.panel-ico i.on { background: currentColor; opacity: 1; }
+#panelBtns[hidden], .label-line[hidden] { display: none !important; }
 .side-btn[hidden] { display: none !important; }
 .faces-wrap[hidden] { display: none !important; }
 /* ====== שבעה תיקונים (2026-12-15) ====== */

@@ -222,6 +222,8 @@ function dragCommit(item, dx, dy) {
     const f = s.fields[item.key];
     f.dx = (f.dx || 0) + dx;
     f.dy = (f.dy || 0) + dy;
+    // טקסט שנגרר אל קיפול זז קצת הצידה, כדי שלא יישבר על הקיפול
+    if (nudgeOffFold(state, sideKey, s, item.key)) toast('הטקסט הוזז קצת, כדי שלא יהיה על הקיפול', 3000);
   } else {
     const im = s.images[item.i];
     im.x += dx;
