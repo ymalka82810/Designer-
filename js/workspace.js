@@ -434,6 +434,12 @@ function showStep(name) {
     const st = document.querySelector(`.panel .step[data-step="${name}"]`);
     if (st) st.scrollTop = 0;
   }
+  // בטלפון (הלשוניות בתחתית המסך): אם גללנו למטה, השלב החדש נפתח מתחילתו, מתחת לכרטיס
+  if (from >= 0 && to !== from && matchMedia('(max-width: 900px)').matches) {
+    const panel = document.querySelector('#view-edit .panel'), stage = document.querySelector('#view-edit .stage');
+    const top = panel.getBoundingClientRect().top + scrollY - stage.offsetHeight - 6;
+    if (scrollY > top) scrollTo({ top, behavior: 'instant' });
+  }
   if (from >= 0 && to !== from) slideIn(document.querySelector(`.panel .step[data-step="${name}"]`), to > from ? 'from-left' : 'from-right');
 }
 

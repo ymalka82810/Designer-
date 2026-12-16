@@ -19,6 +19,7 @@ async function init() {
   updateCounts();
   updateBackupAge();
   setupInstall();
+  setupScrollPadding();
   setupBgMotion();
   setupWorkspace();
 

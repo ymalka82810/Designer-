@@ -551,43 +551,92 @@ function runIntro() {
 }
 
 // ---------- התקנה כאפליקציה ----------
+// ההחלטה אם להציע התקנה היא לפי המכשיר הזה בלבד (לא נשמרת בחשבון):
+// מי שהתקין במחשב צריך לראות את ההצעה בטלפון, ומי שמחק את האפליקציה יראה אותה שוב.
 let installEvent = null;
+let appInstalled = false;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// ההצעה להתקין היא לטלפון ולטאבלט בלבד. במחשב (עכבר) לא מציגים אותה
+const touchDevice = () => matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine) and (min-width: 901px)').matches;
+// אפשר להציע התקנה: לא בתוך האפליקציה עצמה, ולא כשהיא כבר מותקנת בטלפון הזה
+const canOfferInstall = () => !isStandalone() && !appInstalled;
+
 function setupInstall() {
   const btn = document.getElementById('installBtn');
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  // כשהאפליקציה כבר מותקנת לא מציעים להתקין שוב: בודקים מול הטלפון, וזוכרים בחשבון
-  const markInstalled = () => {
-    btn.hidden = true; installEvent = null;
-    if (!settings.installed) { settings.installed = true; saveSettings(); }
+  const refresh = () => {
+    btn.hidden = !(canOfferInstall() && touchDevice());
+    if (currentView === 'settings' && setSection === 'basic') buildSettingsPage();
   };
-  if (standalone) { markInstalled(); return; }
-  // ההצעה להתקין היא לטלפון ולטאבלט בלבד. במחשב (עכבר) לא מציגים אותה
-  const touchDevice = () => matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine) and (min-width: 901px)').matches;
+  const markInstalled = () => { appInstalled = true; installEvent = null; refresh(); };
+  if (isStandalone()) { btn.hidden = true; return; }
   addEventListener('appinstalled', markInstalled);
-  const offer = async () => {
-    if (settings.installed || !touchDevice()) return;
-    if (navigator.getInstalledRelatedApps) {
-      try { if ((await navigator.getInstalledRelatedApps()).length) return markInstalled(); } catch (e) {}
-    }
-    btn.hidden = false;
-  };
-  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; offer(); });
-  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  if (ios) offer();
-  btn.onclick = async () => {
-    if (installEvent) {
-      installEvent.prompt();
-      const r = await installEvent.userChoice;
-      installEvent = null;
-      btn.hidden = true;
-      if (r && r.outcome === 'accepted') markInstalled();
-    } else {
-      toast('בספארי: לוחצים על כפתור השיתוף (ריבוע עם חץ), ואז "הוספה למסך הבית"', 7000);
-    }
-  };
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; appInstalled = false; refresh(); });
+  if (navigator.getInstalledRelatedApps) {
+    navigator.getInstalledRelatedApps().then(a => { if (a.length) markInstalled(); }, () => {});
+  }
+  refresh();
+  btn.onclick = installApp;
+}
+
+// כפתור ההתקנה: כשהדפדפן מאפשר, פותחים את חלון ההתקנה שלו. אחרת מסבירים איך מתקינים מהתפריט
+async function installApp() {
+  if (installEvent) {
+    const ev = installEvent;
+    installEvent = null;
+    try {
+      ev.prompt();
+      const r = await ev.userChoice;
+      if (r && r.outcome === 'accepted') { appInstalled = true; document.getElementById('installBtn').hidden = true; toast('האפליקציה מותקנת. היא תופיע במסך הבית', 5000); }
+      return;
+    } catch (e) { /* נופלים להסבר */ }
+  }
+  installHelp();
+}
+
+function installHelp() {
+  const ua = navigator.userAgent || '';
+  const android = /Android/i.test(ua);
+  const samsung = /SamsungBrowser/i.test(ua);
+  const step = (n, html) => `<li><span class="ih-num">${n}</span><span>${html}</span></li>`;
+  let steps, note = '';
+  if (typeof inAppBrowser === 'function' && inAppBrowser()) {
+    steps = step(1, android ? 'בתפריט <b>⋮</b> בוחרים <b>"פתיחה ב-Chrome"</b> (או "פתיחה בדפדפן")' : 'בתפריט <b>···</b> בוחרים <b>"פתיחה ב-Safari"</b>') +
+      step(2, 'שם לוחצים שוב על <b>"התקנה כאפליקציה"</b>');
+    note = 'האתר נפתח עכשיו בתוך אפליקציה אחרת (וואטסאפ, פייסבוק וכדומה), ומשם אי אפשר להתקין.';
+  } else if (isIOS()) {
+    steps = step(1, 'לוחצים על כפתור <b>השיתוף</b> (ריבוע עם חץ למעלה) בתחתית ספארי') +
+      step(2, 'גוללים ובוחרים <b>"הוספה למסך הבית"</b>') +
+      step(3, 'לוחצים <b>"הוסף"</b> למעלה');
+  } else if (samsung) {
+    steps = step(1, 'לוחצים על <b>☰</b> (התפריט בתחתית המסך)') +
+      step(2, 'בוחרים <b>"הוספת דף אל"</b>, ואז <b>"מסך הבית"</b>') +
+      step(3, 'לוחצים <b>"הוסף"</b>');
+  } else {
+    steps = step(1, 'לוחצים על <b>⋮</b> (שלוש הנקודות של Chrome, למעלה או למטה במסך)') +
+      step(2, 'בוחרים <b>"הוספה למסך הבית"</b> או <b>"התקנת אפליקציה"</b>') +
+      step(3, 'לוחצים <b>"התקנה"</b>. סמל הכרטיסים יופיע במסך הבית');
+    note = 'אם בתפריט כתוב "פתיחה באפליקציה", האפליקציה כבר מותקנת: מחפשים את הסמל "כרטיסים" במסך הבית או ברשימת האפליקציות.';
+  }
+  const body = openSheet('התקנה כאפליקציה',
+    `<p class="hint-small">אחרי ההתקנה האתר נפתח מסמל במסך הבית, במסך מלא ובלי שורת הכתובת.</p>
+     <ol class="install-steps">${steps}</ol>
+     ${note ? `<p class="ih-note">${note}</p>` : ''}
+     <div class="actions"><button class="btn btn-main" id="ihOk">הבנתי</button></div>`);
+  body.querySelector('#ihOk').onclick = closeSheet;
+}
+
+// ---------- בטלפון: מה שנגלל אל התצוגה לא נחבא מאחורי הכרטיס הצמוד למעלה או הלשוניות למטה ----------
+// (למשל שדה טקסט שמקבל פוקוס). הגובה של אזור הכרטיס נמדד ונשמר ב-scroll-padding של הדף
+function setupScrollPadding() {
+  const stage = document.querySelector('#view-edit .stage');
+  if (!stage || !window.ResizeObserver) return;
+  const set = () => document.documentElement.style.setProperty('--stage-h', Math.round(stage.offsetHeight) + 'px');
+  new ResizeObserver(set).observe(stage);
+  set();
 }
 
 // ---------- החלקה בין האזורים (בטלפון ובטאבלט) ----------

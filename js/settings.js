@@ -127,7 +127,11 @@ const SECTION_HTML = {
       ${user ? '<button class="btn btn-light btn-inline" id="setSignOut">יציאה</button>'
         : Cloud.configured() ? '<button class="btn btn-main btn-inline btn-google" id="setSignIn">כניסה עם Google</button>' : ''}</div>
       <p class="hint-small">${user ? 'העיצובים, התמונות וההגדרות נשמרים בחשבון, ופתוחים בכל מחשב וטלפון.' : 'כאורח, הכל נשמר רק עד שסוגרים או מרעננים את הדף. כדי לשמור, היכנסו עם Google.'}</p>`;
-    return setBlock('החשבון שלי', '', acc) +
+    // התקנה כאפליקציה: תמיד אפשר למצוא כאן, גם כשהדפדפן לא הציע בעצמו
+    const inst = isStandalone() ? '' : setBlock('אפליקציה בטלפון',
+      appInstalled ? 'האפליקציה כבר מותקנת בטלפון הזה. מחפשים את הסמל "כרטיסים" במסך הבית.' : 'מתקינים פעם אחת, ואז האתר נפתח מסמל במסך הבית, במסך מלא.',
+      appInstalled ? '' : '<button class="btn btn-main btn-inline" id="setInstall">התקנה כאפליקציה</button>');
+    return setBlock('החשבון שלי', '', acc) + inst +
       setBlock('יום או לילה', 'לילה הוא רקע כהה שנוח לעיניים בערב.', optRow('mode', [['day', '☀ יום'], ['night', '☾ לילה'], ['auto', 'לפי המכשיר']])) +
       setBlock('הצבעים של האתר', 'הצבעים של הכפתורים והרקע באתר. לא משנה את הכרטיסים.',
         `<div class="set-row palettes" data-key="theme">${allPalettes().map(p => palButton(p, p.id === settings.theme)).join('')}</div>`);
@@ -227,6 +231,8 @@ const SECTION_WIRE = {
   basic(body) {
     const si = body.querySelector('#setSignIn'), so = body.querySelector('#setSignOut');
     if (si) si.onclick = () => showWelcome('choose');
+    const ins = body.querySelector('#setInstall');
+    if (ins) ins.onclick = installApp;
     if (so) so.onclick = e => confirmThen({ title: 'לצאת מהחשבון?', text: 'העיצובים נשארים שמורים בחשבון, ויחכו לכם בכניסה הבאה.', ok: 'יציאה' },
       () => withBusy(e.target, 'יוצאים...', signOutNow));
   },
