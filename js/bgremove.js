@@ -27,6 +27,7 @@ const SmartBg = (() => {
   function load() {
     if (loading) return loading;
     loading = (async () => {
+      if (preloading) { if (onProgress) onProgress(preFrac); await preloading; } // לא מורידים פעמיים
       const T = await import(LIB);
       const gpu = await hasGpu();
       const files = {};
@@ -98,18 +99,42 @@ const SmartBg = (() => {
     } finally { onProgress = null; }
   }
 
-  // לפני ההורדה הראשונה שואלים, כי זה קובץ גדול (חשוב בטלפון עם חבילת גלישה)
-  async function confirmDownload() {
-    if (await api.isReady()) return true;
-    const mb = await api.downloadMb();
-    return ask({
-      title: 'להפעיל הסרת רקע חכמה?',
-      text: `בפעם הראשונה הדפדפן מוריד את כלי הסרת הרקע (כ-${mb}MB, עדיף ב-WiFi). אחר כך הוא שמור במכשיר ועובד מהר, גם בלי אינטרנט. התמונות שלכם לא נשלחות לשום מקום.`,
-      ok: 'להוריד ולהתחיל',
-    });
+  // ההורדה לא שואלת: לחשבון רשום הכלי יורד ברקע כבר אחרי ההתחברות (preload), ואם לא, הוא יורד בשימוש הראשון
+  async function confirmDownload() { return true; }
+
+  // הורדה שקטה ברקע לזיכרון של הדפדפן (בלי להפעיל את המודל, כדי לא להעמיס על הטלפון)
+  let preloading = null, preFrac = 0;
+  function preload() {
+    if (preloading || loading) return preloading;
+    const c = navigator.connection;
+    if (c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ''))) return null; // חיסכון בנתונים או רשת איטית: רק כשצריך
+    preloading = (async () => {
+      if (await isReady()) return;
+      const cache = await caches.open('transformers-cache');
+      const files = ['config.json', 'preprocessor_config.json', modelFile(await hasGpu())];
+      for (const f of files) {
+        const url = `https://huggingface.co/${MODEL}/resolve/main/${f}`;
+        if (await cache.match(url)) continue;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('preload ' + res.status);
+        const total = Number(res.headers.get('content-length')) || 0, reader = res.body.getReader(), parts = [];
+        let got = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          parts.push(value); got += value.length;
+          if (total && f.endsWith('.onnx')) { preFrac = got / total; if (onProgress) onProgress(preFrac); }
+        }
+        const headers = new Headers(res.headers);
+        headers.set('content-length', String(got));
+        await cache.put(url, new Response(new Blob(parts), { status: 200, headers }));
+      }
+    })().catch(e => console.warn('ההורדה ברקע של הסרת הרקע לא הצליחה, תנסה שוב בשימוש', e))
+      .finally(() => { preloading = null; });
+    return preloading;
   }
 
-  const api = { remove, isReady, confirmDownload, downloadMb };
+  const api = { remove, isReady, confirmDownload, downloadMb, preload };
   return api;
 })();
 

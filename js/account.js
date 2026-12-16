@@ -728,6 +728,8 @@ async function enterUser(user) {
     const guestPalettes = account === 'guest' ? customPalettes.slice() : [];
     const guestTemplates = account === 'guest' ? myTemplates.slice() : [];
     account = 'user';
+    // הסרת הרקע החכמה יורדת ברקע אחרי שהאתר נרגע, כדי שתעבוד מיד כשצריך (js/bgremove.js)
+    setTimeout(() => (window.requestIdleCallback || setTimeout)(() => SmartBg.preload()), 6000);
     const all = list.map(upgrade);
     // מנקים מהפח עיצובים ישנים
     const expired = all.filter(d => d.deleted && Date.now() - d.deleted >= TRASH_DAYS * 864e5);
