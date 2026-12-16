@@ -2001,3 +2001,50 @@ body.desk-fit .panel .actions { flex-wrap: wrap; }
 @media (max-width: 900px) {
   html:has(#view-edit:not([hidden])) { scroll-padding-top: calc(var(--stage-h, 0px) + 8px); scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
 }
+
+/* ---------- השוואת גרסאות (נפתחת מ"העיצובים שלי") ---------- */
+.version { cursor: default; flex-wrap: wrap; }
+.version .v-thumb { cursor: pointer; }
+.version .v-text { flex: 1; min-width: 140px; }
+.v-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.sheet-card.cmp-card { max-width: 860px; width: min(860px, calc(100vw - 24px)); }
+.cmp-card .sheet-body { padding-bottom: 0; margin-bottom: 0; }
+.cmp-vers { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: none; }
+.cmp-vers::-webkit-scrollbar { display: none; }
+.cmp-ver { position: relative; flex: none; display: grid; justify-items: center; gap: 4px; width: 92px; padding: 6px; border-radius: 12px; border: 2px solid var(--sand); background: var(--paper); font: inherit; color: var(--dark); cursor: pointer; }
+.cmp-ver .v-thumb { width: 52px; }
+.cmp-ver.active { border-color: var(--orange); background: var(--tint); }
+.cmp-ver-date { font-size: 12px; line-height: 1.3; text-align: center; color: var(--brown); }
+.cmp-dot { position: absolute; top: 5px; left: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 0 2px var(--paper); }
+.cmp-nav { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin: 6px 0 10px; }
+.cmp-cards { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--dark); }
+.cmp-cards .chip { padding: 2px 12px; font-size: 18px; }
+.cmp-cards .chip:disabled { opacity: .35; cursor: default; }
+.cmp-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.cmp-fig { margin: 0; display: grid; gap: 6px; }
+.cmp-fig figcaption { font-size: 14px; font-weight: 700; color: var(--dark); text-align: center; }
+.cmp-old figcaption { color: var(--brown); font-weight: 400; }
+.cmp-face { width: 100%; max-height: 36vh; margin: 0 auto; display: grid; place-items: center; }
+.cmp-face svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 2px 6px rgba(0,0,0,.14)); }
+.cmp-none { aspect-ratio: 3/2; border: 2px dashed var(--sand); border-radius: 12px; color: var(--brown); font-size: 14px; padding: 10px; text-align: center; }
+.cmp-rows { display: grid; gap: 6px; }
+.cmp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px; border-radius: 14px; background: var(--cream, #FBF5EC); border: 1px solid var(--line, rgba(0,0,0,.08)); }
+.cmp-row.picked { border-color: var(--orange); background: var(--tint); }
+.cmp-row.muted { opacity: .7; }
+.cmp-name { flex: 1; min-width: 120px; font-size: 15px; color: var(--dark); }
+.cmp-diff { display: inline-block; margin-inline-start: 6px; padding: 0 8px; border-radius: 999px; background: var(--peach); color: var(--dark); font-size: 12px; }
+.cmp-same { font-size: 14px; color: var(--brown); }
+.cmp-seg { display: inline-flex; border: 2px solid var(--sand); border-radius: 999px; overflow: hidden; background: var(--paper); }
+.cmp-seg button { border: 0; background: none; font: inherit; font-size: 15px; padding: 5px 14px; color: var(--dark); cursor: pointer; }
+.cmp-seg button.active { background: var(--orange); color: #fff; font-weight: 700; }
+.cmp-other { flex-basis: 100%; font-size: 13px; color: var(--brown); }
+.cmp-quick { margin: 10px 0 4px; }
+.cmp-quick .chip { font-size: 14px; padding: 4px 12px; }
+.cmp-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px -6px 0; padding: 12px 6px 16px; background: var(--paper); border-top: 1px solid var(--line, rgba(0,0,0,.08)); }
+.cmp-count { flex: 1; min-width: 140px; font-size: 14px; color: var(--brown); }
+.cmp-apply:disabled { opacity: .45; cursor: default; }
+@media (max-width: 520px) {
+  .cmp-pair { gap: 8px; }
+  .cmp-face { max-height: 30vh; }
+  .cmp-seg button { padding: 5px 11px; }
+}

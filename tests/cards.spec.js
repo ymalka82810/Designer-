@@ -76,15 +76,72 @@ test('טקסט ארוך קטן מעצמו ומתאזן', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('גרסאות קודמות: נשמרת גרסה לפני שינוי גורף, ואפשר לחזור אליה', async ({ page }) => {
+test('גרסאות קודמות: נשמרת גרסה לפני שינוי גורף, ואפשר לחזור אליה מ"העיצובים שלי"', async ({ page }) => {
   const errors = await open(page);
   await page.evaluate(() => { touch(); swapSides([0]); });
   expect(await page.evaluate(() => (guestVersions[state.id] || []).some(v => v.reason === 'לפני החלפת פנים וגב'))).toBe(true);
-  await page.evaluate(() => { showStep('out'); });
-  await page.click('#versionsBtn');
-  await page.locator('.version').first().click();
+  // הכפתור כבר לא בשלב ההדפסה
+  await expect(page.locator('#versionsBtn')).toHaveCount(0);
+  await page.evaluate(() => showView('mine'));
+  await page.locator('.gitem.current .btn-versions').click();
+  await page.locator('.version .v-back').first().click();
   await page.click('.dlg-ok');
   expect(await page.evaluate(() => curCard().sides.front.fields.title.text)).not.toBe('');
+  expect(errors).toEqual([]);
+});
+
+test('השוואת גרסאות: לוקחים רק את הטקסטים מגרסה קודמת, והעיצוב של עכשיו נשאר', async ({ page }) => {
+  const errors = await open(page);
+  const before = await page.evaluate(() => {
+    const s = side();
+    s.fields.title.text = 'כותרת ישנה';
+    s.layers = ['ripples'];
+    changed();
+    keepVersion('גרסה לבדיקה');
+    s.fields.title.text = 'כותרת חדשה';
+    s.layers = ['grid'];
+    s.fields.title.dx = 40;   // מיקום שגררו ביד
+    changed();
+    return { layers: [...s.layers] };
+  });
+  await page.evaluate(() => showView('mine'));
+  await page.locator('.gitem.current .btn-versions').click();
+  await page.locator('.version', { hasText: 'גרסה לבדיקה' }).locator('.v-cmp').click();
+  await expect(page.locator('.cmp-pair .cmp-face svg')).toHaveCount(2);
+  // העיצוב והטקסט שונים, התמונות זהות
+  await expect(page.locator('.cmp-row', { hasText: 'תמונות' })).toContainText('זהה');
+  await expect(page.locator('.cmp-apply')).toBeDisabled();
+  await page.locator('.cmp-row', { hasText: 'טקסטים' }).locator('button', { hasText: 'מהגרסה' }).click();
+  await expect(page.locator('.cmp-pair figcaption').first()).toHaveText('התוצאה אחרי המיזוג');
+  await page.click('.cmp-apply');
+  const r = await page.evaluate(() => ({ view: currentView, title: side().fields.title.text, dx: side().fields.title.dx, layers: side().layers,
+    undo: hist.undo.length, kept: (guestVersions[state.id] || [])[0].reason }));
+  expect(r.view).toBe('edit');
+  expect(r.title).toBe('כותרת ישנה');
+  expect(r.dx).toBeUndefined();
+  expect(r.layers).toEqual(before.layers);
+  expect(r.kept).toBe('לפני מיזוג מגרסה קודמת');
+  // ↶ מחזיר את המצב שלפני המיזוג
+  await page.evaluate(() => undo());
+  expect(await page.evaluate(() => [side().fields.title.text, side().fields.title.dx])).toEqual(['כותרת חדשה', 40]);
+  expect(errors).toEqual([]);
+});
+
+test('השוואת גרסאות: בסדרה בוחרים לכל כרטיס, ומחזירים כרטיסים שנמחקו', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(() => {
+    touch();
+    state.cards.push(structuredClone(state.cards[0]), structuredClone(state.cards[0]));
+    state.cards.forEach((c, i) => (c.sides.front.fields.title.text = 'ישן ' + (i + 1)));
+    changed();
+    const old = JSON.parse(JSON.stringify(state));
+    state.cards.forEach((c, i) => (c.sides.front.fields.title.text = 'חדש ' + (i + 1)));
+    state.cards.splice(2);
+    const v = { id: 'v1', at: Date.now(), d: old };
+    const m = cmpMerged(state, { 'c:1:front:text': 'v1', cards: 'v1' }, [v]);
+    return m.cards.map(c => c.sides.front.fields.title.text);
+  });
+  expect(r).toEqual(['חדש 1', 'ישן 2', 'ישן 3']);
   expect(errors).toEqual([]);
 });
 
