@@ -515,11 +515,11 @@ const sdItems = () => studio.d.items;
 const sdItem = () => studio.sel && studio.sel.type === 'item' ? sdItems().find(x => x.id === studio.sel.id) : null;
 const sdSnap = () => JSON.stringify({ base: studio.d.base, rot: studio.d.rot, edits: studio.d.edits, items: studio.d.items });
 
-function openStudio(d) {
+function openStudio(d, opts = {}) {
   d.items = d.items || [];
   d.edits = d.edits || {};
   d.base = d.base || '';
-  studio = { d, sel: null, tab: 'shapes', size: '', undo: [], redo: [], start: null, pic: null, guides: [] };
+  studio = { d, sel: null, tab: opts.tab || 'shapes', size: '', undo: [], redo: [], start: null, pic: null, guides: [] };
   studio.start = sdSnap();
   let el = document.getElementById('studio');
   if (!el) {
@@ -554,7 +554,7 @@ function openStudio(d) {
   el.querySelector('[data-a=redo]').onclick = studioRedo;
   el.querySelector('.sd-file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) studioPickFile(f); };
   wireStage(el.querySelector('#tplCard'));
-  history.pushState({ view: 'settings', studio: true }, '', location.hash);
+  history.pushState({ view: currentView, studio: true }, '', location.hash);
   studioRender();
   el.animate && el.animate([{ opacity: 0, transform: 'scale(.985)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
 }
@@ -574,7 +574,7 @@ function studioClose(fromPop = false) {
     studioHide();
   };
   if (sdSnap() === studio.start) return done();
-  if (fromPop) history.pushState({ view: 'settings', studio: true }, '', location.hash);
+  if (fromPop) history.pushState({ view: currentView, studio: true }, '', location.hash);
   confirmThen({ title: 'לצאת בלי לשמור?', text: 'השינויים בתבנית לא נשמרו, והם ילכו לאיבוד.', ok: 'לצאת בלי לשמור', danger: true }, done);
 }
 addEventListener('popstate', e => {
@@ -585,7 +585,7 @@ addEventListener('popstate', e => {
 function studioSave() {
   const t = saveMyTemplate(studio.d);
   studio.start = sdSnap();
-  toast(`התבנית "${t.name}" נשמרה. אפשר להוסיף אותה לכרטיס בשלב "עיצוב"`);
+  toast(`התבנית "${t.name}" נשמרה. היא ראשונה בשורת התבניות בשלב "עיצוב"`, 4500);
   if (history.state && history.state.studio) { studio.leaving = true; history.back(); }
   studioHide();
 }
@@ -951,7 +951,8 @@ function wirePanel(panel) {
 }
 
 // ---------- מתמונה: המרה לקווים או גזירה ----------
-const PIC_MODES = [['lines', 'ציור לקווים'], ['edges', 'תמונה לקווי מתאר'], ['smart', 'הסרת רקע חכמה'], ['cut', 'גזירה לפי צבע'], ['whole', 'כל התמונה']];
+// [קבוצה, שם, המצבים שבה]
+const PIC_GROUPS = [['lines', 'קווים ועיגולים', ['lines', 'edges']], ['cut', 'גזירת אובייקט', ['smart', 'cut']], ['whole', 'התמונה כמו שהיא', ['whole']]];
 function picPanel() {
   const pic = studio.pic;
   if (!pic) {
@@ -961,26 +962,34 @@ function picPanel() {
       ${lib.length ? `<div class="label-line">או מהתמונות שלי</div><div class="sd-lib">${lib.map(im => `<button class="sd-libimg" data-img="${im.id}"><img src="${im.url}" alt=""></button>`).join('')}</div>` : ''}`;
   }
   const isCut = pic.mode === 'cut' || pic.mode === 'whole' || pic.mode === 'smart';
-  let opts = '';
-  if (pic.mode === 'lines' || pic.mode === 'edges') {
-    opts += `<div class="label-line">כמה פרטים</div>` + chipRow('data-detail', pic.detail, [[0, 'מעט'], [1, 'בינוני'], [2, 'הרבה']]);
-    opts += `<div class="label-line">צבעים</div>` + chipRow('data-colors', pic.colors ? 1 : 0, [[0, 'צבע אחד'], [1, 'צבעים מהתמונה']]);
-    opts += `<div class="label-line">עיגולים</div>` + chipRow('data-circles', pic.circles ? 1 : 0, [[1, 'ליישר לעיגולים מדויקים'], [0, 'כמו בציור']]);
-    opts += `<div class="label-line">רקע</div>` + chipRow('data-smartfirst', pic.smartFirst ? 1 : 0, [[0, 'כל התמונה'], [1, 'רק האובייקט (הסרת רקע חכמה)']]);
-    opts += `<p class="hint-small">נכנס קו מיותר (למשל קצה הדף בצילום)? נוגעים בו בתצוגה למטה והוא יימחק.</p>`;
-    if (pic.removed && pic.removed.length) opts += `<div class="st-actions"><button class="btn btn-small btn-light" data-a="unremove">החזרת הקו שנמחק</button></div>`;
-  } else if (pic.mode === 'smart') {
-    opts += `<p class="hint-small">בינה מלאכותית מזהה את האובייקט (אדם, פרח, חפץ) ומורידה את כל השאר. הכול קורה במכשיר שלכם, והתמונה לא נשלחת לשום מקום.</p>`;
-  } else if (pic.mode === 'cut') {
-    opts += `<div class="label-line">כמה רקע להוריד</div>` + chipRow('data-tol', pic.tol, [[0, 'מעט'], [1, 'בינוני'], [2, 'הרבה']]);
-    opts += `<p class="hint-small">הרקע שנוגע בשולי התמונה יורד מעצמו. נשאר עוד רקע? נוגעים בו בתצוגה למטה כדי להוריד גם אותו.</p>`;
-    if (pic.erase.length) opts += `<div class="st-actions"><button class="btn btn-small btn-light" data-a="unerase">ביטול הנגיעה האחרונה</button></div>`;
-  }
-  return `<div class="label-line">מה לעשות עם התמונה?</div>${chipRow('data-mode', pic.mode, PIC_MODES)}${opts}
-    <div class="sd-preview${isCut ? ' checker' : ''}${pic.busy ? ' busy' : ''}" data-a="previewTap">${pic.preview || ''}${pic.busy ? `<span class="sd-busy">${pic.busyText || 'ממיר...'}</span>` : ''}</div>
+  const group = PIC_GROUPS.find(g => g[2].includes(pic.mode)) || PIC_GROUPS[0];
+  // שלוש בחירות פשוטות, ובחירת משנה רק כשיש
+  let html = `<div class="label-line">מה לעשות עם התמונה?</div>${chipRow('data-group', group[0], PIC_GROUPS.map(g => [g[0], g[1]]))}`;
+  if (group[0] === 'lines') html += chipRow('data-mode', pic.mode, [['lines', 'זה ציור ביד'], ['edges', 'זה צילום']]);
+  if (group[0] === 'cut') html += chipRow('data-mode', pic.mode, [['smart', 'גזירה אוטומטית'], ['cut', 'לפי צבע הרקע']]);
+  // התוצאה והכפתור מיד אחרי הבחירה, כדי שלא יצטרכו לגלול כדי למצוא אותם
+  html += `<div class="sd-preview${isCut ? ' checker' : ''}${pic.busy ? ' busy' : ''}" data-a="previewTap">${pic.preview || ''}${pic.busy ? `<span class="sd-busy">${pic.busyText || 'ממיר...'}</span>` : ''}</div>
     ${pic.error ? `<p class="hint-small sd-err">${pic.error}</p>` : ''}
     <div class="st-actions"><button class="btn btn-main" data-a="addPic"${pic.ready ? '' : ' disabled'}>הוספה לתבנית</button>
     <button class="btn btn-small btn-light" data-a="otherPic">תמונה אחרת</button></div>`;
+  if (pic.mode === 'lines' || pic.mode === 'edges') {
+    html += `<p class="hint-small">נכנס קו מיותר (למשל קצה הדף)? נוגעים בו בתוצאה, והוא נמחק.</p>`;
+    if (pic.removed && pic.removed.length) html += `<div class="st-actions"><button class="btn btn-small btn-light" data-a="unremove">החזרת הקו שנמחק</button></div>`;
+    html += `<div class="label-line">כמה פרטים</div>` + chipRow('data-detail', pic.detail, [[0, 'מעט'], [1, 'בינוני'], [2, 'הרבה']]);
+    html += `<button class="sd-more${studio.more ? ' open' : ''}" data-a="more" aria-expanded="${!!studio.more}">עוד אפשרויות</button>`;
+    if (studio.more) {
+      html += `<div class="label-line">צבעים</div>` + chipRow('data-colors', pic.colors ? 1 : 0, [[0, 'צבע אחד'], [1, 'צבעים מהתמונה']]);
+      html += `<div class="label-line">עיגולים</div>` + chipRow('data-circles', pic.circles ? 1 : 0, [[1, 'ליישר לעיגולים מדויקים'], [0, 'כמו בציור']]);
+      html += `<div class="label-line">רקע</div>` + chipRow('data-smartfirst', pic.smartFirst ? 1 : 0, [[0, 'כל התמונה'], [1, 'רק האובייקט, בלי הרקע']]);
+    }
+  } else if (pic.mode === 'smart') {
+    html += `<p class="hint-small">נשאר רק האובייקט (אדם, פרח, חפץ), והרקע יורד. הכול קורה במכשיר שלכם, והתמונה לא נשלחת לשום מקום.</p>`;
+  } else if (pic.mode === 'cut') {
+    html += `<p class="hint-small">הרקע שנוגע בשולי התמונה יורד מעצמו. נשאר עוד רקע? נוגעים בו בתוצאה.</p>`;
+    if (pic.erase.length) html += `<div class="st-actions"><button class="btn btn-small btn-light" data-a="unerase">ביטול הנגיעה האחרונה</button></div>`;
+    html += `<div class="label-line">כמה רקע להוריד</div>` + chipRow('data-tol', pic.tol, [[0, 'מעט'], [1, 'בינוני'], [2, 'הרבה']]);
+  }
+  return html;
 }
 function wirePicPanel(panel) {
   const on = (sel, fn) => panel.querySelectorAll(sel).forEach(b => (b.onclick = e => fn(b, e)));
@@ -990,9 +999,19 @@ function wirePicPanel(panel) {
   if (!pic) return;
   const set = (k, v) => { pic[k] = v; runPic(); };
   on('[data-mode]', async b => {
+    if (b.dataset.mode === pic.mode) return;
     if (b.dataset.mode === 'smart' && !(await SmartBg.confirmDownload())) return;
     if (studio?.pic === pic) { pic.auto = false; set('mode', b.dataset.mode); }
   });
+  on('[data-group]', async b => {
+    const g = PIC_GROUPS.find(x => x[0] === b.dataset.group);
+    if (!g || g[2].includes(pic.mode)) return;
+    const mode = g[2][0];
+    if (mode === 'smart' && !(await SmartBg.confirmDownload())) return;
+    // קווים: מתחילים כציור ביד, ואם לא יוצא כלום עוברים לבד לצילום
+    if (studio?.pic === pic) { pic.auto = mode === 'lines'; set('mode', mode); }
+  });
+  on('[data-a=more]', () => { studio.more = !studio.more; renderPanel(); });
   on('[data-smartfirst]', async b => {
     const v = b.dataset.smartfirst === '1';
     if (v && !(await SmartBg.confirmDownload())) return;

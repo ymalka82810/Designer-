@@ -396,7 +396,10 @@ test('עורך התבניות: צורות, הזזה עם הצמדה, שינוי 
   await page.click('#accountBtn');
   await page.click('.set-tab[data-s=templates]');
   await page.click('#tplNew');
-  await page.click('.tpl-pick[data-base=""]');
+  // העורך נפתח מיד, על "תבנית בסיס", עם דף ריק
+  await expect(page.locator('#studio .sd-tab.active')).toHaveAttribute('data-tab', 'base');
+  await expect(page.locator('#studio .tpl-pick.active')).toHaveAttribute('data-base', '');
+  await page.click('[data-tab=shapes]');
   await page.click('[data-shape=circle]');
   await expect(page.locator('.sd-box')).toBeVisible();
   const it0 = await page.evaluate(() => ({ ...sdItem() }));
@@ -449,6 +452,8 @@ test('עורך התבניות: צורות, הזזה עם הצמדה, שינוי 
   });
   await page.evaluate(src => startPic({ src, name: 'עיגול' }), obj);
   await expect(page.locator('[data-a=addPic]')).toBeEnabled({ timeout: 15000 });
+  await page.evaluate(() => { SmartBg.remove = async () => null; }); // בלי המודל האמיתי בבדיקה
+  await page.click('[data-group=cut]');
   await page.click('[data-mode=cut]');
   await expect(page.locator('[data-a=addPic]')).toBeEnabled({ timeout: 15000 });
   const cw = await page.evaluate(() => [studio.pic.canvas.width, studio.pic.canvas.height]);
@@ -661,5 +666,20 @@ test('בטלפון: לשוניות השלבים קבועות בתחתית המס
   await expect(page.locator('#sheet .install-steps li')).toHaveCount(3);
   await page.click('#ihOk');
   await expect(page.locator('#sheet')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('"יצירת תבנית משלכם" מ"עוד עיצובים" פותח את העורך מעל הכרטיס, וסגירה חוזרת לכרטיס', async ({ page }) => {
+  const errors = await open(page);
+  await page.click('.step-tab[data-step=design]');
+  await page.click('#moreLayers');
+  await page.click('#layerPanel .lp-make');
+  await expect(page.locator('#studio')).toBeVisible();
+  await page.click('#studio [data-a=close]');
+  await expect(page.locator('#studio')).toBeHidden();
+  expect(await page.evaluate(() => currentView)).toBe('edit');
+  // גופנים: לשונית משלה בהגדרות
+  await page.click('#accountBtn');
+  await expect(page.locator('.set-tab[data-s=text]')).toHaveText('גופנים');
   expect(errors).toEqual([]);
 });

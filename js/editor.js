@@ -377,8 +377,8 @@ function openLayerPanel() {
   }
   const mk = document.createElement('button');
   mk.className = 'btn btn-light lp-make';
-  mk.textContent = '+ יצירת תבנית משלכם (בהגדרות)';
-  mk.onclick = () => { closeLayerPanel(); openSettings('templates'); };
+  mk.textContent = '+ יצירת תבנית משלכם';
+  mk.onclick = () => { closeLayerPanel(); newTemplate(); };
   for (const [group, label] of [['tpl', 'תבניות'], ['tex', 'טקסטורות']]) {
     const tag = document.createElement('div');
     tag.className = 'lp-tag';

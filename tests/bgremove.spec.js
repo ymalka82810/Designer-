@@ -65,7 +65,7 @@ test('תמונה שהועלתה הופכת לתבנית: קווים, ובהסר�
   await page.click('.img-item [data-tpl]');
   await expect(page.locator('#studio')).toBeVisible();
   await expect(page.locator('[data-a=addPic]')).toBeEnabled({ timeout: 15000 });
-  await page.click('[data-mode=smart]');
+  await page.click('[data-group=cut]'); // "גזירת אובייקט" מתחילה בגזירה אוטומטית
   await expect.poll(() => page.evaluate(() => studio.pic.mode === 'smart' && studio.pic.ready)).toBe(true);
   await page.click('[data-a=addPic]');
   await expect.poll(() => page.evaluate(() => studio.d.items.map(i => i.type))).toEqual(['cut']);
@@ -75,6 +75,7 @@ test('תמונה שהועלתה הופכת לתבנית: קווים, ובהסר�
   await page.click('.sd-libimg >> nth=1');
   await expect(page.locator('[data-a=addPic]')).toBeEnabled({ timeout: 15000 });
   expect(await page.evaluate(() => studio.pic.mode)).toBe('edges'); // תמונה רגילה: עברה לבד לקווי מתאר
+  await page.click('[data-a=more]'); // "עוד אפשרויות"
   await page.click('[data-smartfirst="1"]');
   await expect.poll(() => page.evaluate(() => studio.pic.smartFirst && studio.pic.ready), { timeout: 15000 }).toBe(true);
   await page.click('[data-a=addPic]');
@@ -101,6 +102,11 @@ test('על הכרטיס: הסרת רקע מחליפה את התמונה באות
   await page.click('#itemTools [data-a=tpl]');
   await expect(page.locator('#studio')).toBeVisible();
   await expect.poll(() => page.evaluate(() => studio.pic && studio.pic.imgId)).toBe(id0);
+  // סגירה מחזירה לכרטיס, לא להגדרות
+  await page.click('#studio [data-a=close]');
+  await expect(page.locator('#studio')).toBeHidden();
+  expect(await page.evaluate(() => currentView)).toBe('edit');
+  await expect(page.locator('#itemTools')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -139,7 +145,7 @@ test('עורך התבניות בכרטיס צר וגבוה: הכרטיס נכנ�
   const tools = await page.locator('#studio .sd-panel').boundingBox();
   expect(card.y + card.height).toBeLessThanOrEqual(vh);
   expect(tools.y).toBeLessThan(vh - 100); // לפחות חלק מהכלים על המסך
-  await expect(page.locator('[data-mode=edges]')).toBeInViewport();
+  await expect(page.locator('[data-group=lines]')).toBeInViewport();
   expect(errors).toEqual([]);
 });
 
@@ -161,7 +167,7 @@ test('כשהסרת הרקע נכשלת יש הודעה ברורה לפי הסי�
   await page.click('.set-tab[data-s=images]');
   await page.click('.img-item [data-tpl]');
   await expect(page.locator('[data-a=addPic]')).toBeEnabled({ timeout: 15000 });
-  await page.click('[data-mode=smart]');
+  await page.click('[data-group=cut]');
   await expect(page.locator('#studio .sd-err')).toContainText('זיכרון');
 });
 
@@ -170,4 +176,38 @@ test('קבצי כלי הסרת הרקע נמצאים באתר עצמו', async (
     const r = await request.head('/models/isnet/' + f);
     expect(r.ok(), f).toBe(true);
   }
+});
+
+test('התמונות שלי: "על הכרטיס" שם את התמונה וחוזר לכרטיס, ומחיקה מהפינה', async ({ page }) => {
+  const errors = await open(page);
+  await page.click('#accountBtn');
+  await page.click('.set-tab[data-s=images]');
+  await page.click('.img-item [data-place]');
+  await expect.poll(() => page.evaluate(() => currentView)).toBe('edit');
+  expect(await page.evaluate(() => [currentStep, side().images.length, editMode])).toEqual(['design', 1, true]);
+  await page.click('#accountBtn');
+  await page.click('.set-tab[data-s=images]');
+  await page.click('.img-item .img-del');
+  await expect(page.locator('#dialog')).toBeVisible();
+  await page.click('#dialog .dlg-ok');
+  await expect(page.locator('.img-item')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('המרת תמונה: התוצאה והכפתור "הוספה לתבנית" מופיעים מיד אחרי הבחירה, בלי לגלול', async ({ page }) => {
+  const errors = await open(page);
+  await page.click('#accountBtn');
+  await page.click('.set-tab[data-s=images]');
+  await page.click('.img-item [data-tpl]');
+  await expect(page.locator('[data-a=addPic]')).toBeEnabled({ timeout: 15000 });
+  const order = await page.evaluate(() => {
+    const y = sel => document.querySelector('#studio ' + sel).getBoundingClientRect().top;
+    return [y('[data-group=lines]') < y('.sd-preview'), y('[data-a=addPic]') < y('[data-detail="1"]')];
+  });
+  expect(order).toEqual([true, true]);
+  // האפשרויות הנוספות מוסתרות עד שמבקשים
+  await expect(page.locator('[data-colors]')).toHaveCount(0);
+  await page.click('[data-a=more]');
+  await expect(page.locator('[data-colors]')).toHaveCount(2);
+  expect(errors).toEqual([]);
 });

@@ -92,6 +92,11 @@ const PAL_ROLES = [
 let palDraft = null; // ערכה שיוצרים עכשיו: { id?, name, base }
 // תבנית שיוצרים או עורכים עכשיו בהגדרות: { id?, name, base, rot, edits, sel }. בלי base = עוד בוחרים תבנית מוכנה להתחיל ממנה
 let tplDraft = null;
+// תבנית חדשה: נפתח מיד העורך, על "תבנית בסיס", כדי לבחור דף ריק או תבנית מוכנה להתחיל ממנה
+function newTemplate() {
+  tplDraft = { name: '', base: '', rot: 0, edits: {}, items: [] };
+  openStudio(tplDraft, { tab: 'base' });
+}
 
 // ---------- דף ההגדרות ----------
 const SET_SECTIONS = [
@@ -100,7 +105,7 @@ const SET_SECTIONS = [
   { id: 'colors', label: 'צבעים' },
   { id: 'templates', label: 'התבניות שלי' },
   { id: 'images', label: 'התמונות שלי' },
-  { id: 'text', label: 'טקסט והזזה' },
+  { id: 'text', label: 'גופנים' },
 ];
 let setSection = 'basic';
 let viewBeforeSettings = 'edit';
@@ -201,47 +206,34 @@ const SECTION_HTML = {
       setBlock('ערכות מוכנות', '', `<div class="set-row palettes" data-key="_ready">${PALETTES.map(p => palButton(p, false, 'data-p')).join('')}</div>`);
   },
   templates() {
-    if (tplDraft && tplDraft.base == null) {
-      const tiles = g => LAYERS.filter(l => l.group === g).map(l =>
-        `<button class="tpl tpl-pick" data-base="${l.id}"><div class="thumb">${tplPreviewSvg({ base: l.id, rot: 0, edits: {} })}</div><span>${escapeXml(l.name)}</span></button>`).join('');
-      return setBlock('מאיזו תבנית להתחיל?', 'אפשר להתחיל מדף ריק ולהוסיף צורות או ציור מתמונה, או מתבנית מוכנה. התבנית המוכנה עצמה לא משתנה: השינויים נשמרים כתבנית חדשה שלכם.',
-        `<div class="tpl-pick-grid"><button class="tpl tpl-pick tpl-blank" data-base=""><div class="thumb">${tplPreviewSvg({ base: '', items: [] })}</div><span>דף ריק</span></button></div>
-        <div class="lp-tag">תבניות</div><div class="tpl-pick-grid">${tiles('tpl')}</div>
-        <div class="lp-tag">טקסטורות</div><div class="tpl-pick-grid">${tiles('tex')}</div>
-        <div class="actions set-actions"><button class="btn btn-light btn-big-light" id="tplCancel">ביטול</button></div>`);
-    }
     const mine = myTemplates.map(t => `<div class="my-tpl-item"><div class="thumb">${tplPreviewSvg(t)}</div><b>${escapeXml(t.name)}</b>
       <div class="pal-item-btns"><button class="btn btn-small btn-light" data-edit="${t.id}">עריכה</button><button class="btn btn-small btn-light" data-copy="${t.id}">שכפול</button><button class="btn btn-small btn-danger" data-del="${t.id}">מחיקה</button></div></div>`).join('');
-    return setBlock('התבניות שלי', 'מתחילים מדף ריק או מתבנית מוכנה, ועורכים במסך מלא: מוסיפים צורות, הופכים תמונה או ציור לקווים ועיגולים, גוזרים אובייקט מתמונה, צובעים ומזיזים. התבנית המקורית לא משתנה. התבניות שלכם מופיעות בשלב "עיצוב" ליד כל התבניות.',
-      `${mine ? `<div class="my-tpl-grid">${mine}</div>` : '<p class="empty small">עוד אין תבניות משלכם.</p>'}
-      <button class="btn btn-main set-wide" id="tplNew">+ יצירת תבנית</button>`);
+    return setBlock('התבניות שלי', 'תבנית משלכם: צורות, ציור או תמונה שהופכים לקווים, או תבנית מוכנה שצובעים מחדש. היא מופיעה בשלב "עיצוב" ליד כל התבניות.',
+      `<button class="btn btn-main set-wide" id="tplNew">+ יצירת תבנית</button>
+      ${mine ? `<div class="my-tpl-grid">${mine}</div>` : '<p class="empty small">עוד אין תבניות משלכם.</p>'}`);
   },
   images() {
-    const list = images.map(im => `<div class="img-item"><div class="img-thumb"><img src="${im.url}" alt=""></div>
-      <div class="img-btns"><button class="btn btn-small btn-light" data-bg="${im.id}" title="בינה מלאכותית מורידה את הרקע ומשאירה רק את האובייקט">הסרת רקע</button>
-      <button class="btn btn-small btn-light" data-tpl="${im.id}" title="הופכים את התמונה לקווים ועיגולים, או גוזרים ממנה אובייקט, בעורך התבניות">לתבנית</button>
-      <button class="btn btn-small btn-danger" data-del="${im.id}">מחיקה</button></div></div>`).join('');
-    return setBlock('תמונות וציורים לכרטיסים', 'מעלים כאן תמונה או ציור (גם סריקה של ציור ביד). אחר כך, בשלב "עיצוב", לוחצים על התמונה כדי לשים אותה על הכרטיס, וגוררים אותה למקום. "הסרת רקע" משאירה רק את האובייקט (התמונה המקורית נשארת), ו"לתבנית" פותח אותה בעורך התבניות.',
+    const list = images.map(im => `<div class="img-item"><div class="img-thumb"><img src="${im.url}" alt="">
+      <button class="img-del" data-del="${im.id}" aria-label="מחיקת התמונה" title="מחיקת התמונה">✕</button></div>
+      <div class="img-btns"><button class="btn btn-small btn-main" data-place="${im.id}" title="שמים את התמונה על הכרטיס שעורכים עכשיו">על הכרטיס</button>
+      <button class="btn btn-small btn-light" data-bg="${im.id}" title="נשאר רק האובייקט, על רקע שקוף. התמונה המקורית נשארת">הסרת רקע</button>
+      <button class="btn btn-small btn-light" data-tpl="${im.id}" title="הופכים את התמונה לקווים ועיגולים, או גוזרים ממנה אובייקט">הפיכה לתבנית</button></div></div>`).join('');
+    return setBlock('התמונות שלי', 'תמונות וציורים (גם צילום של ציור ביד) לשים על הכרטיסים. "הסרת רקע" משאירה רק את האובייקט, ו"הפיכה לתבנית" הופכת את הציור לקווים בצבעי הכרטיס.',
       `<button class="btn btn-main set-wide" id="imgUpload">+ העלאת תמונה או ציור</button>
       ${list ? `<div class="img-grid">${list}</div>` : '<p class="empty small">עוד לא הועלו תמונות.</p>'}
       <p class="hint-small">ציור על רקע שקוף (קובץ PNG) משתלב הכי יפה עם העיצוב.</p>`);
   },
   text() {
-    return setBlock('הזזת טקסט ותמונות', 'מעל הכרטיס יש כפתור עט (עריכה). רק כשהוא דלוק אפשר לגרור טקסט ותמונות ולגעת בטקסט כדי לשנות אותו. כך שום דבר לא זז בטעות.', '') +
-      setBlock('גופן מהמחשב', 'אפשר להוסיף קובץ גופן (ttf, otf, woff). הוא יופיע ברשימת הגופנים של כל טקסט.',
-        '<button class="btn btn-light set-wide" id="addFontBtn">הוספת גופן מהמחשב</button>');
+    const mine = uploadedFonts.map(f => `<li style="font-family:'${escapeXml(f)}'">${escapeXml(f)}</li>`).join('');
+    return setBlock('גופנים משלכם', 'מוסיפים קובץ גופן (ttf, otf, woff), והוא מופיע ברשימת הגופנים של כל טקסט בשלב "טקסט".',
+        `<button class="btn btn-main set-wide" id="addFontBtn">+ הוספת גופן</button>
+        ${mine ? `<ul class="font-list">${mine}</ul>` : '<p class="empty small">עוד לא נוספו גופנים.</p>'}`);
   },
 };
 
 const SECTION_WIRE = {
   templates(body) {
-    const cancel = body.querySelector('#tplCancel');
-    if (cancel) cancel.onclick = () => { tplDraft = null; buildSettingsPage(); };
-    if (tplDraft && tplDraft.base == null) {
-      body.querySelectorAll('[data-base]').forEach(b => (b.onclick = () => { tplDraft.base = b.dataset.base; openStudio(tplDraft); }));
-      return;
-    }
-    body.querySelector('#tplNew').onclick = () => { tplDraft = { name: '', base: null, rot: 0, edits: {}, items: [] }; buildSettingsPage(); };
+    body.querySelector('#tplNew').onclick = newTemplate;
     body.querySelectorAll('[data-edit]').forEach(b => (b.onclick = () => {
       const t = myTemplates.find(x => x.id === b.dataset.edit);
       tplDraft = { id: t.id, name: t.name, base: t.base || '', rot: t.rot || 0, edits: structuredClone(t.edits || {}), items: structuredClone(t.items || []) };
@@ -323,6 +315,13 @@ const SECTION_WIRE = {
     body.querySelectorAll('[data-del]').forEach(b => (b.onclick = () => removeImage(b.dataset.del)));
     body.querySelectorAll('[data-bg]').forEach(b => (b.onclick = () => removeImageBg(b.dataset.bg)));
     body.querySelectorAll('[data-tpl]').forEach(b => (b.onclick = () => imageToTemplate(b.dataset.tpl)));
+    // ישר לכרטיס: חוזרים לעורך, לשלב "עיצוב", והתמונה כבר עליו
+    body.querySelectorAll('[data-place]').forEach(b => (b.onclick = () => {
+      const id = b.dataset.place;
+      showStep('design');
+      placeImage(id);
+      if (viewBeforeSettings === 'edit') leaveSettings(); else showView('edit');
+    }));
   },
   text(body) {
     body.querySelector('#addFontBtn').onclick = () => document.getElementById('fontFile').click();
