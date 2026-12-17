@@ -210,8 +210,7 @@ function imageToTemplate(id) {
   const im = images.find(i => i.id === id);
   if (!im) return;
   if (studio) return startPic({ src: im.url, name: im.name, imgId: im.id });
-  setSection = 'templates';
-  if (currentView !== 'settings') openSettings('templates'); else buildSettingsPage();
+  // העורך נפתח מעל המקום שבו נמצאים (הכרטיס או ההגדרות), ובסגירה חוזרים בדיוק לשם
   tplDraft = { name: im.name || '', base: '', rot: 0, edits: {}, items: [] };
   openStudio(tplDraft);
   startPic({ src: im.url, name: im.name, imgId: im.id });

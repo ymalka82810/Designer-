@@ -118,7 +118,7 @@ function buildItemTools() {
       <button class="chip" data-a="rot">⟳ סיבוב</button>
       <button class="chip" data-a="center">למרכז</button>
       <button class="chip" data-a="bg">הסרת רקע</button>
-      <button class="chip" data-a="tpl">לתבנית</button>
+      <button class="chip" data-a="tpl">הפיכה לתבנית</button>
       <button class="chip chip-danger" data-a="remove">הסרה</button>
     </div>`;
   hscroll(box.querySelector('.it-row'));

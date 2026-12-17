@@ -113,6 +113,7 @@ async function init() {
       await addFontFace(name, data);
       await saveUploadedFont(name, data).catch(() => toast('הגופן נוסף, אבל השמירה שלו בענן לא הצליחה'));
       buildFields();
+      if (currentView === 'settings') buildSettingsPage();
       toast(`הגופן "${name}" נוסף. אפשר לבחור אותו ברשימת הגופנים`);
     } catch (err) {
       toast('לא הצלחתי לקרוא את קובץ הגופן');

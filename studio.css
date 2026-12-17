@@ -147,3 +147,8 @@ body.studio-open { overflow: hidden; }
 /* חלונות אישור, חלון עבודה והודעות מופיעים מעל עורך התבניות (קודם הם נשארו מוסתרים מאחוריו) */
 body.studio-open .modal { z-index: 1000; }
 body.studio-open .toast { z-index: 1001; }
+
+/* "עוד אפשרויות" בהמרת תמונה */
+.sd-more { display: block; margin: 14px 0 4px; background: none; border: 0; padding: 4px 0; color: var(--rust); font: inherit; font-size: 15px; cursor: pointer; }
+.sd-more::after { content: ' ▾'; }
+.sd-more.open::after { content: ' ▴'; }

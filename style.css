@@ -2064,3 +2064,15 @@ body.desk-fit .panel .actions { flex-wrap: wrap; }
 .set-parts small { flex-basis: 100%; margin: 0 26px 0 0; }
 .set-count { width: 4.5em; padding: 4px 8px; border-radius: 10px; border: 1px solid var(--line); font: inherit; }
 .set-parts input[type=checkbox], .quick-check input[type=checkbox] { accent-color: var(--orange); width: 18px; height: 18px; }
+
+/* התמונות שלי, התבניות שלי וגופנים: פחות כפתורים, ברורים יותר */
+.img-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.img-btns .btn { min-width: 0; padding-inline: 6px; }
+.img-btns [data-place] { grid-column: 1 / -1; }
+.img-thumb { position: relative; }
+.img-del { position: absolute; top: 6px; inset-inline-start: 6px; width: 30px; height: 30px; border-radius: 50%; border: 0;
+  background: var(--paper); color: var(--danger); box-shadow: var(--shadow); font-size: 14px; line-height: 30px; padding: 0; cursor: pointer; }
+.img-del:hover { background: var(--danger-bg); }
+.font-list { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.font-list li { background: var(--paper); border-radius: 12px; padding: 10px 14px; font-size: 22px; box-shadow: 0 0 0 2px var(--sand); }
+.img-btns .btn:not([data-place]) { font-size: 14px; white-space: nowrap; padding-inline: 4px; }
