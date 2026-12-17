@@ -118,6 +118,7 @@ body.studio-open { overflow: hidden; }
 .sd-preview.busy > :not(.sd-busy) { opacity: .35; }
 .sd-busy {
   position: absolute; inset: auto; padding: 6px 14px; border-radius: 99px; background: var(--dark); color: #fff; font-size: 13px;
+  max-width: 86%; text-align: center; line-height: 1.4;
   animation: sdPulse 1s ease-in-out infinite alternate;
 }
 @keyframes sdPulse { from { opacity: .6; } to { opacity: 1; } }

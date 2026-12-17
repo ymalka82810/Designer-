@@ -15,7 +15,7 @@ const SmartBg = (() => {
 
   // האם המודל כבר שמור בדפדפן
   async function isReady() {
-    if (loading) return true;
+    if (loading || workerLoaded) return true;
     try { return !!(await (await caches.open('transformers-cache')).match(fileUrl(MODEL_FILE))); } catch { return false; }
   }
   async function downloadMb() { return SIZE_MB; }
@@ -60,40 +60,123 @@ const SmartBg = (() => {
     return c;
   }
 
+  // ---- העבודה עצמה רצה ב-Web Worker (js/bgworker.js), כדי שהאתר לא יקפא בזמן שהמודל חושב ----
+  const V = ((document.currentScript && document.currentScript.src) || '').match(/\?v=\w+/)?.[0] || '';
+  let worker = null, workerLoaded = false, workerBroken = typeof Worker === 'undefined', seq = 0;
+  const pending = new Map();
+  function stopWorker(err) {
+    if (worker) worker.terminate();
+    worker = null;
+    workerLoaded = false;
+    for (const p of pending.values()) p.reject(err);
+    pending.clear();
+  }
+  function getWorker() {
+    if (workerBroken) return null;
+    if (worker) return worker;
+    try { worker = new Worker(new URL('js/bgworker.js' + V, document.baseURI), { type: 'module' }); } catch { workerBroken = true; return null; }
+    worker.onmessage = ({ data }) => {
+      const p = pending.get(data.id);
+      if (!p) return;
+      if (data.progress != null && !data.done && !data.error) return p.progress(data.progress);
+      pending.delete(data.id);
+      if (data.error) p.reject(Object.assign(new Error(data.error), { stage: data.stage }));
+      else p.resolve(data);
+    };
+    // הדפדפן לא הצליח להפעיל את העבודה ברקע (דפדפן ישן): עוברים לעבודה בדף עצמו
+    worker.onerror = e => { if (e.preventDefault) e.preventDefault(); workerBroken = true; stopWorker(Object.assign(new Error('worker'), { noWorker: true })); };
+    return worker;
+  }
+  function ask(msg, progress, rgba) {
+    const w = getWorker();
+    if (!w) return Promise.reject(Object.assign(new Error('worker'), { noWorker: true }));
+    const id = ++seq;
+    return new Promise((resolve, reject) => {
+      pending.set(id, { resolve, reject, progress: progress || (() => {}) });
+      w.postMessage({ ...msg, id, lib: LIB, base: base(), model: MODEL, dtype: DTYPE }, rgba ? [rgba] : []);
+    });
+  }
+
   // מחזיר קנבס של האובייקט בלבד (רקע שקוף), חתוך סביבו. box: איפה הוא בתוך התמונה המלאה
+  // progress(f, שניות): f מתחת ל-1 = הורדה; 1 = המודל חושב (נקרא כל שנייה). אם progress זורק שגיאה (למשל "ביטול"), העבודה נעצרת
   async function remove(src, { progress } = {}) {
-    onProgress = progress || null;
+    let stop = null, timer = null;
+    const stopped = new Promise((_, rej) => (stop = rej));
+    stopped.catch(() => {});
+    const report = (f, sec) => { try { if (progress) progress(f, sec); } catch (e) { stop(e); } };
     try {
-      const { T, model, processor } = await load();
-      if (progress) progress(1);
       const canvas = await toCanvas(src, 1400);
       const { width: w, height: h } = canvas;
-      const mask = await stage('run', async () => {
-        const { pixel_values } = await processor(T.RawImage.fromCanvas(canvas));
-        const out = await model({ input_image: pixel_values });
-        const prob = out.output_image || Object.values(out)[0]; // כבר בין 0 ל-1
-        return T.RawImage.fromTensor(prob[0].mul(255).to('uint8')).resize(w, h);
-      });
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       const im = ctx.getImageData(0, 0, w, h);
-      const ch = mask.channels || 1;
-      let x0 = w, y0 = h, x1 = -1, y1 = -1;
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const i = y * w + x;
-        let a = mask.data[i * ch];
-        a = a < 14 ? 0 : a > 242 ? 255 : a; // שאריות חלשות של רקע נעלמות, והאובייקט נשאר מלא
-        const fa = Math.min(im.data[i * 4 + 3], a);
-        im.data[i * 4 + 3] = fa;
-        if (fa > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      let box, done;
+      if (preloading) { report(preFrac); onProgress = f => report(f); await Promise.race([preloading, stopped]); } // לא מורידים פעמיים
+      try {
+        let thinking = false;
+        const work = ask({ type: 'run', w, h, rgba: im.data.buffer }, f => {
+          if (f < 1) return report(f);
+          if (thinking) return;
+          thinking = true;
+          const t0 = Date.now();
+          report(1, 0);
+          timer = setInterval(() => report(1, Math.round((Date.now() - t0) / 1000)), 1000);
+        }, im.data.buffer);
+        const r = await Promise.race([work, stopped]);
+        workerLoaded = true;
+        done = new ImageData(new Uint8ClampedArray(r.rgba), w, h); // הפיקסלים המקוריים עברו לעבודה ברקע
+        box = r.box;
+      } catch (e) {
+        if (e.name === 'Cancelled') { stopWorker(e); throw e; } // עוצרים את המודל באמת, ולא רק מסתירים
+        if (!e.noWorker && e.stage !== 'lib') throw e;
+        // אולי הדפדפן לא מריץ את זה ברקע: מנסים בדף עצמו, ואם זה עובד ממשיכים כך מעכשיו
+        const cut = await removeHere(src, report);
+        workerBroken = true;
+        return cut;
       }
-      if (x1 < 0) return null;
-      ctx.putImageData(im, 0, 0);
+      if (!box) return null;
+      ctx.putImageData(done, 0, 0);
+      const { x0, y0, x1, y1 } = box;
       const cut = document.createElement('canvas');
       cut.width = x1 - x0 + 1; cut.height = y1 - y0 + 1;
       cut.getContext('2d').drawImage(canvas, x0, y0, cut.width, cut.height, 0, 0, cut.width, cut.height);
       cut.box = { x0: x0 / w, y0: y0 / h, w: cut.width / w, h: cut.height / h };
       return cut;
-    } finally { onProgress = null; }
+    } finally { clearInterval(timer); onProgress = null; }
+  }
+
+  // גיבוי לדפדפן שלא יודע להריץ את זה ברקע: אותה עבודה בדף עצמו (הדף ייתקע עד שזה ייגמר)
+  async function removeHere(src, report) {
+    onProgress = f => report(f);
+    const { T, model, processor } = await load();
+    report(1, 0);
+    await new Promise(r => setTimeout(r, 60)); // שההודעה תספיק להופיע לפני שהדף נתקע
+    const canvas = await toCanvas(src, 1400);
+    const { width: w, height: h } = canvas;
+    const mask = await stage('run', async () => {
+      const { pixel_values } = await processor(T.RawImage.fromCanvas(canvas));
+      const out = await model({ input_image: pixel_values });
+      const prob = out.output_image || Object.values(out)[0]; // כבר בין 0 ל-1
+      return T.RawImage.fromTensor(prob[0].mul(255).to('uint8')).resize(w, h);
+    });
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const im = ctx.getImageData(0, 0, w, h);
+    const ch = mask.channels || 1;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      let a = mask.data[i * ch];
+      a = a < 14 ? 0 : a > 242 ? 255 : a;
+      const fa = Math.min(im.data[i * 4 + 3], a);
+      im.data[i * 4 + 3] = fa;
+      if (fa > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    if (x1 < 0) return null;
+    ctx.putImageData(im, 0, 0);
+    const cut = document.createElement('canvas');
+    cut.width = x1 - x0 + 1; cut.height = y1 - y0 + 1;
+    cut.getContext('2d').drawImage(canvas, x0, y0, cut.width, cut.height, 0, 0, cut.width, cut.height);
+    cut.box = { x0: x0 / w, y0: y0 / h, w: cut.width / w, h: cut.height / h };
+    return cut;
   }
 
   // ההורדה לא שואלת: לחשבון רשום הכלי יורד ברקע כבר אחרי ההתחברות (preload), ואם לא, הוא יורד בשימוש הראשון
@@ -102,7 +185,7 @@ const SmartBg = (() => {
   // הורדה שקטה ברקע לזיכרון של הדפדפן (בלי להפעיל את המודל, כדי לא להעמיס על הטלפון)
   let preloading = null, preFrac = 0;
   function preload() {
-    if (preloading || loading) return preloading;
+    if (preloading || loading || workerLoaded) return preloading;
     const c = navigator.connection;
     if (c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ''))) return null; // חיסכון בנתונים או רשת איטית: רק כשצריך
     preloading = (async () => {
@@ -155,10 +238,16 @@ function bgFailText(e) {
       : 'הסרת הרקע לא עבדה במכשיר הזה. אפשר לנסות "גזירה לפי צבע" בעורך התבניות';
   return code ? `${text} (קוד: ${code})` : text;
 }
-// התקדמות בחלון העבודה. גם בודק אם לחצו "ביטול"
-function bgJobProgress(f) {
+// מה כתוב בזמן ההמתנה. בזמן שהמודל חושב סופרים שניות, כדי שיהיה ברור שהאתר עובד ולא תקוע
+function bgWaitText(f, sec) {
+  if (f < 1) return `מורידים את כלי הסרת הרקע (פעם אחת בלבד)... ${Math.round(f * 100)}%`;
+  const t = sec >= 3 ? ` (${sec} שניות)` : '';
+  return sec >= 8 ? `מזהים את האובייקט${t}. בטלפון זה יכול לקחת עד דקה` : `מזהים את האובייקט בתמונה...${t}`;
+}
+// התקדמות בחלון העבודה. גם בודק אם לחצו "ביטול" (וכך עוצר את המודל באמצע)
+function bgJobProgress(f, sec = 0, prefix = '') {
   checkCancel();
-  setJob('מסירים את הרקע', f < 1 ? `מורידים את הכלי (פעם אחת בלבד)... ${Math.round(f * 100)}%` : 'מזהים את האובייקט בתמונה...', f < 1 ? f : null);
+  setJob('מסירים את הרקע', prefix + bgWaitText(f, sec), f < 1 ? f : null);
 }
 
 // הסרת רקע לתמונה מ"התמונות שלי": נוצרת תמונה חדשה בלי רקע, והמקורית נשארת
@@ -234,7 +323,7 @@ async function offerBgRemoval(list) {
       checkCancel();
       if (many) setJob('מסירים את הרקע', `תמונה ${i + 1} מתוך ${list.length}`, i / list.length);
       try {
-        const canvas = await SmartBg.remove(list[i].url, { progress: f => { if (f < 1) bgJobProgress(f); else checkCancel(); } });
+        const canvas = await SmartBg.remove(list[i].url, { progress: (f, sec) => bgJobProgress(f, sec, many ? `תמונה ${i + 1} מתוך ${list.length}: ` : '') });
         if (canvas) out[i] = await canvasImageRecord(canvas, list[i].name);
         else failed++;
       } catch (e) {
