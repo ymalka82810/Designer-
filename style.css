@@ -1899,7 +1899,12 @@ body.no-motion .bloomed { animation: none; }
 }
 
 /* הגדרות > התמונות שלי: רווח בין כפתור ההעלאה לבין מה שמתחתיו */
-.set-wide + .empty, .set-wide + .img-grid { margin-top: 14px; }
+.set-wide + .empty, .set-wide + .img-grid, .set-wide + .my-tpl-grid { margin-top: 14px; }
+/* התבניות שלי: תמונה קטנה בגובה קבוע, כפתורים באמצע, ותבנית שאין בה מה לצייר מקבלת הסבר במקום כרטיס ריק */
+.my-tpl-item .thumb { height: 150px; align-items: center; position: relative; }
+.my-tpl-item .pal-item-btns { justify-content: center; }
+.my-tpl-item .tpl-blank { position: absolute; inset: 0; margin: auto; width: fit-content; height: fit-content; max-width: 86%; padding: 6px 10px; border-radius: 12px;
+  background: var(--paper); box-shadow: 0 0 0 2px var(--sand); color: var(--brown); font-size: 14px; line-height: 1.35; text-align: center; }
 
 /* לשוניות השלבים כשורה נגללת: כשהמקום צר (לוח כלים מוקטן או טלפון צר) גוללים או לוחצים על החצים */
 .hs:has(> .step-tabs) { flex: none; overflow-clip-margin: 10px; }

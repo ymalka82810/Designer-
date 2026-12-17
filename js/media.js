@@ -56,9 +56,13 @@ function removeImage(id) {
   const im = images.find(i => i.id === id);
   if (!im) return;
   const used = designs.filter(d => d.cards.some(c => Object.values(c.sides).some(s => (s.images || []).some(x => x.id === id)))).length;
+  const inTpl = myTemplates.filter(t => (t.items || []).some(it => it.type === 'cut' && it.img === id));
+  const parts = [];
+  if (used) parts.push(`התמונה נמצאת על כרטיסים ב-${used} עיצובים, ותיעלם מהם.`);
+  if (inTpl.length) parts.push(`היא חלק מ${inTpl.length > 1 ? `-${inTpl.length} תבניות` : `התבנית "${inTpl[0].name}"`}, ותיעלם גם משם.`);
   confirmThen({
     title: 'למחוק את התמונה?',
-    text: used ? `התמונה נמצאת על כרטיסים ב-${used} עיצובים, ותיעלם מהם.` : 'התמונה תימחק מהרשימה שלכם.',
+    text: parts.length ? parts.join(' ') : 'התמונה תימחק מהרשימה שלכם.',
     ok: 'למחוק', danger: true,
   }, () => {
     images = images.filter(i => i !== im);
@@ -317,6 +321,13 @@ function tplSide(t, base = side()) {
 function tplPreviewSvg(t, d = state) {
   return cardSvg(d, tplSide(t), { withText: false, rounded: true });
 }
+// תבנית שאין בה מה לצייר (ריקה, או שהתמונה שלה נמחקה): הסבר קצר במקום כרטיס ריק
+const tplMissingImgs = t => (t.items || []).filter(it => it.type === 'cut' && !imageUrl(it.img));
+function tplBlankNote(t) {
+  if (t.base || (t.items || []).some(it => it.type !== 'cut' || imageUrl(it.img))) return '';
+  return `<span class="tpl-blank">${tplMissingImgs(t).length ? 'התמונה של התבנית נמחקה' : 'התבנית ריקה. "עריכה" כדי להוסיף בה ציור'}</span>`;
+}
+const tplHasContent = d => !!(d.base || (d.items && d.items.length));
 // שמירה של תבנית מהעורך. כרטיסים שמשתמשים בגרסה הקודמת שלה מתעדכנים.
 function saveMyTemplate(d) {
   const tmp = { edits: { x: d.edits || {} } };

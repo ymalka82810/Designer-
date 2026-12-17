@@ -206,7 +206,7 @@ const SECTION_HTML = {
       setBlock('ערכות מוכנות', '', `<div class="set-row palettes" data-key="_ready">${PALETTES.map(p => palButton(p, false, 'data-p')).join('')}</div>`);
   },
   templates() {
-    const mine = myTemplates.map(t => `<div class="my-tpl-item"><div class="thumb">${tplPreviewSvg(t)}</div><b>${escapeXml(t.name)}</b>
+    const mine = myTemplates.map(t => `<div class="my-tpl-item"><div class="thumb">${tplPreviewSvg(t)}${tplBlankNote(t)}</div><b>${escapeXml(t.name)}</b>
       <div class="pal-item-btns"><button class="btn btn-small btn-light" data-edit="${t.id}">עריכה</button><button class="btn btn-small btn-light" data-copy="${t.id}">שכפול</button><button class="btn btn-small btn-danger" data-del="${t.id}">מחיקה</button></div></div>`).join('');
     return setBlock('התבניות שלי', 'תבנית משלכם: צורות, ציור או תמונה שהופכים לקווים, או תבנית מוכנה שצובעים מחדש. היא מופיעה בשלב "עיצוב" ליד כל התבניות.',
       `<button class="btn btn-main set-wide" id="tplNew">+ יצירת תבנית</button>

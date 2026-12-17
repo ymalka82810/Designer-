@@ -683,3 +683,26 @@ test('"יצירת תבנית משלכם" מ"עוד עיצובים" פותח את
   await expect(page.locator('.set-tab[data-s=text]')).toHaveText('גופנים');
   expect(errors).toEqual([]);
 });
+
+test('התבניות שלי: רווח מהכפתור, תבנית ריקה לא נשמרת, ותבנית שהתמונה שלה נמחקה מקבלת הסבר', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => {
+    state.size = 'dl'; changed();
+    saveMyTemplate({ id: 'myA', name: 'לב', base: '', items: [{ id: 'a', type: 'shape', kind: 'heart', c: 'accent', x: .5, y: .5, w: .5, h: .5 }] });
+    saveMyTemplate({ id: 'myB', name: 'גזורה', base: '', items: [{ id: 'b', type: 'cut', img: 'אין-כזו', ar: 1, x: .5, y: .5, w: .5, h: .5 }] });
+  });
+  await page.click('#accountBtn');
+  await page.click('.set-tab[data-s=templates]');
+  const btn = await page.locator('#tplNew').boundingBox();
+  const grid = await page.locator('.my-tpl-grid').boundingBox();
+  expect(grid.y).toBeGreaterThanOrEqual(btn.y + btn.height + 8);
+  await expect(page.locator('.my-tpl-item').nth(0).locator('.tpl-blank')).toHaveCount(0);
+  await expect(page.locator('.my-tpl-item').nth(1).locator('.tpl-blank')).toContainText('נמחקה');
+  // תבנית חדשה בלי כלום: השמירה לא יוצרת תבנית ריקה
+  await page.click('#tplNew');
+  await expect(page.locator('#studio')).toBeVisible();
+  await page.click('#tplSave');
+  await expect(page.locator('#studio')).toBeVisible();
+  expect(await page.evaluate(() => myTemplates.length)).toBe(2);
+  expect(errors).toEqual([]);
+});
