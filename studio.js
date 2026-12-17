@@ -1106,7 +1106,7 @@ function smartCanvas(pic) {
     const el = document.querySelector('#studio .sd-busy');
     if (el) el.textContent = t;
   };
-  pic.smartP = SmartBg.remove(pic.src, { progress: f => label(f < 1 ? `מורידים את כלי הסרת הרקע (פעם אחת בלבד)... ${Math.round(f * 100)}%` : 'מזהים את האובייקט...') });
+  pic.smartP = SmartBg.remove(pic.src, { progress: (f, sec) => label(bgWaitText(f, sec)) });
   pic.smartP.catch(() => (pic.smartP = null)); // אחרי תקלה אפשר לנסות שוב
   return pic.smartP;
 }
