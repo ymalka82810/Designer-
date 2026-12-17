@@ -40,6 +40,10 @@ const KINDS = [
     texts: ['ריבת תות', 'תוצרת בית', '2026'] },
   { id: 'place', name: 'כרטיס ישיבה', size: 'place', fold: 'tent', hints: ['שם', 'פרט נוסף', 'שורה תחתונה'],
     texts: ['משפחת כהן', 'שולחן 5', ''] },
+  { id: 'menu', name: 'תפריט', size: 'dl', hints: ['כותרת', 'המנות', 'שורה תחתונה'],
+    texts: ['תפריט', 'מנה ראשונה\nסלט עונתי ולחם הבית\n\nמנה עיקרית\nעוף בתנור עם ירקות שורש\n\nקינוח\nעוגת שוקולד ופירות', 'בתיאבון'] },
+  { id: 'table', name: 'מספר שולחן', size: '15x10', hints: ['מספר', 'שורה נוספת', 'שורה תחתונה'],
+    texts: ['שולחן 1', '', ''] },
   { id: 'free', name: 'אחר (חופשי)', size: 'a6', hints: ['', '', ''],
     texts: ['כותרת', 'טקסט חופשי', ''] },
 ];
@@ -57,12 +61,24 @@ const READY_TEXTS = {
     ['שבת שלום', 'שבת שלום', 'שבת של מנוחה,\nשלווה ושמחה'],
   ],
   invite: [
-    ['יום הולדת', 'הנכם מוזמנים', 'לחגוג איתנו יום הולדת\nביום ראשון, בשעה 19:00'],
+    ['חתונה', 'נועה ויונתן', 'בשמחה רבה ובהודיה לה׳\nאנו מתכבדים להזמינכם\nלשמחת נישואי ילדינו'],
+    ['אירוסין', 'נועה ויונתן', 'בשמחה רבה\nאנו שמחים להזמינכם\nלשמחת האירוסין'],
     ['בר מצווה', 'בשמחה רבה', 'אנו מזמינים אתכם\nלשמוח איתנו בבר המצווה של בננו'],
+    ['בת מצווה', 'בשמחה רבה', 'אנו מזמינים אתכם\nלשמוח איתנו בבת המצווה של בתנו'],
+    ['ברית', 'ברית מילה', 'בשמחה ובהודיה לה׳\nאנו מזמינים אתכם\nלהשתתף בברית המילה של בננו'],
+    ['שמחת בת', 'שמחת בת', 'בשמחה ובהודיה לה׳\nאנו מזמינים אתכם\nלשמחת הולדת בתנו'],
+    ['חינה', 'ערב חינה', 'בשמחה רבה\nאנו מזמינים אתכם\nלערב החינה'],
+    ['שבע ברכות', 'שבע ברכות', 'נשמח לראותכם\nבסעודת שבע ברכות\nלכבוד החתן והכלה'],
+    ['יום הולדת', 'הנכם מוזמנים', 'לחגוג איתנו יום הולדת\nביום ראשון, בשעה 19:00'],
     ['ערב משפחתי', 'ערב משפחתי', 'נשמח לראותכם\nבערב של אוכל טוב וחברים'],
+  ],
+  menu: [
+    ['תפריט חתונה', 'תפריט', 'מנה ראשונה\nסלט עונתי ולחם הבית\n\nמנה עיקרית\nעוף בתנור עם ירקות שורש\n\nקינוח\nעוגת שוקולד ופירות'],
+    ['ארוחת שבת', 'סעודת שבת', 'דגים\nסלטים\n\nמרק עוף\n\nצלי בקר ותוספות\n\nקינוח'],
   ],
   thanks: [
     ['תודה מכל הלב', 'תודה רבה!', 'על הכול, מכל הלב'],
+    ['על ההשתתפות', 'תודה שבאתם', 'שמחנו לחגוג איתכם\nותודה שהייתם חלק מהשמחה שלנו'],
     ['על המתנה', 'תודה על המתנה', 'שמחנו מאוד\nותודה שחשבתם עלינו'],
     ['על העזרה', 'תודה על העזרה', 'בלעדיכם זה לא היה קורה'],
   ],
@@ -95,6 +111,9 @@ const PALETTES = [
   { id: 'sea', name: 'ירוק ים', colors: { cream: '#F1F6F4', sand: '#CFE3DC', peach: '#8FC1B5', orange: '#3E8E7E', rust: '#2B6B5F', brown: '#5A6E66', dark: '#1F3B35' } },
   { id: 'slate', name: 'כחול-אפור', colors: { cream: '#F2F4F5', sand: '#D3DCE0', peach: '#9DB4C0', orange: '#5C7E92', rust: '#3E5C70', brown: '#5B6670', dark: '#263440' } },
   { id: 'gold', name: 'חול וזהב', colors: { cream: '#FBF7EE', sand: '#EDE0C4', peach: '#E3C88E', orange: '#C9A050', rust: '#A67C2E', brown: '#7A6448', dark: '#3D3426' } },
+  { id: 'ivory', name: 'שנהב וזהב', colors: { cream: '#FFFDF7', sand: '#F1E9D8', peach: '#DCC8A0', orange: '#BE9E62', rust: '#9A7A3E', brown: '#6F6049', dark: '#2E2A24' } },
+  { id: 'navy', name: 'כחול וזהב', colors: { cream: '#F8F6F0', sand: '#E3DCCB', peach: '#CDB47E', orange: '#B08F4A', rust: '#2A3B5E', brown: '#5E6A80', dark: '#1B2640' } },
+  { id: 'sage', name: 'מרווה', colors: { cream: '#F7F8F3', sand: '#E1E6D8', peach: '#B9C5A8', orange: '#8C9C78', rust: '#5F7155', brown: '#6E6A58', dark: '#2F3A2C' } },
   { id: 'mono', name: 'שחור-לבן', colors: { cream: '#FFFFFF', sand: '#E6E6E6', peach: '#C2C2C2', orange: '#8C8C8C', rust: '#5E5E5E', brown: '#767676', dark: '#222222' } },
 ];
 
@@ -801,6 +820,136 @@ const TEXTURES = [
     },
   },
 ];
+
+// ---------- תבניות חגיגיות להזמנות ----------
+// קווים דקים, הרבה מקום לבן וקישוט קטן. מתאימות לחתונה, בר מצווה, ברית וכרטיסים נלווים.
+const FONTS_E = ['Bellefair', 'David Libre', 'David Libre'];
+const COLORS_E = [P.dark, P.brown, P.rust];
+// בהזמנה יש הרבה שורות (נוסח, תאריך, שעות), אז הכותרת והשורה התחתונה רחוקות יותר מהמרכז מאשר בברכה
+function eventBlock(cx, cy, width, ts, w, h) {
+  const b = textBlock(cx, cy, width, ts, FONTS_E, COLORS_E);
+  const spread = isCompact(w, h) ? 1.15 : 1.7;
+  b.title.y = cy - 210 * ts * spread;
+  b.sign.y = cy + 220 * ts * spread;
+  return b;
+}
+const ellipse = (cx, cy, rx, ry, deg, fill) =>
+  `<ellipse cx="${n(cx)}" cy="${n(cy)}" rx="${n(rx)}" ry="${n(ry)}" transform="rotate(${n(deg)} ${n(cx)} ${n(cy)})" fill="${fill}"/>`;
+// קישוט קטן באמצע: שני קווים ויהלום ביניהם
+function ornament(cx, cy, k, len = 150) {
+  return line(cx - len * k, cy, cx - 34 * k, cy, P.brown, 2.5 * k) + line(cx + 34 * k, cy, cx + len * k, cy, P.brown, 2.5 * k) +
+    `<rect x="${n(cx - 13 * k)}" y="${n(cy - 13 * k)}" width="${n(26 * k)}" height="${n(26 * k)}" transform="rotate(45 ${n(cx)} ${n(cy)})" fill="${P.orange}"/>`;
+}
+
+TEMPLATES.push({
+  id: 'double-frame',
+  name: 'מסגרת כפולה',
+  bg: P.cream,
+  shapes(w, h) {
+    const k = scaleOf(w, h);
+    const m1 = 55 * k, m2 = 85 * k, c = 70 * k;
+    let s = `<rect x="${n(m1)}" y="${n(m1)}" width="${n(w - 2 * m1)}" height="${n(h - 2 * m1)}" fill="none" stroke="${P.brown}" stroke-width="${n(3 * k)}"/>`;
+    // מסגרת פנימית עם פינות קעורות
+    const L = m2, R = w - m2, T = m2, B = h - m2;
+    s += `<path d="M ${n(L + c)} ${n(T)} H ${n(R - c)} A ${n(c)} ${n(c)} 0 0 0 ${n(R)} ${n(T + c)} V ${n(B - c)} A ${n(c)} ${n(c)} 0 0 0 ${n(R - c)} ${n(B)} ` +
+      `H ${n(L + c)} A ${n(c)} ${n(c)} 0 0 0 ${n(L)} ${n(B - c)} V ${n(T + c)} A ${n(c)} ${n(c)} 0 0 0 ${n(L + c)} ${n(T)} Z" fill="none" stroke="${P.orange}" stroke-width="${n(2.5 * k)}"/>`;
+    for (const [x, y] of [[L, T], [R, T], [L, B], [R, B]]) s += circle(x, y, 9 * k, P.orange);
+    const oy = isCompact(w, h) ? 150 * k : 190 * k;
+    s += ornament(w / 2, oy, k) + ornament(w / 2, h - oy, k);
+    return s;
+  },
+  text(w, h) {
+    const k = scaleOf(w, h);
+    const ts = isLandscape(w, h) ? k * 0.85 : k;
+    return eventBlock(w / 2, h / 2 + 10 * k, w - 320 * k, ts, w, h);
+  },
+});
+
+TEMPLATES.push({
+  id: 'arch-window',
+  name: 'חלון קשת',
+  bg: P.cream,
+  shapes(w, h) {
+    const k = scaleOf(w, h);
+    const m = 90 * k;
+    const aw = Math.min(w - 2 * m, (h - 2 * m) * 0.78), x0 = (w - aw) / 2;
+    const arch = (inset, col, sw) => {
+      const r = aw / 2 - inset, l = x0 + inset, rr = x0 + aw - inset, top = m + inset, bot = h - m - inset;
+      return `<path d="M ${n(l)} ${n(bot)} V ${n(top + r)} A ${n(r)} ${n(r)} 0 0 1 ${n(rr)} ${n(top + r)} V ${n(bot)} Z" fill="none" stroke="${col}" stroke-width="${n(sw)}"/>`;
+    };
+    let s = arch(0, P.brown, 3 * k) + arch(22 * k, P.orange, 2 * k);
+    s += circle(w / 2, m + 70 * k, 10 * k, P.orange) + circle(w / 2 - 34 * k, m + 84 * k, 5 * k, P.peach) + circle(w / 2 + 34 * k, m + 84 * k, 5 * k, P.peach);
+    s += line(w / 2 - 110 * k, h - m - 70 * k, w / 2 + 110 * k, h - m - 70 * k, P.peach, 3 * k);
+    return s;
+  },
+  text(w, h) {
+    const k = scaleOf(w, h);
+    const m = 90 * k;
+    const aw = Math.min(w - 2 * m, (h - 2 * m) * 0.78);
+    const top = m + aw / 2, bottom = h - m - 70 * k;
+    const ts = isLandscape(w, h) ? k * 0.75 : isCompact(w, h) ? k * 0.85 : k;
+    return eventBlock(w / 2, (top + bottom) / 2 + 10 * k, aw * 0.8, ts, w, h);
+  },
+});
+
+TEMPLATES.push({
+  id: 'fine-corners',
+  name: 'פינות עדינות',
+  bg: P.cream,
+  shapes(w, h) {
+    const k = scaleOf(w, h);
+    let s = '';
+    const arcs = [[150, P.orange, 3], [185, P.brown, 1.8], [215, P.peach, 5], [300, P.brown, 1.5]];
+    for (const [r0, col, sw] of arcs) {
+      const r = r0 * k;
+      // למעלה משמאל ולמטה מימין, כדי שהפינה הימנית העליונה תישאר פנויה (שם כותבים בס"ד)
+      s += `<path d="M 0 ${n(r)} A ${n(r)} ${n(r)} 0 0 0 ${n(r)} 0" fill="none" stroke="${col}" stroke-width="${n(sw * k)}"/>`;
+      s += `<path d="M ${n(w - r)} ${n(h)} A ${n(r)} ${n(r)} 0 0 1 ${n(w)} ${n(h - r)}" fill="none" stroke="${col}" stroke-width="${n(sw * k)}"/>`;
+    }
+    const d = 255 * k / Math.SQRT2;
+    s += circle(d, d, 9 * k, P.orange) + circle(w - d, h - d, 9 * k, P.orange);
+    s += circle(340 * k, 26 * k, 5 * k, P.brown) + circle(w - 340 * k, h - 26 * k, 5 * k, P.brown);
+    return s;
+  },
+  text(w, h) {
+    const k = scaleOf(w, h);
+    const ts = isCompact(w, h) ? k * 0.85 : k;
+    return eventBlock(w / 2, h / 2 + 10 * k, w * 0.7, ts, w, h);
+  },
+});
+
+TEMPLATES.push({
+  id: 'branch',
+  name: 'ענף',
+  bg: P.cream,
+  shapes(w, h) {
+    const k = scaleOf(w, h);
+    // ענף מעוקל עם עלים לאורכו. dir = 1 מתעקל למעלה, -1 למטה
+    const branch = (x1, x2, y, bend, dir, sc) => {
+      const cx = (x1 + x2) / 2, cy = y - bend * dir;
+      let s = `<path d="M ${n(x1)} ${n(y)} Q ${n(cx)} ${n(cy)} ${n(x2)} ${n(y)}" fill="none" stroke="${P.brown}" stroke-width="${n(3 * k * sc)}" stroke-linecap="round"/>`;
+      const N = 9;
+      for (let i = 1; i < N; i++) {
+        const t = i / N, u = 1 - t;
+        const px = u * u * x1 + 2 * u * t * cx + t * t * x2, py = u * u * y + 2 * u * t * cy + t * t * y;
+        const tx = 2 * u * (cx - x1) + 2 * t * (x2 - cx), ty = 2 * u * (cy - y) + 2 * t * (y - cy);
+        const ang = Math.atan2(ty, tx) * 180 / Math.PI;
+        const side = i % 2 ? 1 : -1, len = (46 - Math.abs(t - 0.5) * 30) * k * sc;
+        const a = ang + side * 40, rad = a * Math.PI / 180;
+        s += ellipse(px + Math.cos(rad) * len * 0.55, py + Math.sin(rad) * len * 0.55, len * 0.55, len * 0.2, a, i % 3 ? P.peach : P.orange);
+      }
+      s += circle(x1 + (x2 - x1) * 0.5, cy + (y - cy) * 0.5 - 18 * k * sc * dir, 8 * k * sc, P.rust);
+      return s;
+    };
+    const top = isCompact(w, h) ? 150 * k : 210 * k;
+    return branch(w * 0.2, w * 0.8, top, 70 * k, 1, 1) + branch(w * 0.34, w * 0.66, h - top * 0.75, 35 * k, -1, 0.65);
+  },
+  text(w, h) {
+    const k = scaleOf(w, h);
+    const ts = isLandscape(w, h) ? k * 0.8 : isCompact(w, h) ? k * 0.85 : k;
+    return eventBlock(w / 2, h * 0.53, w * 0.72, ts, w, h);
+  },
+});
 
 const LAYERS = [
   ...TEMPLATES.map(t => ({ ...t, group: 'tpl' })),

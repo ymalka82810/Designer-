@@ -46,6 +46,34 @@ async function sideCanvas(d, s, scale = 3, bleed = bleedOf(d), round = true, deg
   }
   return deg ? rotateCanvas(canvas, deg) : canvas;
 }
+// שכבת הזהב לבית הדפוס: דף לבן, ועליו רק הטקסט שמוטבע בזהב, בשחור, באותו מקום ובאותו גודל כמו בכרטיס
+async function foilCanvas(d, s, scale = 3, bleed = bleedOf(d)) {
+  await fontsReady([d]);
+  const { w: W, h: H } = sizeOf(d);
+  const b = bleed;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round((W + 2 * b) * scale);
+  canvas.height = Math.round((H + 2 * b) * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.scale(scale, scale);
+  ctx.translate(b, b);
+  const fk = fitOf(s);
+  if (fk !== 1) { ctx.translate(W / 2 * (1 - fk), H / 2 * (1 - fk)); ctx.scale(fk, fk); }
+  ctx.textBaseline = 'alphabetic';
+  ctx.direction = 'rtl';
+  ctx.fillStyle = '#000000';
+  for (const key of fieldKeys(s)) {
+    if (!foilOn(d, s, key)) continue;
+    const st = fieldStyle(d, s, key);
+    ctx.textAlign = st.align;
+    ctx.font = cssFont(st.font, st.size);
+    for (const ln of layoutText(s.fields[key].text, st)) if (ln.text) ctx.fillText(ln.text, st.x, ln.y);
+  }
+  return canvas;
+}
+const hasFoil = (d, s) => !!d.foil && !s.panels && fieldKeys(s).some(k => foilOn(d, s, k) && s.fields[k].text.trim());
 // מסובבים ברבע סיבוב (לכרטיס שמונח על הדף לרוחב)
 function rotateCanvas(canvas, deg) {
   const c2 = document.createElement('canvas');
@@ -376,13 +404,14 @@ function cropMarksSvg(m) {
 // תמונות הדפסה: JPEG (מהיר לקידוד וקטן), וכרטיסים זהים מוכנים פעם אחת בלבד
 async function printImages(pages, quality = 0.92) {
   const cache = new Map();
-  const sk = it => JSON.stringify(it.s, (k, v) => (k === 'd' ? undefined : v)) + it.deg + it.bleed + it.round + (it.d ? sizeOf(it.d).w : '');
+  const sk = it => JSON.stringify(it.s, (k, v) => (k === 'd' ? undefined : v)) + it.deg + it.bleed + it.round + (it.d ? sizeOf(it.d).w : '') + (it.foil ? 'foil' : '');
   const total = new Set(pages.flatMap(p => p.items.map(sk))).size;
   for (const p of pages) for (const it of p.items) {
     const key = sk(it);
     if (!cache.has(key)) {
       progress(cache.size + 1, total);
-      const canvas = await sideCanvas(it.d || out(), it.s, PRINT_SCALE, it.bleed * 10, it.round, it.deg);
+      const canvas = it.foil ? await foilCanvas(it.d || out(), it.s, PRINT_SCALE, it.bleed * 10)
+        : await sideCanvas(it.d || out(), it.s, PRINT_SCALE, it.bleed * 10, it.round, it.deg);
       const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', quality));
       canvas.width = canvas.height = 0; // משחררים זיכרון
       cache.set(key, { blob, w: Math.round(it.deg ? it.h : it.w), id: cache.size });
@@ -526,8 +555,12 @@ function shopPlan() {
   const [w, h] = sizeOf(D).mm.map(v => v + 2 * bm);
   const pw = w + 2 * SHOP_MARGIN, ph = h + 2 * SHOP_MARGIN;
   const pages = [];
-  for (const c of printCards()) for (const key of sidesOf(D, c))
-    pages.push({ w: pw, h: ph, items: [{ s: c.sides[key], x: SHOP_MARGIN, y: SHOP_MARGIN, w, h, deg: 0, bleed: bm, round: false }], marks: shopMarks(pw, ph, bm) });
+  for (const c of printCards()) for (const key of sidesOf(D, c)) {
+    const s = c.sides[key];
+    pages.push({ w: pw, h: ph, items: [{ s, x: SHOP_MARGIN, y: SHOP_MARGIN, w, h, deg: 0, bleed: bm, round: false }], marks: shopMarks(pw, ph, bm) });
+    // הטבעת זהב: אחרי הצד בא עמוד באותו גודל עם שכבת הזהב בלבד
+    if (hasFoil(D, s)) pages.push({ w: pw, h: ph, foil: true, items: [{ s, x: SHOP_MARGIN, y: SHOP_MARGIN, w, h, deg: 0, bleed: bm, round: false, foil: true }], marks: shopMarks(pw, ph, bm) });
+  }
   return pages;
 }
 async function downloadShopPdf() {
@@ -538,7 +571,9 @@ async function downloadShopPdf() {
   const [w, h] = sizeOf(out()).mm;
   const bm = shopBleedMm(state);
   saveFile(pdf, `print-shop-${w}x${h}mm-bleed${bm}mm.pdf`);
-  toast(`הקובץ לבית הדפוס ירד: ${pages.length} ${pages.length === 1 ? 'עמוד' : 'עמודים'}, ${w}×${h} מ"מ, גלישה ${bm} מ"מ מכל צד וסימני חיתוך`, 6000);
+  const foils = pages.filter(p => p.foil).length;
+  toast(`הקובץ לבית הדפוס ירד: ${pages.length} ${pages.length === 1 ? 'עמוד' : 'עמודים'}, ${w}×${h} מ"מ, גלישה ${bm} מ"מ מכל צד וסימני חיתוך` +
+    (foils ? `. ${foils} מהעמודים הם שכבת זהב (שחור = זהב), כל אחד אחרי הצד שלו` : ''), 6000);
 }
 
 // ---------- בדיקה לפני הדפסה ----------

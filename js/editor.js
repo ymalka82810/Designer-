@@ -258,6 +258,13 @@ function buildSelects() {
         if (front[key].text === oldKind.texts[i]) front[key].text = kind.texts[i];
       });
     }
+    // עיצוב חדש שעוד לא נגעו בו (ההצעה הראשונה) מקבל עיצוב חגיגי כשעוברים להזמנה, ולהפך
+    const fresh = suggestion && suggestion.key === `${state.id}|0|front` && state.cards.length === 1 && !state.saved;
+    if (fresh && recipesFor(kind.id) !== recipesFor(oldKind.id)) {
+      const pool = recipesFor(kind.id);
+      applyRecipe(state, state.cards[0].sides.front, pool[Math.floor(Math.random() * pool.length)]);
+      if (!recipesFor(kind.id).some(r => r.palette)) delete state.palette;
+    }
     state.kind = kind.id;
     state.size = kind.size;
     // חד צדדי או דו צדדי לפי הסוג, רק כשאין עדיין כלום בגב
@@ -923,9 +930,32 @@ const RECIPES = [
   { layers: ['sketch-center', 'cornerlines'], fonts: SERIF },
   { layers: ['scatter'], fonts: HAND },
 ];
+// הזמנות לאירועים וכרטיסים נלווים: התבניות החגיגיות, עם גופנים מכובדים ופלטה מתאימה
+const FESTIVE = ['Bellefair', 'David Libre', 'David Libre'];
+const EVENT_RECIPES = [
+  { layers: ['double-frame'], fonts: FESTIVE, palette: 'ivory' },
+  { layers: ['arch-window'], fonts: FESTIVE, palette: 'ivory' },
+  { layers: ['fine-corners'], fonts: FESTIVE, palette: 'navy' },
+  { layers: ['branch'], fonts: FESTIVE, palette: 'sage' },
+  { layers: ['branch', 'fine-corners'], fonts: ['Frank Ruhl Libre', 'David Libre', 'Bellefair'], palette: 'ivory' },
+  { layers: ['double-frame'], fonts: ['Frank Ruhl Libre', 'Frank Ruhl Libre', 'Bellefair'], palette: 'navy' },
+  { layers: ['arches'], fonts: FESTIVE, palette: 'gold' },
+];
+const EVENT_KINDS = ['invite', 'menu', 'table', 'place'];
+const recipesFor = kind => (EVENT_KINDS.includes(kind) ? EVENT_RECIPES : RECIPES);
+// מלבישים את הצד במתכון: תבניות, גופנים, ופלטה אם יש למתכון פלטה משלו
+function applyRecipe(d, s, r) {
+  s.layers = r.layers.slice();
+  s.rot = {};
+  s.seed = 0; // הצבעים כפי שתוכננו בתבנית
+  s.color = null;
+  FIELD_KEYS.forEach((key, i) => (s.fields[key].font = r.fonts[i] || null));
+  if (r.palette && !d.palColors) d.palette = r.palette;
+}
 // לגב: טקסטורה שקטה מאותה "משפחה" של הפנים (עיגולים או קווים)
 const FAMILY = { ripples: 'round', sunrise: 'round', arches: 'round', floating: 'round', hanging: 'round', frame: 'round',
-  grid: 'line', pinwheel: 'line', sketch: 'line', 'sketch-center': 'line', scatter: 'line' };
+  grid: 'line', pinwheel: 'line', sketch: 'line', 'sketch-center': 'line', scatter: 'line',
+  'double-frame': 'line', 'arch-window': 'round', 'fine-corners': 'round', branch: 'line' };
 const BACKS = { round: [['speckle'], ['cluster'], ['fadegrid']], line: [['fadelines'], ['cornerlines'], ['stripes']] };
 const familyOf = s => s.layers.map(id => FAMILY[id]).find(Boolean) || null;
 
@@ -946,7 +976,7 @@ function suggestionPool() {
   }
   // אם בגב כבר יש עיצוב, מציעים לפנים עיצוב מאותה משפחה
   const fam = familyOf(curCard().sides.back);
-  let pool = RECIPES.filter(r => !same(r.layers));
+  let pool = recipesFor(state.kind).filter(r => !same(r.layers));
   if (fam && sideKey === 'front') {
     const near = pool.filter(r => FAMILY[r.layers[0]] === fam);
     if (near.length) pool = near;
@@ -958,11 +988,7 @@ function suggestDesign() {
   const s = side();
   const pool = suggestionPool();
   const r = pool[Math.floor(Math.random() * pool.length)];
-  s.layers = r.layers.slice();
-  s.rot = {};
-  s.seed = 0; // הצבעים כפי שתוכננו בתבנית
-  s.color = null;
-  FIELD_KEYS.forEach((key, i) => (s.fields[key].font = r.fonts[i] || null));
+  applyRecipe(state, s, sideKey === 'front' ? r : { ...r, palette: null });
   suggestion = { key: suggestKey() };
   keepSuggestion = true;
   buildFields();

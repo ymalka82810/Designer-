@@ -10,6 +10,7 @@ const isExtra = key => !FIELD_KEYS.includes(key);
 const baseKeyOf = (s, key) => FIELD_KEYS.includes(key) ? key : (s.fields[key].type === 'title' ? 'title' : 'body');
 function fieldLabel(s, key) {
   if (!isExtra(key)) return FIELD_NAMES[key];
+  if (s.fields[key].label) return s.fields[key].label; // שדה שנוצר במילוי המהיר (למשל "הורים מימין")
   const type = s.fields[key].type;
   const n = fieldKeys(s).filter(k => isExtra(k) && s.fields[k].type === type).indexOf(key) + 2;
   return (type === 'title' ? 'כותרת ' : 'טקסט ') + n;
@@ -243,14 +244,28 @@ function rawFieldStyle(d, s, key) {
   const block = tb.title;
   const align = s.align || 'center';
   const x = ox + (align === 'right' ? block.x + block.w / 2 : align === 'left' ? block.x - block.w / 2 : base.x);
-  return {
-    font: f.font || base.font,
-    // טקסט לא יורד מתחת ל-2.4 מ"מ (כ-7 נקודות), אחרת בכרטיס קטן (כרטיס ביקור, סימנייה) הוא יוצא לא קריא בהדפסה
-    size: Math.round(Math.max(base.size, MIN_BASE_TEXT) * (f.scale || 1)),
-    color: palColor(d, s.color || base.color),
-    x: x + (f.dx || 0), y: base.y + (s.textDy || 0) * h * TEXT_STEP + (f.dy || 0), w: base.w, align,
-  };
+  // טקסט לא יורד מתחת ל-2.4 מ"מ (כ-7 נקודות), אחרת בכרטיס קטן (כרטיס ביקור, סימנייה) הוא יוצא לא קריא בהדפסה
+  const size = Math.round(Math.max(base.size, MIN_BASE_TEXT) * (f.scale || 1));
+  const color = foilOn(d, s, key) ? FOIL_COLOR : palColor(d, s.color || base.color);
+  const font = f.font || base.font;
+  const y = base.y + (s.textDy || 0) * h * TEXT_STEP + (f.dy || 0);
+  // שני טורים זה לצד זה (שמות ההורים בהזמנה): כל טור בחצי מרוחב הטקסט, ממורכז בחצי שלו
+  if (f.col === 'r' || f.col === 'l') {
+    const cx = ox + block.x + (f.col === 'r' ? 1 : -1) * block.w * 0.26;
+    return { font, size, color, x: cx + (f.dx || 0), y, w: block.w * 0.48, align: 'center' };
+  }
+  // בפינה הימנית העליונה (למשל בס"ד), קטן ובצד, לא זז עם שאר הטקסט
+  if (f.col === 'corner') {
+    const m = Math.max(115 * scaleOf(w, h), typeof safeEdgeOf === 'function' ? safeEdgeOf(d) : 30);
+    return { font, size, color, x: ox + w - m + (f.dx || 0), y: m + size * 0.9 + (f.dy || 0), w: w * 0.3, align: 'right' };
+  }
+  return { font, size, color, x: x + (f.dx || 0), y, w: base.w, align };
 }
+// הטבעת זהב (d.foil): 'title' = הכותרות, 'text' = כל הטקסט. במסך ובהדפסה בבית הם בצבע זהב,
+// ובקובץ לבית דפוס נוסף אחרי כל צד עמוד "שכבת זהב" בשחור, כמו שבתי דפוס מבקשים להטבעה
+const FOIL_COLOR = '#B8923E';
+const FOILS = [[null, 'בלי'], ['title', 'הכותרות'], ['text', 'כל הטקסט']];
+const foilOn = (d, s, key) => !!d.foil && (d.foil === 'text' || (s.fields[key] && baseKeyOf(s, key) === 'title'));
 const MIN_BASE_TEXT = 24;
 
 // ---------- טקסט שמתאים את עצמו ----------

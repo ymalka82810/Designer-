@@ -50,29 +50,113 @@ const WEEKDAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמיש�
 
 // ---------- מילוי מהיר לפי סוג הכרטיס ----------
 // טופס קטן שממלא את הטקסטים של הכרטיס. הטקסט נשאר רגיל, ואפשר לשנות אותו אחר כך בשדות.
+// סוגי אירועים להזמנה: נוסח הפתיחה (עם הורים מזמינים או בלי), כותרת קבועה כשאין בה שמות, ושמות לשתי השעות
+const EVENTS = [
+  { id: 'wedding', name: 'חתונה', open: p => p ? 'בשמחה רבה ובהודיה לה׳\nאנו מתכבדים להזמינכם\nלשמחת נישואי ילדינו' : 'בשמחה רבה\nאנו שמחים להזמינכם\nלחגוג איתנו את חתונתנו', t1: 'קבלת פנים', t2: 'חופה וקידושין' },
+  { id: 'engage', name: 'אירוסין', open: p => p ? 'בשמחה רבה\nאנו מתכבדים להזמינכם\nלשמחת אירוסי ילדינו' : 'בשמחה רבה\nאנו שמחים להזמינכם\nלשמחת האירוסין שלנו', t1: 'קבלת פנים', t2: 'תחילת הטקס' },
+  { id: 'bar', name: 'בר מצווה', open: () => 'בשמחה ובהודיה לה׳\nאנו מזמינים אתכם\nלשמחת בר המצווה של בננו', t1: 'קבלת פנים', t2: 'תחילת הטקס' },
+  { id: 'bat', name: 'בת מצווה', open: () => 'בשמחה ובהודיה לה׳\nאנו מזמינים אתכם\nלשמחת בת המצווה של בתנו', t1: 'קבלת פנים', t2: 'תחילת הטקס' },
+  { id: 'brit', name: 'ברית', title: 'ברית מילה', open: () => 'בשמחה ובהודיה לה׳\nאנו מזמינים אתכם\nלהשתתף בברית המילה של בננו', t1: 'קבלת פנים', t2: 'הברית' },
+  { id: 'simchat-bat', name: 'שמחת בת', title: 'שמחת בת', open: () => 'בשמחה ובהודיה לה׳\nאנו מזמינים אתכם\nלשמחת הולדת בתנו', t1: 'קבלת פנים', t2: 'תחילת הטקס' },
+  { id: 'henna', name: 'חינה', open: () => 'בשמחה רבה\nאנו מזמינים אתכם\nלערב החינה', t1: 'קבלת פנים', t2: 'תחילת הטקס' },
+  { id: 'sheva', name: 'שבע ברכות', title: 'שבע ברכות', open: () => 'נשמח לראותכם\nבסעודת שבע ברכות\nלכבוד החתן והכלה', t1: 'בשעה', t2: 'ברכות' },
+  { id: 'birthday', name: 'יום הולדת', open: () => 'מזמינים אתכם\nלחגוג איתנו יום הולדת', t1: 'בשעה', t2: 'הפתעה' },
+  { id: 'other', name: 'אחר', open: null, t1: 'בשעה', t2: 'שעה נוספת' },
+];
+const eventOf = id => EVENTS.find(e => e.id === id) || EVENTS[EVENTS.length - 1];
+
+// התאריך העברי מתחלף בשקיעה: אירוע בערב, אחרי השקיעה, כבר שייך לתאריך העברי של מחר ("אור ל...")
+function eventDateLines(v) {
+  const lines = [];
+  if (!v.date) return lines;
+  const d = new Date(v.date + 'T12:00');
+  let heb = '';
+  if (v.heb) {
+    if (v.night) { const next = new Date(d); next.setDate(d.getDate() + 1); heb = `אור ל${hebrewDate(next)}`; }
+    else heb = hebrewDate(d);
+  }
+  lines.push(`ביום ${WEEKDAYS[d.getDay()]}${heb ? `, ${heb}` : ''}`);
+  lines.push(`${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`);
+  return lines;
+}
+function eventTimeLines(v, ev) {
+  if (v.time && v.time2) return [`${ev.t1}: ${v.time}`, `${ev.t2}: ${v.time2}`];
+  const t = v.time || v.time2;
+  return t ? [`בשעה ${t}`] : [];
+}
+
+// שדות נוספים שהמילוי המהיר מנהל בעצמו: שמות ההורים בשני טורים, ובס"ד בפינה
+const PARENT_KEYS = ['par1', 'par2'];
+function setExtraField(s, key, text, props) {
+  if (!text) { delete s.fields[key]; return; }
+  const f = s.fields[key] || (s.fields[key] = { text: '', font: null, scale: 1, type: 'body', ...props });
+  f.text = text;
+}
+// טורי ההורים יושבים מעל הכותרת. השורה הראשונה שלהם נמצאת בגובה אחיד, גם כשבאחד הטורים יש יותר שורות
+function placeParents(d, s) {
+  const keys = PARENT_KEYS.filter(k => s.fields[k]);
+  if (!keys.length) return;
+  for (const k of keys) s.fields[k].dy = 0;
+  const t = fieldStyle(d, s, 'title');
+  const tl = layoutText(s.fields.title.text, t).filter(l => l.text);
+  const titleTop = (tl.length ? tl[0].y : t.y) - t.size * 0.95;
+  const st = fieldStyle(d, s, keys[0]);
+  const count = k => layoutText(s.fields[k].text, fieldStyle(d, s, k)).filter(l => l.text).length;
+  const rows = Math.max(...keys.map(count));
+  const lh = st.size * LINE_HEIGHT;
+  // קו הבסיס של השורה הראשונה, משותף לשני הטורים, כך שהשורה האחרונה נגמרת קצת מעל הכותרת
+  const first = Math.max(st.size * 1.6, titleTop - st.size * 0.7 - (rows - 1) * lh);
+  for (const k of keys) {
+    const fs = fieldStyle(d, s, k);
+    const want = first + (count(k) - 1) * lh / 2 - fs.size * 0.35; // layoutText ממרכז את השורות סביב y
+    s.fields[k].dy = s.fields[k].dy0 = Math.round(want - fs.y);
+  }
+}
+
+// טופס קטן שממלא את הטקסטים של הכרטיס. הטקסט נשאר רגיל, ואפשר לשנות אותו אחר כך בשדות.
 const QUICK_FORMS = {
   invite: {
     title: 'פרטי האירוע',
     fields: [
+      { id: 'event', label: 'סוג האירוע', type: 'choice', options: EVENTS.map(e => [e.id, e.name]), def: 'wedding' },
+      { id: 'names', label: 'בעלי השמחה', type: 'text', ph: 'נועה ויונתן' },
+      { id: 'par1', label: 'הורים (בצד ימין)', type: 'text', ph: 'שרה ויוסף כהן' },
+      { id: 'par2', label: 'הורים (בצד שמאל)', type: 'text', ph: 'רחל ודוד לוי' },
       { id: 'date', label: 'תאריך', type: 'date' },
-      { id: 'time', label: 'שעה', type: 'time' },
+      { id: 'time', label: 'שעה (קבלת פנים)', type: 'time' },
+      { id: 'time2', label: 'שעה שנייה (חופה, טקס)', type: 'time' },
       { id: 'place', label: 'מקום', type: 'text', ph: 'אולם הגפן, רחוב הדקל 5, ירושלים' },
       { id: 'heb', label: 'להוסיף תאריך עברי', type: 'check', on: true },
+      { id: 'night', label: 'האירוע אחרי השקיעה (התאריך העברי של הלילה)', type: 'check', on: false },
+      { id: 'bsd', label: 'בס״ד בפינה', type: 'check', on: false },
     ],
-    apply(v, f) {
-      const lines = [];
-      if (v.date) {
-        const d = new Date(v.date + 'T12:00');
-        const heb = v.heb ? hebrewDate(d) : '';
-        lines.push(`ביום ${WEEKDAYS[d.getDay()]}${heb ? `, ${heb}` : ''}`);
-        lines.push(`${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}${v.time ? `, בשעה ${v.time}` : ''}`);
-      } else if (v.time) lines.push(`בשעה ${v.time}`);
-      if (!lines.length && !v.place) return false;
-      // שורת הפתיחה של ההזמנה נשארת, ופרטי האירוע באים אחריה
-      const first = (f.body.text.split('\n')[0] || '').trim();
-      const keepFirst = first && !/^ביום |^\d|^בשעה /.test(first) ? [first] : [];
-      if (lines.length) f.body.text = [...keepFirst, ...lines].join('\n');
+    apply(v, f, card) {
+      const s = card.sides.front;
+      const ev = eventOf(v.event);
+      const both = !!(v.par1 && v.par2);
+      const lines = [...eventDateLines(v), ...eventTimeLines(v, ev)];
+      const any = lines.length || v.place || v.names || v.par1 || v.par2 || ev.open;
+      if (!any) return false;
+      let body;
+      if (ev.open) {
+        body = [ev.open(!!(v.par1 || v.par2)), ...(ev.title && v.names ? [v.names] : []), '', ...lines];
+        if (v.par1 && !both) body.push('', v.par1);
+        if (v.par2 && !both) body.push('', v.par2);
+        while (body[body.length - 1] === '') body.pop();
+        f.body.text = body.join('\n');
+      } else if (lines.length) {
+        // "אחר": שורת הפתיחה שכתבו נשארת, ופרטי האירוע באים אחריה
+        const first = (f.body.text.split('\n')[0] || '').trim();
+        const keepFirst = first && !/^ביום |^\d|^בשעה /.test(first) ? [first] : [];
+        f.body.text = [...keepFirst, ...lines].join('\n');
+      }
+      if (ev.title) f.title.text = ev.title;
+      else if (v.names) f.title.text = v.names;
       if (v.place) f.sign.text = v.place;
+      setExtraField(s, 'par1', both ? v.par1 : '', { col: 'r', label: 'הורים מימין' });
+      setExtraField(s, 'par2', both ? v.par2 : '', { col: 'l', label: 'הורים משמאל' });
+      if (both) placeParents(state, s);
+      setExtraField(s, 'bsd', v.bsd ? 'בס״ד' : '', { col: 'corner', scale: 0.55, label: 'בס״ד' });
       return true;
     },
   },
@@ -109,14 +193,20 @@ function buildQuickFill() {
   const form = QUICK_FORMS[state.kind];
   box.hidden = !form || sideKey !== 'front';
   if (box.hidden) { box.innerHTML = ''; return; }
-  const v = quickValues[state.id] || (quickValues[state.id] = Object.fromEntries(form.fields.map(x => [x.id, x.type === 'check' ? !!x.on : ''])));
+  const v = quickValues[state.id] || (quickValues[state.id] = Object.fromEntries(form.fields.map(x => [x.id, x.type === 'check' ? !!x.on : x.def || ''])));
   box.innerHTML = `<details class="quick"${box.dataset.open === '1' ? ' open' : ''}><summary>${form.title}: מילוי מהיר</summary>
-    <div class="quick-grid">${form.fields.map(x => x.type === 'check'
+    <div class="quick-grid">${form.fields.map(x => x.type === 'choice'
+      ? `<div class="quick-choice"><span>${x.label}</span><div class="chips">${x.options.map(([id, l]) => `<button type="button" class="chip${v[x.id] === id ? ' active' : ''}" data-qc="${x.id}" data-v="${id}">${l}</button>`).join('')}</div></div>`
+      : x.type === 'check'
       ? `<label class="quick-check"><input type="checkbox" data-q="${x.id}"${v[x.id] ? ' checked' : ''}> ${x.label}</label>`
       : `<label>${x.label}<input type="${x.type}" data-q="${x.id}" value="${escapeXml(v[x.id] || '')}" placeholder="${escapeXml(x.ph || '')}"></label>`).join('')}</div>
     <button class="btn btn-main btn-inline" id="quickApply">מילוי הכרטיס</button>
     <p class="hint-small">${state.cards.length > 1 ? 'ממלא את הכרטיס הנוכחי. ' : ''}אפשר לשנות את הטקסט אחר כך בשדות שלמטה.</p></details>`;
   box.querySelector('details').ontoggle = e => (box.dataset.open = e.target.open ? '1' : '');
+  for (const b of box.querySelectorAll('[data-qc]')) b.onclick = () => {
+    v[b.dataset.qc] = b.dataset.v;
+    box.querySelectorAll(`[data-qc="${b.dataset.qc}"]`).forEach(x => x.classList.toggle('active', x === b));
+  };
   for (const inp of box.querySelectorAll('[data-q]')) inp.oninput = inp.onchange = () => (v[inp.dataset.q] = inp.type === 'checkbox' ? inp.checked : inp.value.trim());
   box.querySelector('#quickApply').onclick = () => {
     const card = curCard();
@@ -262,4 +352,79 @@ function openNameList() {
     toast(`נוצרו ${list.length} כרטיסים, אחד לכל שם. אפשר לחזור אחורה עם ↶`, 4000);
   };
   ta.focus();
+}
+
+// ---------- סט לאירוע ----------
+// מההזמנה יוצאים כרטיסים נלווים באותו עיצוב: אותן תבניות, גופנים, פלטה ופינות. כל אחד הוא עיצוב נפרד ב"העיצובים שלי".
+const SET_PARTS = [
+  { id: 'place', label: 'כרטיסי ישיבה', note: 'אחר כך: "סדרה מרשימת שמות" בכרטיס הזה' },
+  { id: 'table', label: 'מספרי שולחן', count: true },
+  { id: 'menu', label: 'תפריט' },
+  { id: 'thanks', label: 'כרטיס תודה' },
+];
+function matchingDesign(kindId, src, name) {
+  const d = newDesign(kindId);
+  const from = src.cards[0].sides.front;
+  const copyLook = s => {
+    s.layers = from.layers.slice();
+    s.rot = structuredClone(from.rot || {});
+    s.seed = from.seed || 0;
+    s.color = from.color || null;
+    if (from.items) s.items = structuredClone(from.items);
+    if (from.edits) s.edits = structuredClone(from.edits);
+    FIELD_KEYS.forEach(k => (s.fields[k].font = from.fields[k].font || null));
+  };
+  copyLook(d.cards[0].sides.front);
+  for (const k of ['palette', 'palColors', 'corners', 'foil']) if (src[k] != null) d[k] = structuredClone(src[k]);
+  d.name = name;
+  return { d, copyLook };
+}
+function openEventSet() {
+  const src = state;
+  const base = designName(src);
+  const body = openSheet('סט תואם לאירוע', `
+    <p class="hint-small">כל כרטיס נוצר כעיצוב נפרד ב"העיצובים שלי", באותו עיצוב כמו ההזמנה. אחר כך אפשר לשנות כל אחד מהם בנפרד.</p>
+    <div class="set-parts">${SET_PARTS.map(p => `<label class="quick-check"><input type="checkbox" data-part="${p.id}" checked> ${p.label}
+      ${p.count ? `<input id="setTables" class="set-count" type="number" inputmode="numeric" min="1" max="${MAX_CARDS}" value="10"> שולחנות` : ''}
+      ${p.note ? `<small class="hint-small">${p.note}</small>` : ''}</label>`).join('')}</div>
+    <div class="sheet-actions"><button id="setOk" class="btn btn-main">יצירת הסט</button></div>`);
+  body.querySelector('#setOk').onclick = () => {
+    const want = new Set([...body.querySelectorAll('[data-part]:checked')].map(x => x.dataset.part));
+    if (!want.size) return toast('לא נבחר אף כרטיס');
+    const tables = Math.min(MAX_CARDS, Math.max(1, Math.round(Number(body.querySelector('#setTables').value) || 1)));
+    const made = [];
+    if (want.has('place')) {
+      made.push(matchingDesign('place', src, `${base} · כרטיסי ישיבה`).d);
+    }
+    if (want.has('table')) {
+      const { d, copyLook } = matchingDesign('table', src, `${base} · מספרי שולחן`);
+      copyLook(d.cards[0].sides.back);
+      const one = d.cards[0];
+      d.cards = Array.from({ length: tables }, (_, i) => {
+        const c = structuredClone(one);
+        for (const side of ['front', 'back']) c.sides[side].fields.title.text = `שולחן ${i + 1}`;
+        return c;
+      });
+      made.push(d);
+    }
+    if (want.has('menu')) made.push(matchingDesign('menu', src, `${base} · תפריט`).d);
+    if (want.has('thanks')) made.push(matchingDesign('thanks', src, `${base} · תודה`).d);
+    for (const d of made) { d.saved = true; designs.unshift(d); }
+    closeSheet();
+    refreshGallery('mine', ...made);
+    toast(`נוצרו ${made.length} עיצובים תואמים ב"העיצובים שלי"`, 4000);
+  };
+}
+
+// ---------- הטבעת זהב ----------
+function buildFoil() {
+  const box = document.getElementById('foilBox');
+  if (!box) return;
+  const cur = state.foil || null;
+  box.innerHTML = FOILS.map(([id, l]) => `<button class="chip${cur === id ? ' active' : ''}" data-foil="${id || ''}">${l}</button>`).join('');
+  box.querySelectorAll('[data-foil]').forEach(b => (b.onclick = () => {
+    if (b.dataset.foil) state.foil = b.dataset.foil; else delete state.foil;
+    changed();
+  }));
+  document.getElementById('foilHint').hidden = !cur;
 }

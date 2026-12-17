@@ -7,6 +7,10 @@
 @font-face { font-family: 'Suez One'; src: url(fonts/SuezOne-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122; }
 @font-face { font-family: 'Amatic SC'; src: url(fonts/AmaticSC-hebrew.woff2) format('woff2'); font-weight: 700; unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
 @font-face { font-family: 'Amatic SC'; src: url(fonts/AmaticSC-latin.woff2) format('woff2'); font-weight: 700; unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: 'Bellefair'; src: url(fonts/Bellefair-hebrew.woff2) format('woff2'); unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+@font-face { font-family: 'Bellefair'; src: url(fonts/Bellefair-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: 'David Libre'; src: url(fonts/DavidLibre-hebrew.woff2) format('woff2'); unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+@font-face { font-family: 'David Libre'; src: url(fonts/DavidLibre-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122; }
 
 /* ====== צבעי האתר ====== */
 :root { --p-cream: #FBF3E6; --p-sand: #EFD9B8; --p-peach: #F2B27A; --p-orange: #D9822B; --p-rust: #B8592A; --p-brown: #8B5A3C; --p-dark: #4E3223; --cream: var(--p-cream); --sand: var(--p-sand); --peach: var(--p-peach); --orange: var(--p-orange); --rust: var(--p-rust); --brown: var(--p-brown); --dark: var(--p-dark); --bg: color-mix(in srgb, var(--p-cream) 60%, var(--p-sand)); --paper: color-mix(in srgb, var(--p-cream) 22%, #fff); --tint: color-mix(in srgb, var(--p-orange) 10%, var(--paper)); --sand-h: color-mix(in srgb, var(--p-sand) 82%, var(--p-brown)); --orange-h: color-mix(in srgb, var(--p-orange) 86%, #000); --placeholder: color-mix(in srgb, var(--p-brown) 55%, var(--paper)); --strong: var(--p-dark); --strong-h: var(--p-brown); --on-strong: #fff; --shade: var(--p-dark); --danger-bg: #F3D9CF; --danger-bg-h: #EBC3B3; --danger: #8A2E12; --shadow: 0 1px 2px color-mix(in srgb, var(--shade) 6%, transparent), 0 6px 20px color-mix(in srgb, var(--shade) 7%, transparent); --card-shadow: 0 12px 34px color-mix(in srgb, var(--shade) 25%, transparent); --card-k: 1; color-scheme: light; --ease: cubic-bezier(.2, .7, .3, 1); --line: color-mix(in srgb, var(--sand) 70%, transparent); --shadow-lift: 0 2px 4px color-mix(in srgb, var(--shade) 7%, transparent), 0 12px 30px color-mix(in srgb, var(--shade) 12%, transparent); --glow: 0 4px 14px color-mix(in srgb, var(--orange) 32%, transparent); }
@@ -2053,3 +2057,10 @@ body.desk-fit .panel .actions { flex-wrap: wrap; }
 .img-btns .btn { flex: 1 1 auto; }
 /* עובי של כרטיס עם פינות מעוגלות: שכבות דקות בצורת הכרטיס */
 .p3d-layer { position: absolute; inset: 0; display: block; background: #e3d7c4; backface-visibility: visible; }
+.quick-choice { grid-column: 1 / -1; display: grid; gap: 6px; font-size: 14px; color: var(--brown); }
+.quick-choice .chips { flex-wrap: wrap; }
+.set-parts { display: grid; gap: 10px; margin: 12px 0; }
+.set-parts label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px; }
+.set-parts small { flex-basis: 100%; margin: 0 26px 0 0; }
+.set-count { width: 4.5em; padding: 4px 8px; border-radius: 10px; border: 1px solid var(--line); font: inherit; }
+.set-parts input[type=checkbox], .quick-check input[type=checkbox] { accent-color: var(--orange); width: 18px; height: 18px; }
