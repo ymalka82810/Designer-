@@ -9,6 +9,8 @@ const BUILTIN_FONTS = [
   { name: 'Frank Ruhl Libre', label: 'פרנק רוהל (קלאסי)' },
   { name: 'Suez One', label: 'סואץ (כותרות)' },
   { name: 'Amatic SC', label: 'אמטיק (כתב יד)' },
+  { name: 'Bellefair', label: 'בלפייר (חגיגי ודק)' },
+  { name: 'David Libre', label: 'דוד (מכובד)' },
 ];
 
 // גופנים מקוריים שעוצבו במיוחד לאתר (עברית, אנגלית ומספרים).

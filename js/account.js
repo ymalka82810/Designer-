@@ -816,12 +816,8 @@ function updateAccountUi() {
 // עיצוב חדש לא נפתח ריק: הפנים מקבלים עיצוב מוכן מתוך הצירופים המתוכננים, ומתחת לכרטיס מוצע "הצעה אחרת"
 function dressNew() {
   const s = state.cards[0].sides.front;
-  const r = RECIPES[Math.floor(Math.random() * RECIPES.length)];
-  s.layers = r.layers.slice();
-  s.rot = {};
-  s.seed = 0;
-  s.color = null;
-  FIELD_KEYS.forEach((key, i) => (s.fields[key].font = r.fonts[i] || null));
+  const pool = recipesFor(state.kind);
+  applyRecipe(state, s, pool[Math.floor(Math.random() * pool.length)]);
   suggestion = { key: `${state.id}|0|front` };
 }
 

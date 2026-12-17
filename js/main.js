@@ -64,6 +64,7 @@ async function init() {
   cnt.onfocus = () => cnt.select();
   document.getElementById('applySeries').onclick = applyToSeries;
   document.getElementById('fromList').onclick = openNameList;
+  document.getElementById('eventSetBtn').onclick = openEventSet;
   document.getElementById('swapSides').onclick = openSwapSides;
   document.getElementById('shareDesign').onclick = () => openShareSheet(state);
   document.getElementById('commentsBtn').onclick = openComments;

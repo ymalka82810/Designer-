@@ -213,6 +213,8 @@ async function render() {
   const nameEl = document.getElementById('designName');
   if (document.activeElement !== nameEl) nameEl.value = state.name || '';
   document.querySelectorAll('.kind-chip').forEach(b => b.classList.toggle('active', b.dataset.id === state.kind));
+  document.getElementById('eventSetBox').hidden = state.kind !== 'invite' || !!sharedCtx;
+  buildFoil();
   document.querySelectorAll('.corner-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.c) === (state.corners || 0)));
   document.querySelectorAll('.side-btn').forEach(b => b.classList.toggle('active', b.dataset.side === sideKey));
   document.querySelectorAll('.faces-btn').forEach(b => b.classList.toggle('active', b.dataset.faces === (state.oneSided ? '1' : '2')));
