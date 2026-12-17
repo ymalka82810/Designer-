@@ -24,7 +24,8 @@ body.studio-open { overflow: hidden; }
 .sd-icon:disabled { opacity: .35; cursor: default; }
 .sd-body { flex: 1; min-height: 0; display: flex; }
 .sd-canvas {
-  flex: 1; min-width: 0; position: relative;
+  /* min-height 0 + overflow: בכרטיס צר וגבוה, הכרטיס לא ימתח את האזור וידחוף את הכלים מחוץ למסך */
+  flex: 1; min-width: 0; min-height: 0; overflow: hidden; position: relative;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
   padding: 14px;
   background:

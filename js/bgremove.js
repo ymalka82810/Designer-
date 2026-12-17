@@ -1,35 +1,37 @@
 // הסרת רקע חכמה: מודל בינה מלאכותית שרץ בדפדפן עצמו. בלי שרת, בלי מפתח ובלי תשלום.
-// המודל: BiRefNet lite (רישיון MIT), נטען דרך Transformers.js מ-Hugging Face בפעם הראשונה בלבד.
-// אחר כך הדפדפן שומר אותו אצלו, והסרת הרקע הבאה מתחילה מיד וגם בלי אינטרנט.
+// המודל: IS-Net (רישיון Apache-2.0), שמור באתר עצמו (models/isnet, כ-44MB). הספרייה שמריצה אותו
+// (Transformers.js) נטענת מ-jsdelivr. בפעם הראשונה הכול יורד, ואחר כך הדפדפן שומר אצלו.
 // התמונה עצמה לא יוצאת מהמכשיר.
+// קודם היה כאן BiRefNet: בלי כרטיס גרפי מתאים (רוב הטלפונים) הוא נכשל תמיד בחוסר זיכרון (std::bad_alloc).
 const SmartBg = (() => {
   const LIB = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js';
-  const MODEL = 'onnx-community/BiRefNet_lite-ONNX';
-  const SIZE_MB = { gpu: 115, cpu: 224 }; // גודל ההורדה החד פעמית
-  let loading = null, onProgress = null, gpuCheck = null;
+  const MODEL = 'isnet';
+  const DTYPE = 'uint8';
+  const SIZE_MB = 44; // גודל ההורדה החד פעמית
+  const base = () => new URL('models/', document.baseURI).href;
+  const fileUrl = f => base() + MODEL + '/' + f;
+  const MODEL_FILE = `onnx/model_${DTYPE}.onnx`;
+  let loading = null, onProgress = null;
 
-  // עם WebGPU (רוב הדפדפנים החדשים) המודל קטן ומהיר יותר
-  const hasGpu = () => (gpuCheck ||= (async () => {
-    try { return !!(navigator.gpu && (await navigator.gpu.requestAdapter())); } catch { return false; }
-  })());
-  const modelFile = gpu => `onnx/${gpu ? 'model_fp16' : 'model'}.onnx`;
-
-  // האם המודל כבר שמור בדפדפן (אז לא צריך לשאול לפני ההורדה)
+  // האם המודל כבר שמור בדפדפן
   async function isReady() {
     if (loading) return true;
-    try {
-      const c = await caches.open('transformers-cache');
-      return !!(await c.match(`https://huggingface.co/${MODEL}/resolve/main/${modelFile(await hasGpu())}`));
-    } catch { return false; }
+    try { return !!(await (await caches.open('transformers-cache')).match(fileUrl(MODEL_FILE))); } catch { return false; }
   }
-  async function downloadMb() { return SIZE_MB[(await hasGpu()) ? 'gpu' : 'cpu']; }
+  async function downloadMb() { return SIZE_MB; }
+
+  // שלב בתקלה: כדי לתת הודעה נכונה (רשת או זיכרון)
+  const stage = (where, fn) => fn().catch(e => { if (e && typeof e === 'object') e.stage ||= where; throw e; });
 
   function load() {
     if (loading) return loading;
     loading = (async () => {
       if (preloading) { if (onProgress) onProgress(preFrac); await preloading; } // לא מורידים פעמיים
-      const T = await import(LIB);
-      const gpu = await hasGpu();
+      const T = await stage('lib', () => import(LIB));
+      // המודל מגיע מהאתר עצמו, לא מ-Hugging Face
+      T.env.allowLocalModels = true;
+      T.env.allowRemoteModels = false;
+      T.env.localModelPath = base();
       const files = {};
       const progress_callback = p => {
         if (p.status !== 'progress' || !p.total) return;
@@ -38,18 +40,11 @@ const SmartBg = (() => {
         for (const [l, t] of Object.values(files)) { a += l; b += t; }
         if (onProgress) onProgress(a / b);
       };
-      const opts = { progress_callback };
-      let model;
-      try { model = await T.AutoModel.from_pretrained(MODEL, { ...opts, device: gpu ? 'webgpu' : 'wasm', dtype: gpu ? 'fp16' : 'fp32' }); }
-      catch (e) {
-        if (!gpu) throw e;
-        console.warn('WebGPU לא עבד, עוברים למעבד', e);
-        model = await T.AutoModel.from_pretrained(MODEL, { ...opts, device: 'wasm', dtype: 'fp32' });
-      }
-      const processor = await T.AutoProcessor.from_pretrained(MODEL);
+      const model = await stage('model', () => T.AutoModel.from_pretrained(MODEL, { progress_callback, device: 'wasm', dtype: DTYPE }));
+      const processor = await stage('model', () => T.AutoProcessor.from_pretrained(MODEL));
       return { T, model, processor };
     })();
-    loading.catch(() => (loading = null)); // אפשר לנסות שוב אחרי תקלה ברשת
+    loading.catch(() => (loading = null)); // אפשר לנסות שוב אחרי תקלה
     return loading;
   }
 
@@ -73,10 +68,12 @@ const SmartBg = (() => {
       if (progress) progress(1);
       const canvas = await toCanvas(src, 1400);
       const { width: w, height: h } = canvas;
-      const { pixel_values } = await processor(T.RawImage.fromCanvas(canvas));
-      const out = await model({ input_image: pixel_values });
-      const logits = out.output_image || Object.values(out)[0];
-      const mask = await T.RawImage.fromTensor(logits[0].sigmoid().mul(255).to('uint8')).resize(w, h);
+      const mask = await stage('run', async () => {
+        const { pixel_values } = await processor(T.RawImage.fromCanvas(canvas));
+        const out = await model({ input_image: pixel_values });
+        const prob = out.output_image || Object.values(out)[0]; // כבר בין 0 ל-1
+        return T.RawImage.fromTensor(prob[0].mul(255).to('uint8')).resize(w, h);
+      });
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       const im = ctx.getImageData(0, 0, w, h);
       const ch = mask.channels || 1;
@@ -111,9 +108,8 @@ const SmartBg = (() => {
     preloading = (async () => {
       if (await isReady()) return;
       const cache = await caches.open('transformers-cache');
-      const files = ['config.json', 'preprocessor_config.json', modelFile(await hasGpu())];
-      for (const f of files) {
-        const url = `https://huggingface.co/${MODEL}/resolve/main/${f}`;
+      for (const f of ['config.json', 'preprocessor_config.json', MODEL_FILE]) {
+        const url = fileUrl(f);
         if (await cache.match(url)) continue;
         const res = await fetch(url);
         if (!res.ok) throw new Error('preload ' + res.status);
@@ -134,11 +130,31 @@ const SmartBg = (() => {
     return preloading;
   }
 
+  // ניקוי ההורדה הישנה (BiRefNet, 115-224MB) שנשארה בזיכרון של הדפדפן
+  setTimeout(() => {
+    if (!window.caches) return;
+    caches.open('transformers-cache').then(async c => {
+      for (const r of await c.keys()) if (/BiRefNet/i.test(r.url)) await c.delete(r);
+    }).catch(() => {});
+  }, 8000);
+
   const api = { remove, isReady, confirmDownload, downloadMb, preload };
   return api;
 })();
 
-const BG_FAIL = 'לא הצלחתי להפעיל את הסרת הרקע. בדקו את החיבור לאינטרנט ונסו שוב';
+// הודעה ברורה לפי סוג התקלה. בסוף יש קוד קצר, כדי שאפשר יהיה לשלוח אותו ולדעת מה קרה
+function bgFailText(e) {
+  const msg = String((e && (e.message || e)) || '');
+  const memory = /bad_alloc|out of memory|memory access out of bounds|Array buffer allocation|RangeError|Aborted\(|OOM/i.test(msg);
+  const net = !memory && (e?.stage === 'lib' || /fetch|network|Load failed|dynamically imported module|404|preload/i.test(msg));
+  const code = msg.replace(/^\w*Error:\s*/, '').replace(/\s+/g, ' ').slice(0, 70);
+  const text = memory
+    ? 'אין מספיק זיכרון במכשיר בשביל הסרת הרקע. סגרו לשוניות ואפליקציות אחרות ונסו שוב'
+    : net
+      ? 'לא הצלחתי להוריד את כלי הסרת הרקע. בדקו את החיבור לאינטרנט ונסו שוב'
+      : 'הסרת הרקע לא עבדה במכשיר הזה. אפשר לנסות "גזירה לפי צבע" בעורך התבניות';
+  return code ? `${text} (קוד: ${code})` : text;
+}
 // התקדמות בחלון העבודה. גם בודק אם לחצו "ביטול"
 function bgJobProgress(f) {
   checkCancel();
@@ -160,7 +176,7 @@ async function removeImageBg(id, { onCard = false } = {}) {
     } catch (e) {
       if (e.name === 'Cancelled') throw e;
       console.warn('הסרת הרקע נכשלה', e);
-      toast(BG_FAIL, 5000);
+      toast(bgFailText(e), 9000);
       return null;
     }
     checkCancel();
@@ -226,7 +242,7 @@ async function offerBgRemoval(list) {
         if (e.name === 'Cancelled') throw e;
         console.warn('הסרת הרקע נכשלה', e);
         failed++;
-        if (i === 0) { toast(BG_FAIL, 5000); return; } // בדרך כלל תקלה ברשת: לא מנסים שוב לכל תמונה
+        if (i === 0) { toast(bgFailText(e), 9000); return; } // בדרך כלל תקלה ברשת: לא מנסים שוב לכל תמונה
       }
     }
   });
