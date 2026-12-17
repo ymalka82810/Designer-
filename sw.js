@@ -10,7 +10,10 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
 self.addEventListener('fetch', e => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin) return;
+  // כלי הסרת הרקע (44MB) נשמר כבר בזיכרון של הספרייה עצמה. לא שומרים עותק שני
+  if (url.pathname.includes('/models/')) return;
   // no-cache: תמיד בודקים מול השרת אם הקובץ השתנה, כדי שלא יתערבבו קבצים ישנים וחדשים
   const fresh = req.mode === 'navigate'
     ? fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })

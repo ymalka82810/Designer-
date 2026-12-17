@@ -1,5 +1,5 @@
 // הסרת רקע חכמה והפיכת תמונה לתבנית.
-// המודל האמיתי (כ-115MB מ-Hugging Face) לא נטען בבדיקות: SmartBg.remove מוחלף בגזירה פשוטה לפי צבע,
+// המודל האמיתי (כ-44MB, ב-models/isnet) לא רץ בבדיקות: SmartBg.remove מוחלף בגזירה פשוטה לפי צבע,
 // כך שבודקים את כל הדרך באתר (כפתורים, חלון אישור, תמונה חדשה, החלפה על הכרטיס, עורך התבניות) בלי רשת.
 const { test, expect } = require('@playwright/test');
 
@@ -124,4 +124,50 @@ test('בהעלאת תמונה שואלים אם להסיר רקע (לקישוט�
   expect(im.name).toBe('קישוט');
   expect(im.ar).toBeCloseTo(1, 1);
   expect(errors).toEqual([]);
+});
+
+test('עורך התבניות בכרטיס צר וגבוה: הכרטיס נכנס במסך והכלים נשארים גלויים', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => { state.size = 'dl'; });
+  await page.click('#accountBtn');
+  await page.click('.set-tab[data-s=images]');
+  await page.click('.img-item [data-tpl]');
+  await expect(page.locator('#studio')).toBeVisible();
+  await expect(page.locator('[data-a=addPic]')).toBeEnabled({ timeout: 15000 });
+  const vh = page.viewportSize().height;
+  const card = await page.locator('#tplCard').boundingBox();
+  const tools = await page.locator('#studio .sd-panel').boundingBox();
+  expect(card.y + card.height).toBeLessThanOrEqual(vh);
+  expect(tools.y).toBeLessThan(vh - 100); // לפחות חלק מהכלים על המסך
+  await expect(page.locator('[data-mode=edges]')).toBeInViewport();
+  expect(errors).toEqual([]);
+});
+
+test('כשהסרת הרקע נכשלת יש הודעה ברורה לפי הסיבה, עם קוד', async ({ page }) => {
+  await open(page);
+  const t = await page.evaluate(() => [
+    bgFailText(new Error('failed to call OrtRun(). ERROR_CODE: 6, ERROR_MESSAGE: std::bad_alloc')),
+    bgFailText(Object.assign(new TypeError('Failed to fetch dynamically imported module: https://x'), { stage: 'lib' })),
+    bgFailText(new Error('something odd')),
+  ]);
+  expect(t[0]).toContain('זיכרון');
+  expect(t[0]).toContain('bad_alloc');
+  expect(t[1]).toContain('אינטרנט');
+  expect(t[2]).toContain('לא עבדה');
+  expect(t[2]).toContain('something odd');
+  // בעורך התבניות ההודעה מופיעה מתחת לתצוגה
+  await page.evaluate(() => { SmartBg.remove = async () => { throw new Error('failed to call OrtRun(). ERROR_CODE: 6, ERROR_MESSAGE: std::bad_alloc'); }; });
+  await page.click('#accountBtn');
+  await page.click('.set-tab[data-s=images]');
+  await page.click('.img-item [data-tpl]');
+  await expect(page.locator('[data-a=addPic]')).toBeEnabled({ timeout: 15000 });
+  await page.click('[data-mode=smart]');
+  await expect(page.locator('#studio .sd-err')).toContainText('זיכרון');
+});
+
+test('קבצי כלי הסרת הרקע נמצאים באתר עצמו', async ({ request }) => {
+  for (const f of ['config.json', 'preprocessor_config.json', 'onnx/model_uint8.onnx']) {
+    const r = await request.head('/models/isnet/' + f);
+    expect(r.ok(), f).toBe(true);
+  }
 });

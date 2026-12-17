@@ -1071,7 +1071,7 @@ async function runPic() {
   } catch (e) {
     console.warn('המרת התמונה נכשלה', e);
     if (token !== picToken) return;
-    pic.error = e.noObject ? 'לא נמצא אובייקט ברור בתמונה. נסו "כל התמונה".' : pic.mode === 'smart' || pic.smartFirst ? BG_FAIL + '.' : 'לא הצלחתי לקרוא את התמונה הזו.';
+    pic.error = e.noObject ? 'לא נמצא אובייקט ברור בתמונה. נסו "כל התמונה".' : pic.mode === 'smart' || pic.smartFirst ? bgFailText(e) + '.' : 'לא הצלחתי לקרוא את התמונה הזו.';
   }
   if (token !== picToken || !studio || studio.pic !== pic) return;
   pic.busy = false;
