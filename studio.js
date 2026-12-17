@@ -583,6 +583,10 @@ addEventListener('popstate', e => {
   studioClose(true);
 });
 function studioSave() {
+  if (!tplHasContent(studio.d)) {
+    toast('התבנית עדיין ריקה. מוסיפים צורה, ציור או תמונה, ואז שומרים', 4000);
+    return;
+  }
   const t = saveMyTemplate(studio.d);
   studio.start = sdSnap();
   toast(`התבנית "${t.name}" נשמרה. היא ראשונה בשורת התבניות בשלב "עיצוב"`, 4500);
