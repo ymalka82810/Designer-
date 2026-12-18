@@ -726,10 +726,28 @@ function scrollBelowStage(el) {
 }
 
 // ---------- סדרות ----------
-// כרטיס חדש בסדרה מתחיל כהעתק של הכרטיס הנוכחי, כך שהסגנון נשמר
-function addCard() { setCardCount(state.cards.length + 1); }
+// כרטיס חדש בסדרה מתחיל ריק (בלי עיצוב ובלי טקסט), ועוברים אליו
+async function addCard() {
+  const cur = state.cards.length;
+  await setCardCount(cur + 1);
+  if (state.cards.length > cur) goCard(state.cards.length - 1);
+}
+// שכפול הכרטיס הנוכחי: העתק מדויק (עיצוב וטקסט) נכנס מיד אחריו, ועוברים אליו
+function duplicateCard() {
+  if (state.cards.length >= MAX_CARDS) return;
+  keepVersion('לפני שכפול כרטיס');
+  state.cards.splice(cardIdx + 1, 0, structuredClone(curCard()));
+  cardIdx++;
+  sideKey = 'front';
+  selImg = -1;
+  buildFields();
+  buildColors();
+  changed();
+  toast(`הכרטיס שוכפל. זה כרטיס ${cardIdx + 1} מתוך ${state.cards.length}`);
+}
+const emptyCard = () => ({ sides: { front: newSide([], []), back: newSide([], []) } });
 
-// קובעים כמה כרטיסים יהיו בסדרה. כרטיסים חדשים הם העתק של הכרטיס הנוכחי (אותו עיצוב וטקסט),
+// קובעים כמה כרטיסים יהיו בסדרה. כרטיסים חדשים מתחילים ריקים,
 // והורדה מורידה כרטיסים מהסוף, עם שאלה לפני.
 const MAX_CARDS = 60;
 async function setCardCount(n) {
@@ -745,8 +763,7 @@ async function setCardCount(n) {
     state.cards.splice(n);
     cardIdx = Math.min(cardIdx, n - 1);
   } else {
-    const base = curCard();
-    for (let i = cur; i < n; i++) state.cards.push(structuredClone(base));
+    for (let i = cur; i < n; i++) state.cards.push(emptyCard());
   }
   sideKey = 'front';
   buildFields();
@@ -906,6 +923,7 @@ function renderSeries() {
   if (document.activeElement !== cnt) cnt.value = n;
   document.getElementById('fewerCards').disabled = n < 2;
   document.getElementById('addCard').disabled = n >= MAX_CARDS;
+  document.getElementById('dupCard').disabled = n >= MAX_CARDS;
   document.getElementById('swipeHint').textContent = settings.view === 'row'
     ? (many ? 'גוללים לצדדים כדי לעבור בין הכרטיסים' : '')
     : settings.view === 'grid'

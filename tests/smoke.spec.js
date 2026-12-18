@@ -706,3 +706,15 @@ test('התבניות שלי: רווח מהכפתור, תבנית ריקה לא �
   expect(await page.evaluate(() => myTemplates.length)).toBe(2);
   expect(errors).toEqual([]);
 });
+
+test('כרטיס חדש מתחיל ריק, ושכפול מעתיק את הכרטיס הנוכחי', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => { side().fields.title.text = 'מקור'; changed(); });
+  await page.click('#addCard');
+  await expect.poll(() => page.evaluate(() => state.cards.length)).toBe(2);
+  expect(await page.evaluate(() => [cardIdx, state.cards[1].sides.front.fields.title.text, state.cards[1].sides.front.layers.length])).toEqual([1, '', 0]);
+  await page.evaluate(() => goCard(0));
+  await page.click('#dupCard');
+  expect(await page.evaluate(() => [state.cards.length, cardIdx, state.cards[1].sides.front.fields.title.text])).toEqual([3, 1, 'מקור']);
+  expect(errors).toEqual([]);
+});
