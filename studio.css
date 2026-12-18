@@ -170,7 +170,11 @@ body.wiz-open { overflow: hidden; }
   box-shadow: var(--shadow-lift);
   display: flex; flex-direction: column; gap: 10px;
   max-height: calc(100dvh - 32px);
+  /* גובה קבוע בין השלבים, כדי שכפתור "המשך" לא יזוז ממקום למקום */
+  height: min(640px, calc(100dvh - 32px));
 }
+.wiz-body { flex: 1 1 auto; }
+.wiz-foot { margin-top: auto; }
 .wiz-top { display: flex; align-items: center; gap: 10px; }
 .wiz-dots { display: flex; gap: 6px; }
 .wiz-dots i { width: 26px; height: 6px; border-radius: 6px; background: var(--sand); transition: background .2s; }
@@ -206,7 +210,7 @@ body.wiz-open { overflow: hidden; }
 .wiz-next:disabled { opacity: .45; cursor: default; }
 @media (max-width: 600px) {
   .wiz { padding: 0; place-items: stretch; }
-  .wiz-card { border-radius: 0; max-height: none; min-height: 100dvh; padding: 16px 14px; }
+  .wiz-card { border-radius: 0; max-height: none; height: auto; min-height: 100dvh; padding: 16px 14px; }
   .wiz-grid { grid-template-columns: repeat(2, 1fr); }
   .wiz-two, .wiz-three { grid-template-columns: 1fr; }
   .wiz-title { font-size: 22px; }

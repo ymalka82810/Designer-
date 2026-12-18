@@ -76,6 +76,8 @@ function wizRender() {
   const { a } = wiz;
   const steps = wizSteps(a);
   const i = steps.indexOf(wiz.step);
+  // לפני שבוחרים סוג עוד לא יודעים כמה שלבים יהיו: מציגים כמו בברכה (הכי נפוץ), כדי שהפסים לא יקפצו מ-3 ל-5
+  const dots = a.kind ? steps : wizSteps({ ...a, kind: 'greeting' });
   const kind = a.kind && KINDS.find(k => k.id === a.kind);
   const opt = (attr, v, title, small, on, extra = '') =>
     `<button type="button" class="wiz-opt${on ? ' active' : ''}" ${attr}="${escapeXml(v)}">${extra}<b>${escapeXml(title)}</b>${small ? `<small>${escapeXml(small)}</small>` : ''}</button>`;
@@ -117,7 +119,7 @@ function wizRender() {
   const canNext = wiz.step !== 'kind' || a.kind;
   el.innerHTML = `<div class="wiz-card">
     <div class="wiz-top">
-      <div class="wiz-dots" aria-hidden="true">${steps.map((s, k) => `<i class="${k < i ? 'done' : k === i ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="wiz-dots" aria-hidden="true">${dots.map((s, k) => `<i class="${k < i ? 'done' : k === i ? 'on' : ''}"></i>`).join('')}</div>
       <button type="button" class="wiz-skip" data-w="skip">דילוג</button>
     </div>
     ${kind && wiz.step !== 'kind' ? `<div class="wiz-crumb">${escapeXml(kind.name)}</div>` : ''}

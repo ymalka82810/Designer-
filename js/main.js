@@ -39,6 +39,17 @@ async function init() {
     if (!document.activeElement || !document.activeElement.matches('textarea, input[type=text]')) document.body.classList.remove('typing');
   }, 100));
 
+  // בטלפון: גוללים למטה בכלי העריכה, והכרטיס למעלה קטן כדי שיהיה יותר מקום לכלים.
+  // חוזרים למעלה, והוא חוזר לגודל הרגיל. שני ספים שונים, כדי שזה לא יהבהב בגבול
+  const phoneMQ = matchMedia('(max-width: 900px)');
+  const miniCard = () => {
+    const b = document.body, on = b.classList.contains('card-mini');
+    const want = phoneMQ.matches && currentView === 'edit' && (on ? scrollY > 24 : scrollY > 140);
+    if (want !== on) { b.classList.toggle('card-mini', want); fitSoon(); }
+  };
+  addEventListener('scroll', miniCard, { passive: true });
+  phoneMQ.addEventListener('change', miniCard);
+
   for (const t of document.querySelectorAll('.tab')) t.onclick = () => {
     const from = VIEW_ORDER.indexOf(currentView), to = VIEW_ORDER.indexOf(t.dataset.view);
     showView(t.dataset.view, to > from ? 'from-left' : to < from ? 'from-right' : null);

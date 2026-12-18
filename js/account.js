@@ -520,7 +520,7 @@ function setupAccount() {
   document.getElementById('googleBtn').onclick = e => signInGoogle(e.currentTarget);
   setupLanding();
   document.getElementById('nudgeSignIn').onclick = e => signInGoogle(e.currentTarget);
-  document.getElementById('nudgeClose').onclick = () => { guestNudgeClosed = true; document.getElementById('guestNudge').hidden = true; };
+  document.getElementById('nudgeClose').onclick = () => { guestNudgeClosed = true; document.getElementById('guestNudge').hidden = true; fitSoon(); };
   document.getElementById('guestBtn').onclick = () => enterGuest();
   // אורח שסוגר את הדף מאבד את העיצובים, אז הדפדפן שואל לפני
   // גם משתמש מחובר: אם שינוי עוד לא הגיע לענן (שנייה אחרי עריכה, או כשאין אינטרנט), הדפדפן שואל לפני סגירה
@@ -681,7 +681,8 @@ async function signOutNow() {
 let guestNudgeClosed = false;
 function showGuestNudge() {
   const el = document.getElementById('guestNudge');
-  el.hidden = guestNudgeClosed || account !== 'guest' || !Cloud.configured();
+  const hide = guestNudgeClosed || account !== 'guest' || !Cloud.configured();
+  if (el.hidden !== hide) { el.hidden = hide; fitSoon(); }
 }
 
 function enterGuest() {
@@ -689,6 +690,7 @@ function enterGuest() {
   account = 'guest';
   showWelcome(null);
   updateAccountUi();
+  showGuestNudge();
   restoreLoc();
 }
 
