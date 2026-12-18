@@ -100,11 +100,9 @@ function rubberBand(el) {
   }));
 }
 function setupScrollRows() {
-  for (const id of ['stepTabs', 'kindPicker', 'corners', 'palettes', 'alignBtns', 'colors', 'printLayout', 'layerRow', 'imageRow', 'cardRow'])
+  // סוג, פינות, יישור וסידור ההדפסה הם תפריטים נפתחים: הם לא בתוך שורת גלילה, אחרת התפריט נחתך ונבלע בתוכה
+  for (const id of ['stepTabs', 'palettes', 'colors', 'layerRow', 'imageRow', 'cardRow'])
     hscroll(document.getElementById(id));
-  // שורות של כפתורי מילים: בטלפון הן נשברות לשתי שורות, כדי שכל האפשרויות ייראו בלי לגלול ושום מילה לא תיחתך
-  for (const id of ['kindPicker', 'corners', 'alignBtns', 'printLayout'])
-    document.getElementById(id).parentElement.classList.add('wrap-phone');
   setupRowScroll();
   setupStepPager();
 }

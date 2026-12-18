@@ -217,19 +217,9 @@ function dropdown(el, options, value, onChange) {
     // תפריט ארוך נפתח כשהבחירה הנוכחית באמצע שלו
     const act = open && menu.querySelector('.dd-item.active');
     if (act) menu.scrollTop = act.offsetTop - (menu.clientHeight - act.offsetHeight) / 2;
-    // בטלפון התפריט לא נפתח מתחת ללשוניות השלבים שבתחתית המסך: הדף זז קצת למעלה
-    if (open) {
-      const bar = document.querySelector('#view-edit .hs:has(> #stepTabs)');
-      const limit = bar && getComputedStyle(bar).position === 'fixed' ? bar.getBoundingClientRect().top : innerHeight;
-      el.classList.remove('up');
-      // קודם גוללים את מה שמסביב (לוח הכלים במחשב, או הדף) כדי שכל התפריט ייראה
-      menu.scrollIntoView({ block: 'nearest' });
-      let over = menu.getBoundingClientRect().bottom + 8 - limit;
-      if (over > 0) window.scrollBy(0, over);
-      // אם הדף כבר בסוף ואין לאן לזוז, התפריט נפתח כלפי מעלה
-      over = menu.getBoundingClientRect().bottom + 8 - limit;
-      if (over > 0) el.classList.add('up');
-    }
+    // התפריט נפתח לכיוון שיש בו מקום (למטה, ואם אין אז למעלה), בלי לגלול את הדף.
+    // המקום נמדד בתוך האזור הנראה: המסך, לוח הכלים שנגלל בתוכו (במחשב), ובטלפון מעל לשוניות השלבים שבתחתית
+    if (open) placeMenu(el, menu);
   };
   menu.querySelectorAll('.dd-item').forEach(b => (b.onclick = e => {
     e.stopPropagation();
@@ -240,6 +230,28 @@ function dropdown(el, options, value, onChange) {
 // אפשרות פשוטה לתפריט נפתח: שם, ושורה קטנה מתחתיו אם יש. ico = סמל משמאל לשם
 const ddOpt = (value, label, small = '', ico = '', extra = {}) => ({ value, label,
   html: `${ico}<span class="dd-text"><b>${escapeXml(label)}</b>${small ? `<small>${escapeXml(small)}</small>` : ''}</span>`, ...extra });
+function placeMenu(el, menu) {
+  el.classList.remove('up');
+  menu.style.maxHeight = '';
+  let top = 0, bottom = innerHeight;
+  const bar = document.querySelector('#view-edit .hs:has(> #stepTabs)');
+  if (bar && getComputedStyle(bar).position === 'fixed') bottom = Math.min(bottom, bar.getBoundingClientRect().top);
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(p).overflowY)) {
+      const r = p.getBoundingClientRect();
+      top = Math.max(top, r.top); bottom = Math.min(bottom, r.bottom);
+    }
+  }
+  const btn = el.querySelector('.dd-btn').getBoundingClientRect();
+  const gap = 14, need = Math.min(menu.scrollHeight, parseFloat(getComputedStyle(menu).maxHeight) || Infinity);
+  const below = bottom - btn.bottom - gap, above = btn.top - top - gap;
+  const up = need > below && above > below;
+  el.classList.toggle('up', up);
+  const room = up ? above : below;
+  if (need > room) menu.style.maxHeight = Math.max(160, room) + 'px';
+  const act = menu.querySelector('.dd-item.active');
+  if (act) menu.scrollTop = act.offsetTop - (menu.clientHeight - act.offsetHeight) / 2;
+}
 function closeDropdowns() {
   document.querySelectorAll('.dd-menu').forEach(m => (m.hidden = true));
   document.querySelectorAll('.dd.open').forEach(d => d.classList.remove('open'));
@@ -476,6 +488,17 @@ function autoGrow(ta) {
   // בשלב מוסתר (למשל אחרי ריענון) אין גובה למדוד: משאירים אוטומטי, וכשהשלב נפתח מחשבים שוב
   if (ta.scrollHeight) ta.style.height = ta.scrollHeight + 4 + 'px';
 }
+// כשרוחב התיבה משתנה (מצב מיקוד, מסך מלא, גרירת רוחב הלוח, סיבוב הטלפון) מספר השורות משתנה, ולכן מחשבים את הגובה מחדש.
+// בלי זה התיבה נשארת בגובה שנמדד כשהייתה צרה (למשל באמצע המעבר למסך מלא) ונהיית ענקית
+const fieldWidths = new WeakMap();
+const fieldResize = window.ResizeObserver ? new ResizeObserver(entries => {
+  entries.forEach(e => {
+    const w = Math.round(e.contentRect.width);
+    if (!w || fieldWidths.get(e.target) === w) return;
+    fieldWidths.set(e.target, w);
+    autoGrow(e.target);
+  });
+}) : null;
 
 function buildFields() {
   buildReadyTexts();
@@ -516,6 +539,7 @@ function buildFields() {
     ta.value = f.text;
     ta.oninput = () => { f.text = ta.value; autoGrow(ta); changed(); };
     requestAnimationFrame(() => autoGrow(ta));
+    if (fieldResize) fieldResize.observe(ta);
     ta.onfocus = () => {
       if (focusField !== key) { focusField = key; renderStack(); }
       setTimeout(() => scrollBelowStage(wrap), 350); // אחרי שהכרטיס הוקטן והמקלדת נפתחה
