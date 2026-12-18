@@ -216,8 +216,10 @@ test('מעבר מהיר הלוך וחזור לא משאיר מסך שקוף', as
 
 test('מצב צפייה: גרירה על הכרטיס לא מזיזה טקסט. מצב עריכה: כן', async ({ page }) => {
   const errors = await open(page);
-  const box = await page.locator('#card svg text').first().boundingBox();
+  // המיקום נמדד מחדש לפני כל גרירה: כניסה למצב עריכה יכולה לשנות את גודל הכרטיס במסך
   const drag = async () => {
+    await page.waitForTimeout(400);
+    const box = await page.locator('#card svg text').first().boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
     await page.mouse.move(box.x + box.width / 2 + 10, box.y + box.height / 2 + 40, { steps: 6 });

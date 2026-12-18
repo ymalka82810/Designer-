@@ -672,7 +672,7 @@ function buildTextPos() {
 // יישור הטקסט: תפריט נפתח
 const ALIGNS = [['right', 'יישור לימין'], ['center', 'יישור לאמצע'], ['left', 'יישור לשמאל']];
 function buildAlignPicker() {
-  const box = document.getElementById('alignPicker');
+  const box = document.querySelector('#alignPicker');
   if (!box) return;
   const opts = ALIGNS.map(([a, l]) => ddOpt(a, l, '', `<span class="align-ico a-${a}"><i></i><i></i><i></i></span>`, { cls: 'align-btn', attrs: ` data-a="${a}"` }));
   dropdown(box, opts, side().align || 'center', a => { side().align = a; changed(); });
