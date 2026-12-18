@@ -498,6 +498,10 @@ function buildFields() {
         <button class="size-btn" data-d="-1" title="להקטין">א-</button>
         <div class="tsize-dd"></div>
         <button class="size-btn" data-d="1" title="להגדיל">א+</button>
+        <div class="fa-row">${[['right', 'ימין'], ['center', 'אמצע'], ['left', 'שמאל']].map(([a, l]) =>
+          `<button class="size-btn fa-btn${(f.align || '') === a ? ' active' : ''}" data-fa="${a}" title="יישור השורות: ${l}"><span class="align-ico a-${a}"><i></i><i></i><i></i></span></button>`).join('')}
+          <button class="size-btn fa-reset" title="התיבה חוזרת לרוחב וליישור הרגילים"${f.box || f.align ? '' : ' hidden'}>↺ תיבה רגילה</button></div>
+        <p class="hint-small fa-hint">במצב עריכה גוררים את הידיות שבצדי התיבה כדי לקבוע את הרוחב שלה, והשורות נשברות לפיו.</p>
       </div>`;
     const ta = wrap.querySelector('textarea');
     ta.value = f.text;
@@ -534,7 +538,21 @@ function buildFields() {
     const setScale = v => { f.scale = Math.min(TEXT_SCALE_MAX, Math.max(TEXT_SCALE_MIN, Math.round(v * 10) / 10)); refreshSize(); changed(); };
     const refreshSize = () => dropdown(sdd, textSizeOptions(s, key), String(textLevel(f.scale)), v => setScale(levelScale(Number(v))));
     refreshSize();
-    wrap.querySelectorAll('.size-btn').forEach(btn => {
+    // יישור השורות ורוחב התיבה של השדה הזה בלבד
+    wrap.querySelectorAll('.fa-btn').forEach(b => (b.onclick = () => {
+      f.align = f.align === b.dataset.fa ? undefined : b.dataset.fa;
+      if (!f.align) delete f.align;
+      wrap.querySelectorAll('.fa-btn').forEach(x => x.classList.toggle('active', x.dataset.fa === f.align));
+      wrap.querySelector('.fa-reset').hidden = !(f.box || f.align);
+      changed();
+    }));
+    wrap.querySelector('.fa-reset').onclick = e => {
+      delete f.box; delete f.align;
+      e.currentTarget.hidden = true;
+      wrap.querySelectorAll('.fa-btn').forEach(x => x.classList.remove('active'));
+      changed();
+    };
+    wrap.querySelectorAll('.size-btn[data-d]').forEach(btn => {
       btn.onclick = () => setScale((f.scale || 1) + Number(btn.dataset.d) * 0.1);
     });
     box.appendChild(wrap);

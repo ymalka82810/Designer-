@@ -716,7 +716,7 @@ function setupStackSwipe() {
     pointers.add(e.pointerId);
     if (pointers.size > 1 || afterPinch) { if (drag) { renderStack(); drag = null; } cancelSwipe(); return; }
     x0 = e.clientX; y0 = e.clientY; t0 = Date.now();
-    const item = hitItem(e);
+    const item = hitHandle(e) || hitItem(e);
     drag = item ? { item, moved: false } : null;
     panning = zoom.z > 1;
     zx = zoom.x; zy = zoom.y;
@@ -730,6 +730,7 @@ function setupStackSwipe() {
       const p = cardPoint(e);
       if (!drag.moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return;
       drag.moved = true;
+      if (drag.item.type === 'resize') { resizeMove(drag.item, p); return; }
       drag.dx = p.x - drag.item.p.x;
       drag.dy = p.y - drag.item.p.y;
       dragPreview(drag.item, drag.dx, drag.dy);
@@ -757,7 +758,7 @@ function setupStackSwipe() {
     if (drag && drag.moved) {
       const d0 = drag;
       drag = null;
-      dragCommit(d0.item, d0.dx || 0, d0.dy || 0);
+      if (d0.item.type === 'resize') changed(); else dragCommit(d0.item, d0.dx || 0, d0.dy || 0);
       return;
     }
     drag = null;
