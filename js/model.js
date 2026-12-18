@@ -499,7 +499,7 @@ const ANCHOR = { center: 'middle', right: 'start', left: 'end' }; // הכיוו�
 function cardSvg(d, s, opts = {}) {
   return s.panels ? panelsSvg(d, s, opts) : sideSvg(d, s, opts);
 }
-function sideSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 0, guide = false, sel = -1, tagShapes = false, selShape = null, foldSide = null } = {}) {
+function sideSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 0, guide = false, sel = -1, tagShapes = false, selShape = null, foldSide = null, handles = false } = {}) {
   const { w: W, h: H } = sizeOf(d);
   const b = bleed;
   const r = rounded && !b ? cornerRadius(d) : 0;
@@ -560,8 +560,8 @@ function sideSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 
     svg += `<rect class="focus-box" ${ft ? `transform="${ft}" ` : ''}x="${n(b.x)}" y="${n(b.y)}" width="${n(b.w)}" height="${n(b.h)}" rx="${n(14 * k)}" fill="rgba(232,116,28,0.08)" ` +
       `stroke="#E8741C" stroke-width="${n(5 * k)}" stroke-dasharray="${n(18 * k)} ${n(12 * k)}"/>`;
     // ידיות בצדי התיבה: גוררים כדי לקבוע את הרוחב, והשורות נשברות לפיו
-    if (opts.handles) for (const hx of [b.x, b.x + b.w]) {
-      svg += `<rect class="focus-box rs-handle" ${ft ? `transform="${ft}" ` : ''}x="${n(hx - 9 * k)}" y="${n(b.y + b.h / 2 - 26 * k)}" width="${n(18 * k)}" height="${n(52 * k)}" rx="${n(9 * k)}" ` +
+    if (handles) for (const hx of [b.x, b.x + b.w]) {
+      svg += `<rect class="focus-box rs-handle" ${ft ? `transform="${ft}" ` : ''}x="${n(hx - 12 * k)}" y="${n(b.y + b.h / 2 - 36 * k)}" width="${n(24 * k)}" height="${n(72 * k)}" rx="${n(12 * k)}" ` +
         `fill="#fff" stroke="#E8741C" stroke-width="${n(5 * k)}"/>`;
     }
   }
