@@ -229,6 +229,11 @@ function hitHandle(e) {
 let resizeQueued = false;
 function resizeMove(item, p) {
   const s = side(), f = s.fields[item.key];
+  // תיבה חדשה: הטקסט נשאר בגודל שבו הוא נראה עכשיו (גם אם הוא הוקטן אוטומטית כדי להיכנס), ולא קופץ לגודל המלא
+  if (!f.box) {
+    const shown = fieldStyle(state, s, item.key).size, raw = rawFieldStyle(state, s, item.key).size;
+    if (shown < raw) f.scale = Math.round((f.scale || 1) * shown / raw * 100) / 100;
+  }
   const { cx, w } = item.frame;
   let L = cx - w / 2, R = cx + w / 2;
   const d = p.x - item.p.x;
