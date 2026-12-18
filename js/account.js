@@ -742,7 +742,9 @@ async function enterUser(user) {
     for (const [name, data] of guestFonts) Cloud.saveFont(name, data).catch(() => {});
     lastBackup = meta.lastBackup || 0;
     customPalettes = [...(meta.palettes || []), ...guestPalettes.filter(p => !(meta.palettes || []).some(x => x.id === p.id))];
-    if (meta.settings) settings = { ...DEFAULT_SETTINGS, ...meta.settings };
+    if (meta.settings) { settings = { ...DEFAULT_SETTINGS, ...meta.settings }; keepSettingsLocal(); }
+    // עוד אין הגדרות בחשבון: מה שנבחר בדפדפן הזה עולה לחשבון
+    else if (JSON.stringify(settings) !== JSON.stringify(DEFAULT_SETTINGS)) setTimeout(saveSettings, 0);
     applySettings(false);
     buildPalettes();
     // התבניות שלי: מהאוסף שלהן, ועוד תבניות ישנות שעדיין במסמך המשתמש (עוברות לאוסף בשמירה הבאה)
@@ -806,9 +808,11 @@ function updateAccountUi() {
   setAccountTitle();
   if (currentView === 'settings') buildSettingsPage();
   document.getElementById('storageNote').textContent = user
-    ? 'העיצובים שמורים בחשבון שלכם בענן. אפשר גם לשמור קובץ גיבוי ולפתוח אותו בכל מקום.'
+    ? 'העיצובים נשמרים אוטומטית בחשבון שלכם בענן, ואין צורך בגיבוי. אם רוצים עותק גם במחשב, אפשר לשמור קובץ.'
     : 'במצב אורח העיצובים נמחקים כשסוגרים או מרעננים את הדף. כדי לשמור אותם, היכנסו עם Google או שמרו קובץ גיבוי.';
   document.body.classList.toggle('is-guest', account === 'guest');
+  document.getElementById('backupTitle').textContent = user ? 'שמור בענן ✓' : 'גיבוי';
+  updateBackupAge();
   if (account !== 'guest') document.getElementById('guestNudge').hidden = true;
 }
 

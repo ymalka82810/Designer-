@@ -4,12 +4,17 @@
 // ---------- הגדרות ----------
 // נשמרות בחשבון של המשתמש המחובר (Firestore, users/{uid}: settings, palettes). לאורח הן נשמרות רק עד שסוגרים את הדף.
 const DEFAULT_SETTINGS = { theme: 'warm', mode: 'day', view: 'stack', cardSize: 'm', shadow: 'soft', peek: true, drag: true, motion: true };
+// עותק גם בדפדפן: ההגדרות חלות מיד בפתיחת האתר, ולא חוזרות לברירת המחדל עד שהחשבון נטען (או אם שמירה בענן נכשלה)
+const SETTINGS_KEY = 'card-studio-settings';
 let settings = { ...DEFAULT_SETTINGS };
+try { const v = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null'); if (v && typeof v === 'object') settings = { ...DEFAULT_SETTINGS, ...v }; } catch (e) {}
+const keepSettingsLocal = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {} };
 const SHADOWS = {
   none: 'none',
   soft: '0 12px 34px color-mix(in srgb, var(--shade) 25%, transparent)',
   deep: '0 22px 50px color-mix(in srgb, var(--shade) 42%, transparent), 0 4px 10px color-mix(in srgb, var(--shade) 25%, transparent)',
 };
+const CARD_K = { s: 0.78, m: 1, l: 1.22 }; // גודל הכרטיס בהגדרות
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 
 function applySettings(redraw = true) {
@@ -18,7 +23,7 @@ function applySettings(redraw = true) {
   for (const k of Object.keys(PALETTE)) root.style.setProperty('--p-' + k, pal[k]);
   const night = settings.mode === 'night' || (settings.mode === 'auto' && darkQuery.matches);
   root.classList.toggle('night', night);
-  root.style.setProperty('--card-k', { s: 0.78, m: 1, l: 1.22 }[settings.cardSize] || 1);
+  root.style.setProperty('--card-k', CARD_K[settings.cardSize] || 1);
   root.style.setProperty('--card-shadow', SHADOWS[settings.shadow] || SHADOWS.soft);
   const meta = document.querySelector('meta[name=theme-color]');
   if (meta) meta.content = night ? pal.dark : pal.orange;
@@ -35,9 +40,11 @@ let settingsDirty = false, settingsError = 0;
 // האם אפשר לשמור את התבניות באוסף משלהן. false אם כללי האבטחה החדשים עוד לא פורסמו ב-Firebase:
 // אז הן נשמרות כמו קודם במסמך המשתמש, ושום דבר לא הולך לאיבוד
 let templatesInCloud = false;
-const settingsPending = () => settingsDirty;
+let settingsSaving = 0; // שמירות שיצאו לענן ועוד לא הסתיימו
+const settingsPending = () => settingsDirty || settingsSaving > 0;
 function saveSettings() {
   clearTimeout(saveSettings.t);
+  keepSettingsLocal();
   if (account !== 'user') return;
   settingsDirty = true;
   saveSettings.t = setTimeout(flushSettings, 600);
@@ -46,6 +53,7 @@ async function flushSettings() {
   clearTimeout(saveSettings.t);
   if (account !== 'user' || !settingsDirty) return;
   settingsDirty = false;
+  settingsSaving++;
   try {
     const meta = { settings, palettes: customPalettes };
     if (templatesInCloud) {
@@ -65,6 +73,8 @@ async function flushSettings() {
         : 'ההגדרות והתבניות שלי לא נשמרו בענן. ננסה שוב עוד רגע', big ? 9000 : 4000);
     }
     if (!big) saveSettings.t = setTimeout(flushSettings, 8000);
+  } finally {
+    settingsSaving--;
   }
 }
 function setSetting(key, value) {

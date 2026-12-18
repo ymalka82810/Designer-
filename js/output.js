@@ -796,6 +796,8 @@ async function restoreBackup(file) {
 function updateBackupAge() {
   const t = lastBackup;
   const el = document.getElementById('backupAge');
+  // מחובר: הכל נשמר בענן, ואין צורך להזכיר גיבוי
+  if (account === 'user') { el.textContent = ''; return; }
   if (!t) { el.textContent = designs.length ? 'עוד לא נשמר גיבוי.' : ''; return; }
   const days = Math.floor((Date.now() - t) / 864e5);
   el.textContent = `גיבוי אחרון: ${days < 1 ? 'היום' : days === 1 ? 'אתמול' : `לפני ${days} ימים`}.`;
