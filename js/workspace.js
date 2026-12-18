@@ -457,6 +457,7 @@ function showStep(name) {
     if (ar.left < tr.left || ar.right > tr.right) tabs.scrollBy({ left: ar.left + ar.width / 2 - (tr.left + tr.width / 2), behavior: 'smooth' });
   }
   document.querySelectorAll('.panel .step').forEach(el => (el.hidden = el.dataset.step !== name));
+  if (name === 'out') orderOutGroups();
   if (name !== 'text' && focusField) focusField = null;
   renderStack();
   if (name === 'text') document.querySelectorAll('#fields textarea').forEach(autoGrow);
@@ -520,4 +521,20 @@ function restoreLoc() {
   }
   locReady = true;
   syncLoc();
+}
+
+// בשלב "הדפסה ושליחה": מה שבחרו באשף (הדפסה בבית, בית דפוס או וואטסאפ) מופיע ראשון, מיד אחרי שם העיצוב
+function orderOutGroups() {
+  const step = document.querySelector('.panel .step[data-step="out"]');
+  if (!step) return;
+  const groups = [...step.querySelectorAll(':scope > .out-group')];
+  if (!groups.length) return;
+  const want = ['digital', 'home', 'shop'];
+  const first = state && want.includes(state.output) ? state.output : 'digital';
+  const order = [first, ...want.filter(k => k !== first)];
+  const anchor = groups[0].previousElementSibling;
+  order.map(k => groups.find(g => g.dataset.out === k)).filter(Boolean).reduce((prev, g) => {
+    if (prev.nextElementSibling !== g) prev.after(g);
+    return g;
+  }, anchor);
 }

@@ -11,8 +11,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="כרטיסים">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=20261218141001">
-  <link rel="stylesheet" href="studio.css?v=20261218141001">
+  <link rel="stylesheet" href="style.css?v=20261218142501">
+  <link rel="stylesheet" href="studio.css?v=20261218142501">
   <!-- ספריית Firebase גדולה: מתחילים להוריד אותה מיד, במקביל לשאר הדף -->
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
 </head>
@@ -134,6 +134,8 @@
         <div class="save-bar">
           <input id="designName" class="name-input" type="text" placeholder="לא חובה">
         </div>
+        <!-- שלוש קבוצות: מה שנבחר באשף ("איך הכרטיס יגיע ליעד") עולה ראשון (output.js, orderOutGroups) -->
+        <div class="out-group" data-out="digital">
         <div class="label-line">שליחה</div>
         <div class="actions">
           <button id="share" class="btn btn-main btn-share">שליחה בוואטסאפ</button>
@@ -144,6 +146,8 @@
           <p class="hint-small">מזמינים בני משפחה או חברים לצפות, להגיב או לערוך יחד.</p>
           <button id="shareDesign" class="btn btn-light btn-big-light btn-people">שיתוף העיצוב</button>
         </div>
+        </div>
+        <div class="out-group" data-out="home">
         <div class="label-line">הדפסה</div>
         <div id="printScopeBox">
           <div class="hint-small">מה להדפיס</div>
@@ -161,6 +165,8 @@
           <button id="pdfBtn" class="btn btn-light btn-big-light">קובץ PDF</button>
         </div>
         <p id="outputHint" class="hint-small"></p>
+        </div>
+        <div class="out-group" data-out="shop">
         <div class="label-line">לבית דפוס</div>
         <p class="hint-small">קובץ PDF כמו שבתי דפוס מבקשים: כרטיס בכל עמוד (פנים ואחריו גב), עם גלישת צבע של 5 מ"מ מכל צד (או מה שנבחר למעלה) וסימני חיתוך מסביב, פינות ישרות. את מספר העותקים אומרים לבית הדפוס.</p>
         <div class="hint-small">הטבעת זהב</div>
@@ -168,6 +174,7 @@
         <p class="hint-small" id="foilHint" hidden>בקובץ לבית דפוס נוסף אחרי כל צד עמוד "שכבת זהב": מה שיוטבע בזהב, בשחור על לבן, באותו מקום בדיוק.</p>
         <ul id="printChecks" class="print-checks" aria-label="בדיקה לפני הדפסה"></ul>
         <button id="shopPdf" class="btn btn-light btn-big-light">קובץ לבית דפוס</button>
+        </div>
       </div>
     </section>
 
@@ -274,6 +281,7 @@
   <main id="view-settings" class="view settings-view" hidden>
     <div class="gallery-head">
       <h2>הגדרות</h2>
+      <button id="setBack" class="btn btn-light btn-inline">→ חזרה</button>
     </div>
     <div class="set-layout">
       <nav id="setNav" class="set-nav"></nav>
@@ -434,25 +442,25 @@
       });
     })();
   </script>
-  <script src="firebase-config.js?v=20261218141001"></script>
-  <script src="cloud.js?v=20261218141001"></script>
-  <script src="fonts.js?v=20261218141001"></script>
-  <script src="templates.js?v=20261218141001"></script>
-  <script src="js/fold.js?v=20261218141001"></script>
-  <script src="js/card-tools.js?v=20261218141001"></script>
-  <script src="js/model.js?v=20261218141001"></script>
-  <script src="js/workspace.js?v=20261218141001"></script>
-  <script src="js/editor.js?v=20261218141001"></script>
-  <script src="js/output.js?v=20261218141001"></script>
-  <script src="js/settings.js?v=20261218141001"></script>
-  <script src="js/media.js?v=20261218141001"></script>
-  <script src="js/ui.js?v=20261218141001"></script>
-  <script src="js/account.js?v=20261218141001"></script>
-  <script src="js/versions.js?v=20261218141001"></script>
-  <script src="js/preview3d.js?v=20261218141001"></script>
-  <script src="js/wizard.js?v=20261218141001"></script>
-  <script src="js/main.js?v=20261218141001"></script>
-  <script src="js/bgremove.js?v=20261218141001"></script>
-  <script src="studio.js?v=20261218141001"></script>
+  <script src="firebase-config.js?v=20261218142501"></script>
+  <script src="cloud.js?v=20261218142501"></script>
+  <script src="fonts.js?v=20261218142501"></script>
+  <script src="templates.js?v=20261218142501"></script>
+  <script src="js/fold.js?v=20261218142501"></script>
+  <script src="js/card-tools.js?v=20261218142501"></script>
+  <script src="js/model.js?v=20261218142501"></script>
+  <script src="js/workspace.js?v=20261218142501"></script>
+  <script src="js/editor.js?v=20261218142501"></script>
+  <script src="js/output.js?v=20261218142501"></script>
+  <script src="js/settings.js?v=20261218142501"></script>
+  <script src="js/media.js?v=20261218142501"></script>
+  <script src="js/ui.js?v=20261218142501"></script>
+  <script src="js/account.js?v=20261218142501"></script>
+  <script src="js/versions.js?v=20261218142501"></script>
+  <script src="js/preview3d.js?v=20261218142501"></script>
+  <script src="js/wizard.js?v=20261218142501"></script>
+  <script src="js/main.js?v=20261218142501"></script>
+  <script src="js/bgremove.js?v=20261218142501"></script>
+  <script src="studio.js?v=20261218142501"></script>
 </body>
 </html>
