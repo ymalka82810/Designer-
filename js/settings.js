@@ -346,6 +346,8 @@ function leaveSettings() {
 function setupSettings() {
   // הכפתור עובד כמתג: לחיצה פותחת את ההגדרות, ולחיצה נוספת חוזרת למקום שהיינו בו
   document.getElementById('accountBtn').onclick = () => currentView === 'settings' ? leaveSettings() : openSettings('basic');
+  const back = document.getElementById('setBack');
+  if (back) back.onclick = leaveSettings;
   history.replaceState({ view: 'edit' }, '', location.hash);
   addEventListener('popstate', e => {
     const v = (e.state && e.state.view) || 'edit';
