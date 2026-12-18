@@ -17,7 +17,6 @@ async function init() {
   resetHistory();
   showStep(state.saved ? 'design' : 'kind');
   updateCounts();
-  updateBackupAge();
   setupInstall();
   setupScrollPadding();
   setupBgMotion();
