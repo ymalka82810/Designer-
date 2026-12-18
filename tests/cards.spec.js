@@ -153,7 +153,10 @@ test('השוואת גרסאות: בסדרה בוחרים לכל כרטיס, ומ
 
 test('סדרה מרשימת שמות, עם {שם} בתוך משפט', async ({ page }) => {
   const errors = await open(page);
-  await page.evaluate(() => { side().fields.title.text = 'לכבוד {שם}'; changed(); showStep('text'); });
+  // בברכה רגילה אין "כרטיס לכל שם". בהזמנה יש
+  await page.evaluate(() => showStep('text'));
+  await expect(page.locator('#fromList')).toBeHidden();
+  await page.evaluate(() => { setKind('invite'); side().fields.title.text = 'לכבוד {שם}'; changed(); });
   await page.click('#fromList');
   await page.fill('#nlText', 'משפחת כהן\n\nמשפחת לוי\n');
   await page.click('#nlOk');
@@ -346,5 +349,47 @@ test('תיבת טקסט: רוחב שנקבע שובר את השורות, ויי�
   });
   expect(r.after).toBeGreaterThan(r.before);
   expect(r.align).toBe('right');
+  expect(errors).toEqual([]);
+});
+
+test('יישור של כל תיבה בנפרד, ויישור כל הטקסט חל על כולן', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => showStep('text'));
+  await page.click('.field[data-key=body] .fa-btn[data-fa=right]');
+  const anchors = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#card svg text')].map(t => [t.dataset.f, t.getAttribute('text-anchor')])));
+  await expect.poll(anchors).toMatchObject({ title: 'middle', body: 'start' });
+  await expect(page.locator('.field[data-key=body] .fa-btn[data-fa=right]')).toHaveClass(/active/);
+  await page.click('#alignPicker .dd-btn');
+  await page.click('#alignPicker .align-btn[data-a=left]');
+  await expect.poll(anchors).toMatchObject({ title: 'end', body: 'end' });
+  expect(await page.evaluate(() => side().fields.body.align)).toBeUndefined();
+  expect(errors).toEqual([]);
+});
+
+test('מסך הפתיחה של עיצוב חדש מכין את הכרטיס לפי התשובות', async ({ page }) => {
+  const errors = await open(page);
+  await page.click('.tab[data-view=mine]');
+  await page.click('#newDesign2');
+  await expect(page.locator('#wizard')).toBeVisible();
+  await page.click('#wizard [data-kind=invite]');
+  await page.click('#wizard [data-occ="0"]');
+  await page.click('#wizard [data-people=one]');
+  await page.click('#wizard [data-out=shop]');
+  await page.click('#wizard [data-pal=navy]');
+  await expect(page.locator('#wizard')).toBeHidden();
+  const r = await page.evaluate(() => ({ kind: state.kind, bleed: state.bleed, pal: state.palette, ok: side().fields.title.text === READY_TEXTS.invite[0][1] }));
+  expect(r).toEqual({ kind: 'invite', bleed: 3, pal: 'navy', ok: true });
+  await page.click('.step-tab[data-step=text]');
+  await expect(page.locator('#fromList')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('מסך הפתיחה: דילוג משאיר עיצוב רגיל', async ({ page }) => {
+  const errors = await open(page);
+  await page.click('.tab[data-view=mine]');
+  await page.click('#newDesign2');
+  await page.click('#wizard [data-w=skip]');
+  await expect(page.locator('#wizard')).toBeHidden();
+  expect(await page.evaluate(() => state.kind)).toBe('greeting');
   expect(errors).toEqual([]);
 });

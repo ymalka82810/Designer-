@@ -280,6 +280,9 @@ function qrSvg(d, s) {
 function buildQrPanel() {
   const box = document.getElementById('qrBox');
   if (!box) return;
+  // קוד QR רק בסוגים שבהם הוא שימושי (wizard.js, KIND_FEATURES), או כשכבר יש קוד בצד הזה
+  box.hidden = !hasFeature('qr');
+  if (box.hidden) { box.innerHTML = ''; return; }
   const s = side();
   const q = s.qr || null;
   const kindHint = state.kind === 'business' ? 'למשל קישור לאתר, או פרטי איש קשר' : state.kind === 'invite' ? 'למשל קישור למפה או לאישור הגעה' : 'קישור, טלפון או כל טקסט';

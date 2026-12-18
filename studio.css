@@ -153,3 +153,63 @@ body.studio-open .toast { z-index: 1001; }
 .sd-more { display: block; margin: 14px 0 4px; background: none; border: 0; padding: 4px 0; color: var(--rust); font: inherit; font-size: 15px; cursor: pointer; }
 .sd-more::after { content: ' ▾'; }
 .sd-more.open::after { content: ' ▴'; }
+
+/* ====== מסך פתיחה לעיצוב חדש (js/wizard.js) ====== */
+.wiz {
+  position: fixed; inset: 0; z-index: 950;
+  display: grid; place-items: center; padding: 16px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  backdrop-filter: blur(6px);
+  overflow-y: auto;
+}
+.wiz[hidden] { display: none; }
+body.wiz-open { overflow: hidden; }
+.wiz-card {
+  width: 100%; max-width: 760px;
+  background: var(--paper); border-radius: 28px; padding: 20px 22px 18px;
+  box-shadow: var(--shadow-lift);
+  display: flex; flex-direction: column; gap: 10px;
+  max-height: calc(100dvh - 32px);
+}
+.wiz-top { display: flex; align-items: center; gap: 10px; }
+.wiz-dots { display: flex; gap: 6px; }
+.wiz-dots i { width: 26px; height: 6px; border-radius: 6px; background: var(--sand); transition: background .2s; }
+.wiz-dots i.done { background: var(--peach); }
+.wiz-dots i.on { background: var(--orange); }
+.wiz-skip { margin-inline-start: auto; border: 0; background: none; color: var(--brown); font: inherit; font-size: 15px; cursor: pointer; padding: 6px 10px; border-radius: 999px; }
+.wiz-skip:hover { background: var(--tint); }
+.wiz-crumb { font-size: 14px; color: var(--brown); }
+.wiz-title { margin: 0; font-size: 26px; color: var(--dark); }
+.wiz-lead { margin: 0 0 12px; color: var(--brown); }
+.wiz-body { overflow-y: auto; min-height: 0; padding: 4px; margin: 0 -4px; }
+.wiz-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.wiz-two { grid-template-columns: repeat(2, 1fr); }
+.wiz-three { grid-template-columns: repeat(3, 1fr); }
+.wiz-opt {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  text-align: center; min-height: 64px; padding: 12px 10px;
+  border: 2px solid var(--sand); border-radius: 18px; background: var(--paper); color: var(--dark);
+  font: inherit; font-size: 16px; cursor: pointer;
+  transition: border-color .15s, background .15s, transform .15s;
+}
+.wiz-opt:hover { border-color: var(--peach); background: var(--tint); }
+.wiz-opt.active { border-color: var(--orange); background: var(--tint); box-shadow: 0 0 0 3px color-mix(in srgb, var(--orange) 18%, transparent); }
+.wiz-opt:active { transform: scale(.97); }
+.wiz-opt small { color: var(--brown); font-size: 13px; line-height: 1.3; }
+.wiz-thumb { display: block; height: 92px; max-width: 100%; margin-bottom: 4px; border-radius: 6px; overflow: hidden; box-shadow: 0 2px 8px color-mix(in srgb, var(--shade) 14%, transparent); }
+.wiz-thumb svg { display: block; width: 100%; height: 100%; }
+.wiz-kinds .wiz-opt { justify-content: flex-end; }
+.wiz-auto i { background: conic-gradient(var(--orange), var(--peach), var(--rust), var(--orange)); }
+.wiz-count { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.wiz-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 4px; }
+.wiz-foot .btn { width: auto; margin: 0; padding-inline: 28px; }
+.wiz-next:disabled { opacity: .45; cursor: default; }
+@media (max-width: 600px) {
+  .wiz { padding: 0; place-items: stretch; }
+  .wiz-card { border-radius: 0; max-height: none; min-height: 100dvh; padding: 16px 14px; }
+  .wiz-grid { grid-template-columns: repeat(2, 1fr); }
+  .wiz-two, .wiz-three { grid-template-columns: 1fr; }
+  .wiz-title { font-size: 22px; }
+  .wiz-thumb { height: 74px; }
+  .wiz-foot { position: sticky; bottom: 0; background: var(--paper); padding: 10px 0 max(6px, env(safe-area-inset-bottom)); }
+}

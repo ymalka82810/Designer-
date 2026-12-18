@@ -85,9 +85,10 @@ async function init() {
   document.getElementById('suggestBtn').onclick = () => suggestDesign();
   document.getElementById('shuffle').onclick = shuffle;
   document.getElementById('clearSide').onclick = clearSide;
+  // עיצוב חדש מתחיל במסך הפתיחה (wizard.js): כמה שאלות, והעיצוב נפתח מוכן. "דילוג" משאיר עיצוב רגיל
   const startNew = () => {
     startFresh();
-    toast('עיצוב חדש. הקודמים שמורים ב"העיצובים שלי"');
+    openWizard();
   };
   document.getElementById('newDesign2').onclick = startNew;
   document.getElementById('emptyTrash').onclick = () => confirmThen({

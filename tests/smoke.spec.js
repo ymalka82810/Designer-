@@ -495,7 +495,8 @@ test('עיצוב חדש נפתח עם עיצוב, אורח רואה "לא נשמ
   await expect(page.locator('#suggest .sg-again')).toBeVisible();
   await expect(page.locator('#adTop')).toBeHidden();
   await page.click('.step-tab[data-step=text]');
-  await page.click('#readyTexts .chip >> nth=0');
+  await page.click('#readyTexts .dd-btn');
+  await page.click('#readyTexts .ready-opt >> nth=0');
   expect(await page.evaluate(() => side().fields.title.text)).toBe('שנה טובה');
   await expect(page.locator('#savedNote')).toHaveText('אורח: לא נשמר');
   await page.click('#undo');
