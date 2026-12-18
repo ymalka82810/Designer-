@@ -271,6 +271,7 @@ function buildSelects() {
     for (const c of state.cards) {
       const front = c.sides.front.fields;
       FIELD_KEYS.forEach((key, i) => {
+        if (key === 'sign') return; // החתימה היא של המשתמש; הדוגמה שלה רק placeholder
         if (front[key].text === oldKind.texts[i]) front[key].text = kind.texts[i];
       });
     }
@@ -490,7 +491,7 @@ function buildFields() {
       <div class="field-head"><label class="title" for="f-${key}">${label}${hint ? ` <span class="field-hint">${escapeXml(hint)}</span>` : ''}</label>
         ${isExtra(key) ? '<button class="field-del" title="להסיר את השדה">✕ הסרה</button>' : ''}</div>
       <div class="field-row">
-        <textarea id="f-${key}" rows="${rows}" placeholder="אפשר להשאיר ריק"></textarea>
+        <textarea id="f-${key}" rows="${rows}" placeholder="${escapeXml(key === 'sign' && kind.texts[2] ? `למשל: ${kind.texts[2]}` : 'אפשר להשאיר ריק')}"></textarea>
         <button class="aa-btn${open ? ' active' : ''}" title="גופן וגודל">Aa</button>
       </div>
       <div class="opts"${open ? '' : ' hidden'}>

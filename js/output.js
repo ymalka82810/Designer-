@@ -9,7 +9,9 @@ const BLEED_CHOICES = [3, 5];
 const bleedMm = d => (!d.bleed ? 0 : d.bleed === 5 ? 5 : 3);
 const bleedOf = d => bleedMm(d) * 10;
 // האזור הבטוח לטקסט: לפחות 3 מ"מ מקו החיתוך, ולא פחות מהשוליים לחיתוך שנבחרו
-const safeEdgeOf = d => Math.max(30, bleedOf(d));
+// האזור הבטוח לטקסט: 5 מ"מ מקו החיתוך תמיד (ולא פחות מהשוליים לחיתוך)
+const SAFE_EDGE_MM = 5;
+const safeEdgeOf = d => Math.max(SAFE_EDGE_MM * 10, bleedOf(d));
 async function sideCanvas(d, s, scale = 3, bleed = bleedOf(d), round = true, deg = 0) {
   if (s.panels) return panelsCanvas(d, s, scale, bleed, round, deg);
   await fontsReady([d]);
