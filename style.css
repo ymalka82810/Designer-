@@ -2135,3 +2135,28 @@ body.focus-mode #view-edit { max-width: none; }
   .hs.paged > .sp-prev { right: 8px; }
   .hs.paged > .sp-next { left: 8px; }
 }
+
+/* תפריט נפתח: נפתח בקפיצה נמתחת (נמתח קצת מעבר ונרגע), ולא בבת אחת */
+.dd-arrow, .dd-arrow::after { transition: background .25s, transform .35s cubic-bezier(.34, 1.56, .64, 1), top .35s cubic-bezier(.34, 1.56, .64, 1); }
+.dd-menu:not([hidden]) { transform-origin: top center; animation: dd-spring .48s cubic-bezier(.22, 1, .36, 1) both; }
+.dd.up .dd-menu:not([hidden]) { transform-origin: bottom center; }
+.dd-menu:not([hidden]) .dd-item { animation: dd-item-in .38s cubic-bezier(.34, 1.56, .64, 1) both; }
+.dd-menu:not([hidden]) .dd-item:nth-child(2) { animation-delay: .03s; }
+.dd-menu:not([hidden]) .dd-item:nth-child(3) { animation-delay: .06s; }
+.dd-menu:not([hidden]) .dd-item:nth-child(4) { animation-delay: .09s; }
+.dd-menu:not([hidden]) .dd-item:nth-child(n+5) { animation-delay: .12s; }
+@keyframes dd-spring {
+  0% { opacity: 0; transform: scaleY(.55) translateY(-6px); }
+  45% { opacity: 1; transform: scaleY(1.06) translateY(0); }
+  70% { transform: scaleY(.98); }
+  100% { opacity: 1; transform: scaleY(1); }
+}
+@keyframes dd-item-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dd-menu:not([hidden]), .dd-menu:not([hidden]) .dd-item { animation: none; }
+}
+.align-box { display: flex; flex-direction: column; gap: 8px; }
+.align-box .move-row { margin: 0; }

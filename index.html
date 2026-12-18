@@ -11,8 +11,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="כרטיסים">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=20261218024301">
-  <link rel="stylesheet" href="studio.css?v=20261218024301">
+  <link rel="stylesheet" href="style.css?v=20261218104500">
+  <link rel="stylesheet" href="studio.css?v=20261218104500">
   <!-- ספריית Firebase גדולה: מתחילים להוריד אותה מיד, במקביל לשאר הדף -->
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
 </head>
@@ -64,7 +64,7 @@
 
       <div class="step" data-step="kind">
         <div class="label-line">סוג</div>
-        <div id="kindPicker" class="chips"></div>
+        <div id="kindPicker"></div>
         <div id="eventSetBox" class="event-set" hidden>
           <div class="label-line">סט לאירוע</div>
           <p class="hint-small">כרטיסים נלווים באותו עיצוב ובאותם צבעים כמו ההזמנה: כרטיסי ישיבה, מספרי שולחן, תפריט ותודה.</p>
@@ -79,7 +79,7 @@
           <div id="faces"></div>
         </div>
         <div class="label-line">פינות</div>
-        <div id="corners" class="chips"></div>
+        <div id="corners"></div>
       </div>
 
       <div class="step" data-step="design">
@@ -117,9 +117,9 @@
         <p class="hint-small">מזמינים כמה משפחות? מדביקים רשימת שמות, ומקבלים סדרה עם שם אחר בכל כרטיס.</p>
         <button id="fromList" class="btn btn-light btn-big-light">☰ סדרה מרשימת שמות</button>
         <div class="label-line" hidden>באיזה חלק של הדף</div>
-        <div class="chips" id="panelBtns" hidden></div>
+        <div id="panelBtns" hidden></div>
         <div class="label-line">מיקום הטקסט</div>
-        <div class="chips" id="alignBtns"></div>
+        <div id="alignBtns" class="align-box"></div>
         <div class="label-line">צבע הטקסט</div>
         <div id="colors" class="colors"></div>
         <div id="qrBox" class="qr-box"></div>
@@ -144,15 +144,15 @@
         <div class="label-line">הדפסה</div>
         <div id="printScopeBox">
           <div class="hint-small">מה להדפיס</div>
-          <div id="printScope" class="chips"></div>
+          <div id="printScope"></div>
         </div>
         <div class="hint-small">כמה עותקים</div>
         <div id="printCopies" class="copies-row"></div>
         <div class="hint-small">סידור על הדף</div>
-        <div id="printLayout" class="chips"></div>
+        <div id="printLayout"></div>
         <p id="printSummary" class="hint-small print-summary"></p>
         <div class="label-line">שוליים לחיתוך</div>
-        <div id="bleedBox" class="chips"></div>
+        <div id="bleedBox"></div>
         <div class="actions">
           <button id="print" class="btn btn-main">הדפסה</button>
           <button id="pdfBtn" class="btn btn-light btn-big-light">קובץ PDF</button>
@@ -161,7 +161,7 @@
         <div class="label-line">לבית דפוס</div>
         <p class="hint-small">קובץ PDF כמו שבתי דפוס מבקשים: כרטיס בכל עמוד (פנים ואחריו גב), עם גלישת צבע של 5 מ"מ מכל צד (או מה שנבחר למעלה) וסימני חיתוך מסביב, פינות ישרות. את מספר העותקים אומרים לבית הדפוס.</p>
         <div class="hint-small">הטבעת זהב</div>
-        <div id="foilBox" class="chips"></div>
+        <div id="foilBox"></div>
         <p class="hint-small" id="foilHint" hidden>בקובץ לבית דפוס נוסף אחרי כל צד עמוד "שכבת זהב": מה שיוטבע בזהב, בשחור על לבן, באותו מקום בדיוק.</p>
         <ul id="printChecks" class="print-checks" aria-label="בדיקה לפני הדפסה"></ul>
         <button id="shopPdf" class="btn btn-light btn-big-light">קובץ לבית דפוס</button>
@@ -229,6 +229,7 @@
           <input id="cardCount" class="count-input" type="number" inputmode="numeric" min="1" max="60" value="1" aria-label="מספר הכרטיסים">
           <button id="addCard" class="round-btn" title="עוד כרטיס">+</button>
         </div>
+        <button id="dupCard" class="btn btn-small-plain" title="העתק של הכרטיס הזה, עם אותו עיצוב וטקסט">שכפול הכרטיס</button>
         <button id="removeCard" class="btn btn-danger btn-small-plain" hidden>הסרת הכרטיס</button>
       </div>
       </div>
@@ -436,24 +437,24 @@
       });
     })();
   </script>
-  <script src="firebase-config.js?v=20261218024301"></script>
-  <script src="cloud.js?v=20261218024301"></script>
-  <script src="fonts.js?v=20261218024301"></script>
-  <script src="templates.js?v=20261218024301"></script>
-  <script src="js/fold.js?v=20261218024301"></script>
-  <script src="js/card-tools.js?v=20261218024301"></script>
-  <script src="js/model.js?v=20261218024301"></script>
-  <script src="js/workspace.js?v=20261218024301"></script>
-  <script src="js/editor.js?v=20261218024301"></script>
-  <script src="js/output.js?v=20261218024301"></script>
-  <script src="js/settings.js?v=20261218024301"></script>
-  <script src="js/media.js?v=20261218024301"></script>
-  <script src="js/ui.js?v=20261218024301"></script>
-  <script src="js/account.js?v=20261218024301"></script>
-  <script src="js/versions.js?v=20261218024301"></script>
-  <script src="js/preview3d.js?v=20261218024301"></script>
-  <script src="js/main.js?v=20261218024301"></script>
-  <script src="js/bgremove.js?v=20261218024301"></script>
-  <script src="studio.js?v=20261218024301"></script>
+  <script src="firebase-config.js?v=20261218104500"></script>
+  <script src="cloud.js?v=20261218104500"></script>
+  <script src="fonts.js?v=20261218104500"></script>
+  <script src="templates.js?v=20261218104500"></script>
+  <script src="js/fold.js?v=20261218104500"></script>
+  <script src="js/card-tools.js?v=20261218104500"></script>
+  <script src="js/model.js?v=20261218104500"></script>
+  <script src="js/workspace.js?v=20261218104500"></script>
+  <script src="js/editor.js?v=20261218104500"></script>
+  <script src="js/output.js?v=20261218104500"></script>
+  <script src="js/settings.js?v=20261218104500"></script>
+  <script src="js/media.js?v=20261218104500"></script>
+  <script src="js/ui.js?v=20261218104500"></script>
+  <script src="js/account.js?v=20261218104500"></script>
+  <script src="js/versions.js?v=20261218104500"></script>
+  <script src="js/preview3d.js?v=20261218104500"></script>
+  <script src="js/main.js?v=20261218104500"></script>
+  <script src="js/bgremove.js?v=20261218104500"></script>
+  <script src="studio.js?v=20261218104500"></script>
 </body>
 </html>

@@ -216,8 +216,10 @@ test('מעבר מהיר הלוך וחזור לא משאיר מסך שקוף', as
 
 test('מצב צפייה: גרירה על הכרטיס לא מזיזה טקסט. מצב עריכה: כן', async ({ page }) => {
   const errors = await open(page);
-  const box = await page.locator('#card svg text').first().boundingBox();
+  // המיקום נמדד מחדש לפני כל גרירה: כניסה למצב עריכה יכולה לשנות את גודל הכרטיס במסך
   const drag = async () => {
+    await page.waitForTimeout(400);
+    const box = await page.locator('#card svg text').first().boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
     await page.mouse.move(box.x + box.width / 2 + 10, box.y + box.height / 2 + 40, { steps: 6 });
@@ -547,7 +549,7 @@ test('הדפסה: בוחרים מה להדפיס וכמה עותקים, והסי
   await expect(page.locator('#printScopeBox')).toBeVisible();
   expect(await page.evaluate(() => printPlan().length)).toBe(6);
   await expect(page.locator('#printSummary')).toContainText('יודפסו 6 כרטיסים על 6 דפים');
-  await page.click('.scope-opt[data-v=card]');
+  await page.click('#printScope .dd-btn'); await page.click('.scope-opt[data-v=card]');
   expect(await page.evaluate(() => printPlan().length)).toBe(2);
   // שליחה לא מושפעת
   expect(await page.evaluate(() => printPlan('single', true).length)).toBe(3);
@@ -704,5 +706,17 @@ test('התבניות שלי: רווח מהכפתור, תבנית ריקה לא �
   await page.click('#tplSave');
   await expect(page.locator('#studio')).toBeVisible();
   expect(await page.evaluate(() => myTemplates.length)).toBe(2);
+  expect(errors).toEqual([]);
+});
+
+test('כרטיס חדש מתחיל ריק, ושכפול מעתיק את הכרטיס הנוכחי', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => { side().fields.title.text = 'מקור'; changed(); });
+  await page.click('#addCard');
+  await expect.poll(() => page.evaluate(() => state.cards.length)).toBe(2);
+  expect(await page.evaluate(() => [cardIdx, state.cards[1].sides.front.fields.title.text, state.cards[1].sides.front.layers.length])).toEqual([1, '', 0]);
+  await page.evaluate(() => goCard(0));
+  await page.click('#dupCard');
+  expect(await page.evaluate(() => [state.cards.length, cardIdx, state.cards[1].sides.front.fields.title.text])).toEqual([3, 1, 'מקור']);
   expect(errors).toEqual([]);
 });

@@ -151,9 +151,10 @@ function buildPanelPicker(d, key, s) {
   if (!on) return;
   const names = panelNames(d, key), cur = panelOf(s);
   // מימין לשמאל, כמו על הכרטיס
-  box.innerHTML = [2, 1, 0].map(i => `<button class="chip panel-btn${i === cur ? ' active' : ''}" data-p="${i}">` +
-    `<span class="panel-ico">${[2, 1, 0].map(j => `<i${j === i ? ' class="on"' : ''}></i>`).join('')}</span>${escapeXml(names[i])}</button>`).join('');
-  box.querySelectorAll('.panel-btn').forEach(b => (b.onclick = () => { side().panel = Number(b.dataset.p); changed(); }));
+  // תפריט נפתח, מימין לשמאל כמו על הכרטיס
+  const opts = [2, 1, 0].map(i => ddOpt(String(i), names[i], '',
+    `<span class="panel-ico">${[2, 1, 0].map(j => `<i${j === i ? ' class="on"' : ''}></i>`).join('')}</span>`, { cls: 'panel-btn', attrs: ` data-p="${i}"` }));
+  dropdown(box, opts, String(cur), v => { side().panel = Number(v); changed(); });
 }
 
 function buildFoldPicker() {

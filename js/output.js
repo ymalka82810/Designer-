@@ -9,7 +9,9 @@ const BLEED_CHOICES = [3, 5];
 const bleedMm = d => (!d.bleed ? 0 : d.bleed === 5 ? 5 : 3);
 const bleedOf = d => bleedMm(d) * 10;
 // האזור הבטוח לטקסט: לפחות 3 מ"מ מקו החיתוך, ולא פחות מהשוליים לחיתוך שנבחרו
-const safeEdgeOf = d => Math.max(30, bleedOf(d));
+// האזור הבטוח לטקסט: 5 מ"מ מקו החיתוך תמיד (ולא פחות מהשוליים לחיתוך)
+const SAFE_EDGE_MM = 5;
+const safeEdgeOf = d => Math.max(SAFE_EDGE_MM * 10, bleedOf(d));
 async function sideCanvas(d, s, scale = 3, bleed = bleedOf(d), round = true, deg = 0) {
   if (s.panels) return panelsCanvas(d, s, scale, bleed, round, deg);
   await fontsReady([d]);
@@ -277,13 +279,13 @@ function buildPrintLayout() {
   const opts = printOptions(out());
   if (!opts.some(o => o.id === state.printMode)) state.printMode = opts[0].id; // ברירת המחדל: הכי הרבה בדף
   const box = document.getElementById('printLayout');
-  box.innerHTML = opts.map(o => `<button class="chip print-opt${o.id === state.printMode ? ' active' : ''}" data-id="${o.id}">${o.label}</button>`).join('');
-  const bmm = bleedMm(state);
-  document.getElementById('bleedBox').innerHTML = [0, ...BLEED_CHOICES].map(v =>
-    `<button class="chip bleed-opt${bmm === v ? ' active' : ''}" data-v="${v}">${v ? `${v} מ"מ מכל צד` : 'בלי'}</button>`).join('');
-  box.querySelectorAll('.print-opt').forEach(b => (b.onclick = () => { state.printMode = b.dataset.id; touch(); buildPrintLayout(); renderSeries(); }));
+  // סידור על הדף ושוליים לחיתוך: תפריטים נפתחים, כמו בחירת הגודל
+  dropdown(box, opts.map(o => ddOpt(o.id, o.label, '', '', { cls: 'print-opt', attrs: ` data-id="${o.id}"` })), state.printMode,
+    id => { state.printMode = id; touch(); buildPrintLayout(); renderSeries(); });
+  dropdown(document.getElementById('bleedBox'), [0, ...BLEED_CHOICES].map(v =>
+    ddOpt(String(v), v ? `${v} מ"מ מכל צד` : 'בלי שוליים', v ? 'הרקע ממשיך מעבר לקו החיתוך' : 'מדפסת ביתית', '', { cls: 'bleed-opt', attrs: ` data-v="${v}"` })),
+    String(bleedMm(state)), v => { state.bleed = Number(v); changed(); });
   buildPrintAmount();
-  document.querySelectorAll('.bleed-opt').forEach(b => (b.onclick = () => { state.bleed = Number(b.dataset.v); changed(); }));
   showPrintChecks();
 }
 
@@ -303,10 +305,9 @@ function buildPrintAmount() {
   const n = state.cards.length;
   document.getElementById('printScopeBox').hidden = n < 2;
   const scope = printScope();
-  document.getElementById('printScope').innerHTML =
-    `<button class="chip scope-opt${scope === 'card' ? ' active' : ''}" data-v="card">רק כרטיס ${cardIdx + 1}</button>` +
-    `<button class="chip scope-opt${scope === 'all' ? ' active' : ''}" data-v="all">כל ${n} הכרטיסים</button>`;
-  document.querySelectorAll('.scope-opt').forEach(b => (b.onclick = () => { state.printScope = b.dataset.v; touch(); buildPrintLayout(); renderSeries(); }));
+  dropdown(document.getElementById('printScope'), [ddOpt('card', `רק כרטיס ${cardIdx + 1}`, 'הכרטיס שמוצג עכשיו', '', { cls: 'scope-opt' }),
+    ddOpt('all', `כל ${n} הכרטיסים`, 'כל הסדרה', '', { cls: 'scope-opt' })], scope,
+    v => { state.printScope = v; touch(); buildPrintLayout(); renderSeries(); });
   const c = printCopies();
   document.getElementById('printCopies').innerHTML =
     `<button class="round-btn copies-btn" data-d="-1" aria-label="פחות עותקים"${c <= 1 ? ' disabled' : ''}>−</button>` +

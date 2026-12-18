@@ -56,6 +56,7 @@ async function init() {
   document.getElementById('saveBtn').onclick = saveNow;
   document.getElementById('designName').oninput = e => { state.name = e.target.value; touch(); };
   document.getElementById('addCard').onclick = addCard;
+  document.getElementById('dupCard').onclick = duplicateCard;
   document.getElementById('fewerCards').onclick = () => setCardCount(state.cards.length - 1);
   const cnt = document.getElementById('cardCount');
   cnt.onchange = () => setCardCount(cnt.value);

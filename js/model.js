@@ -41,7 +41,8 @@ function newSide(layers, texts) {
 // כרטיס = { sides: { front, back } }
 function newCard(kind) {
   // כרטיס חדש מתחיל בלי עיצוב, ואז האתר מציע ליצור עיצוב מתאים
-  return { sides: { front: newSide([], kind.texts), back: newSide([], []) } };
+  // החתימה מתחילה ריקה: הטקסט לדוגמה שלה מוצג רק כ-placeholder בשדה, ולא מודפס
+  return { sides: { front: newSide([], kind.texts.map((t, i) => (FIELD_KEYS[i] === 'sign' ? '' : t))), back: newSide([], []) } };
 }
 
 function newDesign(kindId = 'greeting') {
@@ -311,7 +312,13 @@ function fieldStyle(d, s, key) {
     }
     maxH = Math.max(h * 0.12, 2 * Math.min(st.y - top, bottom - st.y));
   }
-  const ck = [text, st.font, st.size, Math.round(st.w), maxLines, Math.round(maxH)].join('|');
+  // טקסט שהמשתמש לא הזיז (לא גרר, לא קבע תיבה ולא הזיז את כל הטקסט) קטן מעצמו כדי להישאר בתוך האזור הבטוח
+  // (5 מ"מ מקו החיתוך). רק אם המשתמש גורר טקסט אל השוליים מופיעה אזהרה בבדיקת הדפוס.
+  const f = s.fields[key];
+  const placed = !!(f.dx || f.dy || f.box || s.textDy || f.col === 'corner');
+  const { w: W } = sizeOf(d);
+  const m = placed || typeof safeEdgeOf !== 'function' ? 0 : safeEdgeOf(d);
+  const ck = [text, st.font, st.size, Math.round(st.w), maxLines, Math.round(maxH), m, Math.round(st.x), Math.round(st.y), W, h, st.align].join('|');
   let size = fitCache.get(ck);
   if (size == null) {
     size = st.size;
@@ -321,7 +328,7 @@ function fieldStyle(d, s, key) {
       measureCtx.font = cssFont(st.font, size);
       const wide = words.some(wd => measureCtx.measureText(wd).width > st.w);
       const lines = wide ? [] : layoutText(text, { ...st, size });
-      if (!wide && lines.length <= maxLines && lines.length * size * LINE_HEIGHT <= maxH) break;
+      if (!wide && lines.length <= maxLines && lines.length * size * LINE_HEIGHT <= maxH && insideSafe(lines, { ...st, size }, m, W, h)) break;
       if (size <= floor) { size = floor; break; }
       size = Math.max(floor, Math.round(size * 0.94));
     }
@@ -329,6 +336,17 @@ function fieldStyle(d, s, key) {
     fitCache.set(ck, size);
   }
   return size === st.size ? st : { ...st, size, fitted: true };
+}
+// האם השורות (האותיות עצמן) בתוך האזור הבטוח. m = 0: אין בדיקה
+function insideSafe(lines, st, m, W, H) {
+  if (!m) return true;
+  const ls = lines.filter(l => l.text);
+  if (!ls.length) return true;
+  measureCtx.font = cssFont(st.font, st.size);
+  const lw = Math.max(...ls.map(l => measureCtx.measureText(l.text).width));
+  const x1 = st.align === 'right' ? st.x - lw : st.align === 'left' ? st.x : st.x - lw / 2;
+  const top = ls[0].y - st.size * 0.95, bottom = ls[ls.length - 1].y + st.size * 0.35;
+  return x1 >= m && x1 + lw <= W - m && top >= m && bottom <= H - m;
 }
 const TEXT_STEP = 0.04; // כל לחיצה על "למעלה" או "למטה" מזיזה את הטקסט ב-4% מגובה הכרטיס
 
