@@ -139,8 +139,28 @@ function setupFocusMode() {
   document.querySelectorAll('.tab[data-view]').forEach(t => t.addEventListener('click', () => setFocusMode(false)));
 }
 
+// ---------- תפריט "עוד" ----------
+// תלת ממד, מיקוד, שכפול והסרה של כרטיס: בתפריט אחד, כדי שמעל ומתחת לכרטיס יישארו רק הכלים העיקריים
+function setMoreMenu(open) {
+  const btn = document.getElementById('moreBtn'), menu = document.getElementById('moreMenu');
+  if (!btn || !menu) return;
+  menu.hidden = !open;
+  btn.setAttribute('aria-expanded', open);
+  btn.classList.toggle('open', open);
+}
+function setupMoreMenu() {
+  const btn = document.getElementById('moreBtn'), menu = document.getElementById('moreMenu');
+  if (!btn || !menu) return;
+  btn.onclick = e => { e.stopPropagation(); setMoreMenu(menu.hidden); };
+  // בחירה בפעולה סוגרת את התפריט (הפעולה עצמה רצה מהכפתור שלה)
+  menu.addEventListener('click', e => { if (e.target.closest('.more-item')) setMoreMenu(false); });
+  document.addEventListener('click', e => { if (!menu.hidden && !e.target.closest('.more-wrap')) setMoreMenu(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) setMoreMenu(false); });
+}
+
 function setupWorkspace() {
   setupFocusMode();
+  setupMoreMenu();
   const ro = new ResizeObserver(fitSoon);
   const stage = document.querySelector('#view-edit .stage');
   [stage, document.querySelector('.top'), document.getElementById('adTop'), ...stage.children]

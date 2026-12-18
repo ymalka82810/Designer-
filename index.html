@@ -11,8 +11,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="כרטיסים">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=20261218135501">
-  <link rel="stylesheet" href="studio.css?v=20261218135501">
+  <link rel="stylesheet" href="style.css?v=20261218141001">
+  <link rel="stylesheet" href="studio.css?v=20261218141001">
   <!-- ספריית Firebase גדולה: מתחילים להוריד אותה מיד, במקביל לשאר הדף -->
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
 </head>
@@ -184,13 +184,22 @@
           <button class="side-btn" data-side="inside" hidden>בפנים</button>
           <button class="side-btn" data-side="back">גב</button>
         </div>
-        <button id="saveBtn2" class="round-btn tool-btn" data-label="שמירה" title="שמירה">✓</button>
         <!-- מצב צפייה (ברירת מחדל): אי אפשר להזיז כלום בטעות. מצב עריכה: גוררים טקסט ותמונות ונוגעים בטקסט כדי לשנות -->
         <button id="modeBtn" class="mode-btn" data-label="עריכה" aria-pressed="false" title="מעבר למצב עריכה על הכרטיס" aria-label="מעבר למצב עריכה על הכרטיס"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z"/><path d="M13.5 7l3.5 3.5"/></svg><span class="mode-label">עריכה</span></button>
         <!-- פריסת הכרטיסים: ערימה, שורה, או השוואה של כמה כרטיסים זה לצד זה -->
         <button id="layoutBtn" class="round-btn tool-btn layout-btn" data-label="פריסה" title="פריסת הכרטיסים והשוואה" aria-label="פריסת הכרטיסים והשוואה" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="7" height="9" rx="1.6"/><rect x="13.5" y="4" width="7" height="9" rx="1.6"/><path d="M4 17.5h16M4 20.5h10"/></svg></button>
         <!-- תגובות: מופיע רק בעיצוב משותף -->
         <button id="commentsBtn" class="round-btn tool-btn comments-btn" data-label="תגובות" title="תגובות" aria-label="תגובות" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5z"/><path d="M8 8.5h8M8 11.5h5"/></svg><span class="cm-count" hidden></span></button>
+        <!-- עוד: פעולות שלא צריך כל הזמן (תלת ממד, מיקוד, שכפול והסרה), כדי שהמסך לא יתמלא בכפתורים -->
+        <div class="more-wrap">
+          <button id="moreBtn" class="round-btn tool-btn more-btn" data-label="עוד" title="עוד פעולות" aria-label="עוד פעולות" aria-haspopup="menu" aria-expanded="false">⋯</button>
+          <div id="moreMenu" class="more-menu" role="menu" hidden>
+            <button id="view3dBtn" class="more-item" role="menuitem" title="תצוגה בתלת ממד: פותחים, מקפלים והופכים"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>תלת ממד</button>
+            <button id="focusBtn" class="more-item focus-btn" role="menuitem" title="מצב מיקוד: הכרטיס על כל המסך" aria-label="מצב מיקוד: הכרטיס על כל המסך" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fo-in" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="fo-out" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg><span class="focus-label">מיקוד</span></button>
+            <button id="dupCard" class="more-item" role="menuitem" title="העתק של הכרטיס הזה, עם אותו עיצוב וטקסט"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>שכפול הכרטיס</button>
+            <button id="removeCard" class="more-item danger" role="menuitem" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>הסרת הכרטיס</button>
+          </div>
+        </div>
         <div id="savedNote" class="saved-note">נשמר ✓</div>
         <div id="layoutMenu" class="layout-menu" hidden role="dialog" aria-label="פריסת הכרטיסים"></div>
       </div>
@@ -210,15 +219,10 @@
       <!-- השוואה: כמה כרטיסים (כל הסדרה, טווח או בחירה) זה לצד זה -->
       <div id="cardGrid" class="card-grid" hidden></div>
       <i id="gridProbe" class="grid-probe" aria-hidden="true"></i>
-      <div id="suggest" class="suggest" hidden></div>
-      <!-- מתחת לכרטיס: תלת ממד והסדרה. בטלפון בשורה אחת קטנה, כדי שהכרטיס והכלים ייכנסו במסך -->
+      <!-- מתחת לכרטיס: הסדרה. בטלפון בשורה אחת קטנה, כדי שהכרטיס והכלים ייכנסו במסך -->
       <div class="stage-foot">
-      <!-- תצוגה בתלת ממד: פותחים, מקפלים והופכים את הכרטיס -->
-      <div class="foot-chips">
-      <button id="view3dBtn" class="chip view3d-btn" title="תצוגה בתלת ממד: פותחים, מקפלים והופכים"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>תלת ממד</button>
-      <!-- מצב מיקוד: הכרטיס ממלא את כל המסך (מסך מלא בדפדפן). Esc או אותו כפתור יוצאים -->
-      <button id="focusBtn" class="chip view3d-btn focus-btn" title="מצב מיקוד: הכרטיס על כל המסך" aria-label="מצב מיקוד: הכרטיס על כל המסך" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fo-in" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="fo-out" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg><span class="focus-label">מיקוד</span></button>
-      </div>
+      <!-- הצעת עיצוב: צפה מעל תחתית הכרטיס -->
+      <div id="suggest" class="suggest" hidden></div>
       <p id="swipeHint" class="hint-small stack-hint"></p>
       <div class="series-bar">
         <!-- הכרטיס עף ימינה כשעוברים לבא (כמו בהחלקה), ולכן "הבא" מימין והחץ שלו פונה ימינה -->
@@ -232,8 +236,6 @@
           <input id="cardCount" class="count-input" type="number" inputmode="numeric" min="1" max="60" value="1" aria-label="מספר הכרטיסים">
           <button id="addCard" class="round-btn" title="עוד כרטיס">+</button>
         </div>
-        <button id="dupCard" class="btn btn-small-plain" title="העתק של הכרטיס הזה, עם אותו עיצוב וטקסט">שכפול הכרטיס</button>
-        <button id="removeCard" class="btn btn-danger btn-small-plain" hidden>הסרת הכרטיס</button>
       </div>
       </div>
     </section>
@@ -432,25 +434,25 @@
       });
     })();
   </script>
-  <script src="firebase-config.js?v=20261218135501"></script>
-  <script src="cloud.js?v=20261218135501"></script>
-  <script src="fonts.js?v=20261218135501"></script>
-  <script src="templates.js?v=20261218135501"></script>
-  <script src="js/fold.js?v=20261218135501"></script>
-  <script src="js/card-tools.js?v=20261218135501"></script>
-  <script src="js/model.js?v=20261218135501"></script>
-  <script src="js/workspace.js?v=20261218135501"></script>
-  <script src="js/editor.js?v=20261218135501"></script>
-  <script src="js/output.js?v=20261218135501"></script>
-  <script src="js/settings.js?v=20261218135501"></script>
-  <script src="js/media.js?v=20261218135501"></script>
-  <script src="js/ui.js?v=20261218135501"></script>
-  <script src="js/account.js?v=20261218135501"></script>
-  <script src="js/versions.js?v=20261218135501"></script>
-  <script src="js/preview3d.js?v=20261218135501"></script>
-  <script src="js/wizard.js?v=20261218135501"></script>
-  <script src="js/main.js?v=20261218135501"></script>
-  <script src="js/bgremove.js?v=20261218135501"></script>
-  <script src="studio.js?v=20261218135501"></script>
+  <script src="firebase-config.js?v=20261218141001"></script>
+  <script src="cloud.js?v=20261218141001"></script>
+  <script src="fonts.js?v=20261218141001"></script>
+  <script src="templates.js?v=20261218141001"></script>
+  <script src="js/fold.js?v=20261218141001"></script>
+  <script src="js/card-tools.js?v=20261218141001"></script>
+  <script src="js/model.js?v=20261218141001"></script>
+  <script src="js/workspace.js?v=20261218141001"></script>
+  <script src="js/editor.js?v=20261218141001"></script>
+  <script src="js/output.js?v=20261218141001"></script>
+  <script src="js/settings.js?v=20261218141001"></script>
+  <script src="js/media.js?v=20261218141001"></script>
+  <script src="js/ui.js?v=20261218141001"></script>
+  <script src="js/account.js?v=20261218141001"></script>
+  <script src="js/versions.js?v=20261218141001"></script>
+  <script src="js/preview3d.js?v=20261218141001"></script>
+  <script src="js/wizard.js?v=20261218141001"></script>
+  <script src="js/main.js?v=20261218141001"></script>
+  <script src="js/bgremove.js?v=20261218141001"></script>
+  <script src="studio.js?v=20261218141001"></script>
 </body>
 </html>

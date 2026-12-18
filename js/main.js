@@ -33,7 +33,6 @@ async function init() {
   });
   document.getElementById('share').onclick = () => share();
   document.getElementById('modeBtn').onclick = () => setEditMode(!editMode);
-  document.getElementById('saveBtn2').onclick = saveNow;
   // בטלפון: כשהמקלדת פתוחה הכרטיס קטן יותר, כדי שיישאר מקום לכתוב
   document.addEventListener('focusin', e => { if (e.target.matches('textarea, input[type=text]')) document.body.classList.add('typing'); });
   document.addEventListener('focusout', () => setTimeout(() => {
