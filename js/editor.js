@@ -467,6 +467,17 @@ function autoGrow(ta) {
   // בשלב מוסתר (למשל אחרי ריענון) אין גובה למדוד: משאירים אוטומטי, וכשהשלב נפתח מחשבים שוב
   if (ta.scrollHeight) ta.style.height = ta.scrollHeight + 4 + 'px';
 }
+// כשרוחב התיבה משתנה (מצב מיקוד, מסך מלא, גרירת רוחב הלוח, סיבוב הטלפון) מספר השורות משתנה, ולכן מחשבים את הגובה מחדש.
+// בלי זה התיבה נשארת בגובה שנמדד כשהייתה צרה (למשל באמצע המעבר למסך מלא) ונהיית ענקית
+const fieldWidths = new WeakMap();
+const fieldResize = window.ResizeObserver ? new ResizeObserver(entries => {
+  entries.forEach(e => {
+    const w = Math.round(e.contentRect.width);
+    if (!w || fieldWidths.get(e.target) === w) return;
+    fieldWidths.set(e.target, w);
+    autoGrow(e.target);
+  });
+}) : null;
 
 function buildFields() {
   buildReadyTexts();
@@ -507,6 +518,7 @@ function buildFields() {
     ta.value = f.text;
     ta.oninput = () => { f.text = ta.value; autoGrow(ta); changed(); };
     requestAnimationFrame(() => autoGrow(ta));
+    if (fieldResize) fieldResize.observe(ta);
     ta.onfocus = () => {
       if (focusField !== key) { focusField = key; renderStack(); }
       setTimeout(() => scrollBelowStage(wrap), 350); // אחרי שהכרטיס הוקטן והמקלדת נפתחה
