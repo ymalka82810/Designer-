@@ -232,16 +232,16 @@
       <div id="suggest" class="suggest" hidden></div>
       <p id="swipeHint" class="hint-small stack-hint"></p>
       <div class="series-bar">
-        <!-- הכרטיס עף ימינה כשעוברים לבא (כמו בהחלקה), ולכן "הבא" מימין והחץ שלו פונה ימינה -->
-        <button id="nextCard" class="round-btn" title="לכרטיס הבא" aria-label="לכרטיס הבא"><span class="arr" dir="ltr">›</span></button>
-        <span id="seriesPos" class="series-pos">כרטיס יחיד</span>
-        <button id="prevCard" class="round-btn" title="לכרטיס הקודם" aria-label="לכרטיס הקודם"><span class="arr" dir="ltr">‹</span></button>
-        <!-- כמה כרטיסים בסדרה: קובעים מספר, במקום להוסיף אחד אחד -->
-        <div class="count-step" role="group" aria-label="מספר הכרטיסים בסדרה">
-          <span class="count-label">כרטיסים בסדרה</span>
-          <button id="fewerCards" class="round-btn" title="פחות כרטיסים">−</button>
-          <input id="cardCount" class="count-input" type="number" inputmode="numeric" min="1" max="60" value="1" aria-label="מספר הכרטיסים">
-          <button id="addCard" class="round-btn" title="עוד כרטיס">+</button>
+        <!-- סדרה בקפסולה אחת: מעבר בין הכרטיסים, וה"מתוך N" הוא גם המקום לקבוע כמה כרטיסים יש -->
+        <div class="series-pill" role="group" aria-label="הכרטיסים בסדרה">
+          <!-- הכרטיס עף ימינה כשעוברים לבא (כמו בהחלקה), ולכן "הבא" מימין והחץ שלו פונה ימינה -->
+          <button id="nextCard" class="nav-btn" title="לכרטיס הבא" aria-label="לכרטיס הבא"><span class="arr" dir="ltr">›</span></button>
+          <span id="seriesPos" class="series-pos">כרטיסים</span>
+          <input id="cardCount" class="count-input" type="number" inputmode="numeric" min="1" max="60" value="1" aria-label="מספר הכרטיסים בסדרה" title="מספר הכרטיסים בסדרה">
+          <button id="prevCard" class="nav-btn" title="לכרטיס הקודם" aria-label="לכרטיס הקודם"><span class="arr" dir="ltr">‹</span></button>
+          <span class="series-div" aria-hidden="true"></span>
+          <button id="fewerCards" class="round-btn count-btn" title="פחות כרטיסים" aria-label="פחות כרטיסים">−</button>
+          <button id="addCard" class="round-btn count-btn" title="עוד כרטיס" aria-label="עוד כרטיס">+</button>
         </div>
       </div>
       </div>

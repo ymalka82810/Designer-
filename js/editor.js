@@ -978,7 +978,7 @@ function goCard(i) {
 
 function renderSeries() {
   const n = state.cards.length, many = n > 1;
-  document.getElementById('seriesPos').textContent = many ? `כרטיס ${cardIdx + 1} מתוך ${n}` : 'כרטיס יחיד';
+  document.getElementById('seriesPos').textContent = many ? `כרטיס ${cardIdx + 1} מתוך` : 'כרטיסים';
   document.getElementById('seriesPos').classList.toggle('single', !many);
   document.getElementById('prevCard').hidden = !many;
   document.getElementById('nextCard').hidden = !many;

@@ -298,7 +298,8 @@ test('סדרה: קביעת מספר כרטיסים והחלת עיצוב על כ
   await page.fill('#cardCount', '5');
   await page.press('#cardCount', 'Enter');
   await expect.poll(() => page.evaluate(() => state.cards.length)).toBe(5);
-  await expect(page.locator('#seriesPos')).toHaveText('כרטיס 1 מתוך 5');
+  await expect(page.locator('#seriesPos')).toHaveText('כרטיס 1 מתוך');
+  await expect(page.locator('#cardCount')).toHaveValue('5');
   // הפחתה שואלת לפני
   await page.fill('#cardCount', '3');
   await page.press('#cardCount', 'Enter');
