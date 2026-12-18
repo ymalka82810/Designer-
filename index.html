@@ -11,8 +11,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="כרטיסים">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=20261218133001">
-  <link rel="stylesheet" href="studio.css?v=20261218133001">
+  <link rel="stylesheet" href="style.css?v=20261218135501">
+  <link rel="stylesheet" href="studio.css?v=20261218135501">
   <!-- ספריית Firebase גדולה: מתחילים להוריד אותה מיד, במקביל לשאר הדף -->
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
 </head>
@@ -133,7 +133,6 @@
         <div class="label-line">שם העיצוב</div>
         <div class="save-bar">
           <input id="designName" class="name-input" type="text" placeholder="לא חובה">
-          <button id="saveBtn" class="btn btn-main btn-inline">שמירה</button>
         </div>
         <div class="label-line">שליחה</div>
         <div class="actions">
@@ -249,17 +248,6 @@
     <p class="hint">כל עיצוב נשמר כאן אוטומטית. לחיצה על כרטיס פותחת אותו לעריכה.</p>
     <!-- הזמנות לשיתוף שמחכות לאישור -->
     <div id="inviteBox" class="invite-box" hidden></div>
-    <div class="backup-box">
-      <div>
-        <b id="backupTitle">גיבוי</b>
-        <p id="storageNote" class="hint-small"></p>
-        <p id="backupAge" class="hint-small"></p>
-      </div>
-      <div class="backup-btns">
-        <button id="backupBtn" class="btn btn-light">שמירת קובץ גיבוי</button>
-        <label class="btn btn-light">שחזור מגיבוי<input type="file" id="restoreFile" accept=".json,application/json" hidden></label>
-      </div>
-    </div>
     <p id="mineEmpty" class="empty" hidden>עוד אין עיצובים שמורים. כל שינוי בעיצוב נשמר כאן מעצמו.</p>
     <div id="mineList" class="gallery"></div>
     <!-- עיצובים שאנשים אחרים שיתפו איתי ואישרתי -->
@@ -444,25 +432,25 @@
       });
     })();
   </script>
-  <script src="firebase-config.js?v=20261218133001"></script>
-  <script src="cloud.js?v=20261218133001"></script>
-  <script src="fonts.js?v=20261218133001"></script>
-  <script src="templates.js?v=20261218133001"></script>
-  <script src="js/fold.js?v=20261218133001"></script>
-  <script src="js/card-tools.js?v=20261218133001"></script>
-  <script src="js/model.js?v=20261218133001"></script>
-  <script src="js/workspace.js?v=20261218133001"></script>
-  <script src="js/editor.js?v=20261218133001"></script>
-  <script src="js/output.js?v=20261218133001"></script>
-  <script src="js/settings.js?v=20261218133001"></script>
-  <script src="js/media.js?v=20261218133001"></script>
-  <script src="js/ui.js?v=20261218133001"></script>
-  <script src="js/account.js?v=20261218133001"></script>
-  <script src="js/versions.js?v=20261218133001"></script>
-  <script src="js/preview3d.js?v=20261218133001"></script>
-  <script src="js/wizard.js?v=20261218133001"></script>
-  <script src="js/main.js?v=20261218133001"></script>
-  <script src="js/bgremove.js?v=20261218133001"></script>
-  <script src="studio.js?v=20261218133001"></script>
+  <script src="firebase-config.js?v=20261218135501"></script>
+  <script src="cloud.js?v=20261218135501"></script>
+  <script src="fonts.js?v=20261218135501"></script>
+  <script src="templates.js?v=20261218135501"></script>
+  <script src="js/fold.js?v=20261218135501"></script>
+  <script src="js/card-tools.js?v=20261218135501"></script>
+  <script src="js/model.js?v=20261218135501"></script>
+  <script src="js/workspace.js?v=20261218135501"></script>
+  <script src="js/editor.js?v=20261218135501"></script>
+  <script src="js/output.js?v=20261218135501"></script>
+  <script src="js/settings.js?v=20261218135501"></script>
+  <script src="js/media.js?v=20261218135501"></script>
+  <script src="js/ui.js?v=20261218135501"></script>
+  <script src="js/account.js?v=20261218135501"></script>
+  <script src="js/versions.js?v=20261218135501"></script>
+  <script src="js/preview3d.js?v=20261218135501"></script>
+  <script src="js/wizard.js?v=20261218135501"></script>
+  <script src="js/main.js?v=20261218135501"></script>
+  <script src="js/bgremove.js?v=20261218135501"></script>
+  <script src="studio.js?v=20261218135501"></script>
 </body>
 </html>

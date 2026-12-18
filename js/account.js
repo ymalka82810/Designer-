@@ -781,8 +781,7 @@ async function enterUser(user) {
     buildEditor();
     resetHistory();
     showStep(state.saved ? 'design' : 'kind');
-    updateBackupAge();
-    showView(currentView);
+      showView(currentView);
     updateAccountUi();
     showWelcome(null);
     restoreLoc();
@@ -809,12 +808,7 @@ function updateAccountUi() {
     <svg class="ic-pen" viewBox="0 0 24 24"><path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z"/><path d="M13.5 7l3.5 3.5"/></svg></span>`;
   setAccountTitle();
   if (currentView === 'settings') buildSettingsPage();
-  document.getElementById('storageNote').textContent = user
-    ? 'העיצובים נשמרים אוטומטית בחשבון שלכם בענן, ואין צורך בגיבוי. אם רוצים עותק גם במחשב, אפשר לשמור קובץ.'
-    : 'במצב אורח העיצובים נמחקים כשסוגרים או מרעננים את הדף. כדי לשמור אותם, היכנסו עם Google או שמרו קובץ גיבוי.';
   document.body.classList.toggle('is-guest', account === 'guest');
-  document.getElementById('backupTitle').textContent = user ? 'שמור בענן ✓' : 'גיבוי';
-  updateBackupAge();
   if (account !== 'guest') document.getElementById('guestNudge').hidden = true;
 }
 

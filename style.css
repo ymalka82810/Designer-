@@ -495,7 +495,7 @@ body.edit-mode #stack #card { outline: 2px dashed color-mix(in srgb, var(--orang
   border-radius: 999px; padding: 5px 16px; font-size: 15px; cursor: pointer;
 }
 .btn-big-light { font-size: 18px; font-weight: 700; padding: 12px 20px; flex: 1; }
-.step .actions + .label-line, .step .chips + .actions { margin-top: 12px; }
+.step .actions + .label-line, .step .chips + .actions, .step .dd + .actions { margin-top: 12px; }
 
 /* ====== תצוגת הכרטיס ====== */
 .stage-bar { display: flex; align-items: center; gap: 10px; }

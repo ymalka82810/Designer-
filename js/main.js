@@ -17,7 +17,6 @@ async function init() {
   resetHistory();
   showStep(state.saved ? 'design' : 'kind');
   updateCounts();
-  updateBackupAge();
   setupInstall();
   setupScrollPadding();
   setupBgMotion();
@@ -35,8 +34,6 @@ async function init() {
   document.getElementById('share').onclick = () => share();
   document.getElementById('modeBtn').onclick = () => setEditMode(!editMode);
   document.getElementById('saveBtn2').onclick = saveNow;
-  document.getElementById('backupBtn').onclick = e => withBusy(e.currentTarget, 'שומר...', backup);
-  document.getElementById('restoreFile').onchange = e => { if (e.target.files[0]) restoreBackup(e.target.files[0]); e.target.value = ''; };
   // בטלפון: כשהמקלדת פתוחה הכרטיס קטן יותר, כדי שיישאר מקום לכתוב
   document.addEventListener('focusin', e => { if (e.target.matches('textarea, input[type=text]')) document.body.classList.add('typing'); });
   document.addEventListener('focusout', () => setTimeout(() => {
@@ -53,7 +50,6 @@ async function init() {
   document.getElementById('print').onclick = () => startPrint();
   document.getElementById('pdfBtn').onclick = () => runJob('מכין קובץ PDF', () => downloadPdf());
   document.getElementById('shopPdf').onclick = () => runJob('מכין קובץ לבית דפוס', () => downloadShopPdf());
-  document.getElementById('saveBtn').onclick = saveNow;
   document.getElementById('designName').oninput = e => { state.name = e.target.value; touch(); };
   document.getElementById('addCard').onclick = addCard;
   document.getElementById('dupCard').onclick = duplicateCard;

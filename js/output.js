@@ -755,7 +755,6 @@ async function backup() {
   saveFile(new Blob([JSON.stringify(data)], { type: 'application/json' }), `card-studio-backup-${date}.json`);
   lastBackup = Date.now();
   if (account === 'user') Cloud.setMeta({ lastBackup }).catch(() => {});
-  updateBackupAge();
   toast(`נשמר קובץ גיבוי עם ${designs.length} עיצובים`);
 }
 async function restoreBackup(file) {
@@ -793,13 +792,4 @@ async function restoreBackup(file) {
   } catch (e) {
     toast('זה לא נראה כמו קובץ גיבוי של האתר');
   }
-}
-function updateBackupAge() {
-  const t = lastBackup;
-  const el = document.getElementById('backupAge');
-  // מחובר: הכל נשמר בענן, ואין צורך להזכיר גיבוי
-  if (account === 'user') { el.textContent = ''; return; }
-  if (!t) { el.textContent = designs.length ? 'עוד לא נשמר גיבוי.' : ''; return; }
-  const days = Math.floor((Date.now() - t) / 864e5);
-  el.textContent = `גיבוי אחרון: ${days < 1 ? 'היום' : days === 1 ? 'אתמול' : `לפני ${days} ימים`}.`;
 }
