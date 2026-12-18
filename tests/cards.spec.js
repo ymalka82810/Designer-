@@ -209,7 +209,7 @@ test('מתקפל לשלוש: דף פתוח ברוחב שלושה חלקים, ט�
     .toEqual(['zig', [297, 210], ['שער', 'אמצע', 'קצה']]);
   // בחירת החלק האמצעי מזיזה את הטקסט למרכז
   await page.evaluate(() => showStep('text'));
-  await page.click('.panel-btn[data-p="1"]');
+  await page.click('#panelBtns .dd-btn'); await page.click('.panel-btn[data-p="1"]');
   const mid = await page.evaluate(() => fieldStyle(state, side(), 'title').x / sizeOf(state).w);
   expect(mid).toBeGreaterThan(1 / 3);
   expect(mid).toBeLessThan(2 / 3);

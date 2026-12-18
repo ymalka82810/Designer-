@@ -124,7 +124,7 @@ test('שוליים לחיתוך: כל כרטיס בדף מקבל 3 מ"מ משל�
   await page.evaluate(() => { state.kind = 'business'; state.size = 'bc'; state.printMode = 'max'; state.bleed = 0; changed(); });
   const off = await plan();
   expect(off.label).toMatch(/^12 /);
-  await page.click('.bleed-opt[data-v="3"]');
+  await page.click('#bleedBox .dd-btn'); await page.click('.bleed-opt[data-v="3"]');
   const on = await plan();
   expect(on.bleed).toBe(3);
   expect(on.label).toMatch(/^10 /);
@@ -162,7 +162,7 @@ test('קובץ לבית דפוס: עמוד לכל צד, גלישה של 5 מ"מ 
 test('שוליים של 5 מ"מ, ותיקון אוטומטי שמכניס טקסט קרוב לקצה לאזור הבטוח', async ({ page }) => {
   const errors = await open(page);
   await page.evaluate(() => { state.kind = 'business'; state.size = 'bc'; changed(); });
-  await page.click('.bleed-opt[data-v="5"]');
+  await page.click('#bleedBox .dd-btn'); await page.click('.bleed-opt[data-v="5"]');
   expect(await page.evaluate(() => [bleedMm(state), printOptions(state)[0].layout.bleed])).toEqual([5, 5]);
   // טקסט שנגרר עד הקצה, ושורה ארוכה מדי
   await page.evaluate(() => {

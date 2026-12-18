@@ -547,7 +547,7 @@ test('הדפסה: בוחרים מה להדפיס וכמה עותקים, והסי
   await expect(page.locator('#printScopeBox')).toBeVisible();
   expect(await page.evaluate(() => printPlan().length)).toBe(6);
   await expect(page.locator('#printSummary')).toContainText('יודפסו 6 כרטיסים על 6 דפים');
-  await page.click('.scope-opt[data-v=card]');
+  await page.click('#printScope .dd-btn'); await page.click('.scope-opt[data-v=card]');
   expect(await page.evaluate(() => printPlan().length)).toBe(2);
   // שליחה לא מושפעת
   expect(await page.evaluate(() => printPlan('single', true).length)).toBe(3);

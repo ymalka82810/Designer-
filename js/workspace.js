@@ -256,10 +256,10 @@ async function render() {
   buildItemTools();
   const nameEl = document.getElementById('designName');
   if (document.activeElement !== nameEl) nameEl.value = state.name || '';
-  document.querySelectorAll('.kind-chip').forEach(b => b.classList.toggle('active', b.dataset.id === state.kind));
+  buildKindPicker();
   document.getElementById('eventSetBox').hidden = state.kind !== 'invite' || !!sharedCtx;
   buildFoil();
-  document.querySelectorAll('.corner-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.c) === (state.corners || 0)));
+  buildCornersPicker();
   document.querySelectorAll('.side-btn').forEach(b => b.classList.toggle('active', b.dataset.side === sideKey));
   buildFacesPicker();
   document.querySelector('.side-switch').hidden = editSides(state).length < 2;
@@ -269,7 +269,7 @@ async function render() {
   buildFoldPicker();
   document.getElementById('swapSides').hidden = editSides(state).length < 2;
   document.querySelectorAll('.palette').forEach(b => b.classList.toggle('active', b.dataset.id === paletteOf(state).id));
-  document.querySelectorAll('.align-btn').forEach(b => b.classList.toggle('active', b.dataset.a === (s.align || 'center')));
+  buildAlignPicker();
   buildPanelPicker(state, sideKey, s);
 
   // תמונות קטנות של כל שכבה, על הצד הנוכחי (בשורה, ובחלון הצף אם הוא פתוח)

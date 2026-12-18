@@ -421,10 +421,10 @@ function buildFoil() {
   const box = document.getElementById('foilBox');
   if (!box) return;
   const cur = state.foil || null;
-  box.innerHTML = FOILS.map(([id, l]) => `<button class="chip${cur === id ? ' active' : ''}" data-foil="${id || ''}">${l}</button>`).join('');
-  box.querySelectorAll('[data-foil]').forEach(b => (b.onclick = () => {
-    if (b.dataset.foil) state.foil = b.dataset.foil; else delete state.foil;
+  // תפריט נפתח, כמו בחירת הגודל
+  dropdown(box, FOILS.map(([id, l]) => ddOpt(id || '', l, '', '', { attrs: ` data-foil="${id || ''}"` })), cur || '', v => {
+    if (v) state.foil = v; else delete state.foil;
     changed();
-  }));
+  });
   document.getElementById('foilHint').hidden = !cur;
 }

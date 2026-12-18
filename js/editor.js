@@ -206,7 +206,7 @@ function dropdown(el, options, value, onChange) {
   el.classList.add('dd');
   el.innerHTML = `<button type="button" class="dd-btn">${cur.btn || cur.html || escapeXml(cur.label)}<span class="dd-arrow"></span></button>
     <div class="dd-menu" hidden>${options.map(o =>
-      `<button type="button" class="dd-item${o.value === value ? ' active' : ''}" data-v="${escapeXml(o.value)}">${o.html || escapeXml(o.label)}</button>`).join('')}</div>`;
+      `<button type="button" class="dd-item${o.cls ? ' ' + o.cls : ''}${o.value === value ? ' active' : ''}" data-v="${escapeXml(o.value)}"${o.attrs || ''}>${o.html || escapeXml(o.label)}</button>`).join('')}</div>`;
   const menu = el.querySelector('.dd-menu');
   el.querySelector('.dd-btn').onclick = e => {
     e.stopPropagation();
@@ -237,6 +237,9 @@ function dropdown(el, options, value, onChange) {
     onChange(b.dataset.v);
   }));
 }
+// אפשרות פשוטה לתפריט נפתח: שם, ושורה קטנה מתחתיו אם יש. ico = סמל משמאל לשם
+const ddOpt = (value, label, small = '', ico = '', extra = {}) => ({ value, label,
+  html: `${ico}<span class="dd-text"><b>${escapeXml(label)}</b>${small ? `<small>${escapeXml(small)}</small>` : ''}</span>`, ...extra });
 function closeDropdowns() {
   document.querySelectorAll('.dd-menu').forEach(m => (m.hidden = true));
   document.querySelectorAll('.dd.open').forEach(d => d.classList.remove('open'));
@@ -262,44 +265,49 @@ function buildSizePicker() {
 }
 
 function buildSelects() {
-  const kbox = document.getElementById('kindPicker');
-  kbox.innerHTML = KINDS.map(k => `<button class="chip kind-chip" data-id="${k.id}">${k.name}</button>`).join('');
-  kbox.querySelectorAll('.kind-chip').forEach(b => (b.onclick = () => {
-    const oldKind = kindOf(state);
-    const kind = KINDS.find(k => k.id === b.dataset.id);
-    // טקסט בפנים שלא שונה מהדוגמה מתחלף בדוגמה של הסוג החדש
-    for (const c of state.cards) {
-      const front = c.sides.front.fields;
-      FIELD_KEYS.forEach((key, i) => {
-        if (key === 'sign') return; // החתימה היא של המשתמש; הדוגמה שלה רק placeholder
-        if (front[key].text === oldKind.texts[i]) front[key].text = kind.texts[i];
-      });
-    }
-    // עיצוב חדש שעוד לא נגעו בו (ההצעה הראשונה) מקבל עיצוב חגיגי כשעוברים להזמנה, ולהפך
-    const fresh = suggestion && suggestion.key === `${state.id}|0|front` && state.cards.length === 1 && !state.saved;
-    if (fresh && recipesFor(kind.id) !== recipesFor(oldKind.id)) {
-      const pool = recipesFor(kind.id);
-      applyRecipe(state, state.cards[0].sides.front, pool[Math.floor(Math.random() * pool.length)]);
-      if (!recipesFor(kind.id).some(r => r.palette)) delete state.palette;
-    }
-    state.kind = kind.id;
-    state.size = kind.size;
-    // חד צדדי או דו צדדי לפי הסוג, רק כשאין עדיין כלום בגב
-    if (!state.cards.some(c => !sideIsEmpty(c.sides.back))) { if (kind.oneSided) state.oneSided = true; else delete state.oneSided; }
-    if (kind.fold) { state.fold = kind.fold; delete state.oneSided; } else if (oldKind.fold && state.fold === oldKind.fold) delete state.fold;
-    if (state.oneSided) sideKey = 'front';
-    buildFields();
-    changed();
-  }));
-
+  buildKindPicker();
   buildFacesPicker();
-
-  const cbox = document.getElementById('corners');
-  cbox.innerHTML = CORNERS.map((c, i) =>
-    `<button class="chip corner-btn" data-c="${i}"><span class="corner-demo" style="border-radius:${i * 6}px"></span>${c.label}</button>`).join('');
-  cbox.querySelectorAll('.corner-btn').forEach(b => (b.onclick = () => { state.corners = Number(b.dataset.c); changed(); }));
-
+  buildCornersPicker();
   document.querySelectorAll('.side-btn').forEach(b => (b.onclick = () => switchSide(b.dataset.side)));
+}
+
+// סוג הכרטיס: תפריט נפתח, כמו בחירת הגודל
+function buildKindPicker() {
+  const opts = KINDS.map(k => ddOpt(k.id, k.name, k.hints.filter(Boolean).join(' · '), '', { cls: 'kind-chip', attrs: ` data-id="${k.id}"` }));
+  dropdown(document.getElementById('kindPicker'), opts, state.kind, id => setKind(id));
+}
+function setKind(id) {
+  const oldKind = kindOf(state);
+  const kind = KINDS.find(k => k.id === id);
+  // טקסט בפנים שלא שונה מהדוגמה מתחלף בדוגמה של הסוג החדש
+  for (const c of state.cards) {
+    const front = c.sides.front.fields;
+    FIELD_KEYS.forEach((key, i) => {
+      if (key === 'sign') return; // החתימה היא של המשתמש; הדוגמה שלה רק placeholder
+      if (front[key].text === oldKind.texts[i]) front[key].text = kind.texts[i];
+    });
+  }
+  // עיצוב חדש שעוד לא נגעו בו (ההצעה הראשונה) מקבל עיצוב חגיגי כשעוברים להזמנה, ולהפך
+  const fresh = suggestion && suggestion.key === `${state.id}|0|front` && state.cards.length === 1 && !state.saved;
+  if (fresh && recipesFor(kind.id) !== recipesFor(oldKind.id)) {
+    const pool = recipesFor(kind.id);
+    applyRecipe(state, state.cards[0].sides.front, pool[Math.floor(Math.random() * pool.length)]);
+    if (!recipesFor(kind.id).some(r => r.palette)) delete state.palette;
+  }
+  state.kind = kind.id;
+  state.size = kind.size;
+  // חד צדדי או דו צדדי לפי הסוג, רק כשאין עדיין כלום בגב
+  if (!state.cards.some(c => !sideIsEmpty(c.sides.back))) { if (kind.oneSided) state.oneSided = true; else delete state.oneSided; }
+  if (kind.fold) { state.fold = kind.fold; delete state.oneSided; } else if (oldKind.fold && state.fold === oldKind.fold) delete state.fold;
+  if (state.oneSided) sideKey = 'front';
+  buildFields();
+  changed();
+}
+
+// פינות: תפריט נפתח
+function buildCornersPicker() {
+  const opts = CORNERS.map((c, i) => ddOpt(String(i), c.label, '', `<span class="corner-demo" style="border-radius:${i * 6}px"></span>`));
+  dropdown(document.getElementById('corners'), opts, String(state.corners || 0), v => { state.corners = Number(v); changed(); });
 }
 
 // חד צדדי או דו צדדי: תפריט נפתח, כמו בחירת הגודל
@@ -647,13 +655,11 @@ function buildPalettes() {
 // יישור והזזה של הטקסט בצד הנוכחי
 function buildTextPos() {
   const box = document.getElementById('alignBtns');
-  box.innerHTML = [['right', 'לימין'], ['center', 'באמצע'], ['left', 'לשמאל']]
-    .map(([a, l]) => `<button class="chip align-btn" data-a="${a}"><span class="align-ico a-${a}"><i></i><i></i><i></i></span>${l}</button>`).join('') +
-    `<span class="chip-sep"></span>
+  box.innerHTML = `<div id="alignPicker"></div><div class="chips move-row">
     <button class="chip move-btn" data-dy="-1" title="להזיז למעלה">▲ למעלה</button>
     <button class="chip move-btn" data-dy="1" title="להזיז למטה">▼ למטה</button>
-    <button class="chip move-btn" data-dy="0" title="מבטל את ההזזה למעלה ולמטה. טקסט שגררתם נשאר במקומו">באמצע</button>`;
-  box.querySelectorAll('.align-btn').forEach(b => (b.onclick = () => { side().align = b.dataset.a; changed(); }));
+    <button class="chip move-btn" data-dy="0" title="מבטל את ההזזה למעלה ולמטה. טקסט שגררתם נשאר במקומו">באמצע</button></div>`;
+  buildAlignPicker();
   document.querySelectorAll('.move-btn').forEach(b => (b.onclick = () => {
     const d = Number(b.dataset.dy), s = side();
     // רק מבטל את ההזזה של החצים. מיקומים שהמשתמש גרר ביד לא נמחקים אף פעם
@@ -661,6 +667,15 @@ function buildTextPos() {
     s.textDy = Math.max(-12, Math.min(12, (s.textDy || 0) + d));
     changed();
   }));
+}
+
+// יישור הטקסט: תפריט נפתח
+const ALIGNS = [['right', 'יישור לימין'], ['center', 'יישור לאמצע'], ['left', 'יישור לשמאל']];
+function buildAlignPicker() {
+  const box = document.getElementById('alignPicker');
+  if (!box) return;
+  const opts = ALIGNS.map(([a, l]) => ddOpt(a, l, '', `<span class="align-ico a-${a}"><i></i><i></i><i></i></span>`, { cls: 'align-btn', attrs: ` data-a="${a}"` }));
+  dropdown(box, opts, side().align || 'center', a => { side().align = a; changed(); });
 }
 
 // לחיצה על הכרטיס: אם לחצו על טקסט, פותחים אותו לעריכה

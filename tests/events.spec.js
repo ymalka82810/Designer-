@@ -122,7 +122,7 @@ test('סט תואם: ישיבה, שולחנות, תפריט ותודה באות�
 test('הטבעת זהב: זהב במסך ועמוד שכבת זהב בקובץ לבית דפוס', async ({ page }) => {
   const errors = await open(page);
   await page.evaluate(() => showStep('out'));
-  await page.click('#foilBox [data-foil=title]');
+  await page.click('#foilBox .dd-btn'); await page.click('#foilBox [data-foil=title]');
   const r = await page.evaluate(() => {
     const s = side();
     return { t: fieldStyle(state, s, 'title').color, b: fieldStyle(state, s, 'body').color, pages: shopPlan().map(p => !!p.foil), sides: sidesOf(out(), curCard()).length };
@@ -141,7 +141,7 @@ test('הטבעת זהב: זהב במסך ועמוד שכבת זהב בקובץ �
   });
   expect(dark.black).toBeGreaterThan(10);
   expect(dark.white).toBeGreaterThan(dark.black);
-  await page.click('#foilBox [data-foil=""]');
+  await page.click('#foilBox .dd-btn'); await page.click('#foilBox [data-foil=""]');
   expect(await page.evaluate(() => state.foil)).toBeUndefined();
   expect(errors).toEqual([]);
 });
