@@ -4,6 +4,8 @@ const { defineConfig, devices } = require('@playwright/test');
 
 module.exports = defineConfig({
   testDir: 'tests',
+  // כל בדיקה בנפרד (ולא קובץ שלם) נכנסת לחלוקה בין המכונות, כדי שכולן יסיימו בערך יחד
+  fullyParallel: true,
   timeout: 30000,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['github']] : 'list',
