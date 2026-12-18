@@ -204,6 +204,7 @@ async function confirmThen(opts, fn) {
 function dropdown(el, options, value, onChange) {
   const cur = options.find(o => o.value === value) || options[0];
   el.classList.add('dd');
+  if (el.closest('.step[data-step="out"]')) el.classList.add('dd-flow'); // נפתח בתוך הדף (ראו style.css)
   el.innerHTML = `<button type="button" class="dd-btn">${cur.btn || cur.html || escapeXml(cur.label)}<span class="dd-arrow"></span></button>
     <div class="dd-menu" hidden>${options.map(o =>
       `<button type="button" class="dd-item${o.cls ? ' ' + o.cls : ''}${o.value === value ? ' active' : ''}" data-v="${escapeXml(o.value)}"${o.attrs || ''}>${o.html || escapeXml(o.label)}</button>`).join('')}</div>`;
@@ -233,6 +234,11 @@ const ddOpt = (value, label, small = '', ico = '', extra = {}) => ({ value, labe
 function placeMenu(el, menu) {
   el.classList.remove('up');
   menu.style.maxHeight = '';
+  if (el.classList.contains('dd-flow')) {
+    // התפריט בתוך הדף: רק דואגים שכולו ייראה
+    requestAnimationFrame(() => menu.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }));
+    return;
+  }
   let top = 0, bottom = innerHeight;
   const bar = document.querySelector('#view-edit .hs:has(> #stepTabs)');
   if (bar && getComputedStyle(bar).position === 'fixed') bottom = Math.min(bottom, bar.getBoundingClientRect().top);
@@ -467,19 +473,26 @@ async function toggleLayer(id) {
 
 const openFieldOpts = new Set(); // שדות שבהם פתוחה שורת הגופן והגודל
 // ברכות מוכנות: לחיצה כותבת כותרת ותוכן מתאימים, והחתימה נשארת. אפשר לחזור אחורה עם ↶
+// תפריט נפתח, כמו שאר הבחירות. הכפתור מראה את הברכה שכתובה עכשיו בכרטיס (אם היא אחת המוכנות)
 function buildReadyTexts() {
   const list = READY_TEXTS[state.kind] || [];
   document.getElementById('readyBox').hidden = !list.length;
   const box = document.getElementById('readyTexts');
-  box.innerHTML = list.map(([name], i) => `<button class="chip" data-i="${i}">${escapeXml(name)}</button>`).join('');
-  box.querySelectorAll('.chip').forEach(b => (b.onclick = () => {
-    const [, title, body] = list[+b.dataset.i];
-    const f = side().fields;
-    f[FIELD_KEYS[0]].text = title;
-    f[FIELD_KEYS[1]].text = body;
+  if (!list.length) { box.innerHTML = ''; return; }
+  const f = side().fields;
+  const cur = list.findIndex(([, t, b]) => f[FIELD_KEYS[0]].text === t && f[FIELD_KEYS[1]].text === b);
+  const firstLine = t => t.split('\n')[0];
+  const opts = [ddOpt('', 'בחירת ברכה מוכנה', `${list.length} ברכות. הכותרת והתוכן מתחלפים, החתימה נשארת`),
+    ...list.map(([name, title, body], i) => ddOpt(String(i), name, `${title} · ${firstLine(body)}`, '', { cls: 'ready-opt', attrs: ` data-i="${i}"` }))];
+  dropdown(box, opts, cur < 0 ? '' : String(cur), v => {
+    if (v === '') return;
+    const [, title, body] = list[+v];
+    const fs = side().fields;
+    fs[FIELD_KEYS[0]].text = title;
+    fs[FIELD_KEYS[1]].text = body;
     buildFields();
     changed();
-  }));
+  });
 }
 
 // שדה טקסט שגדל עם הכתיבה, בלי ידית לשינוי גודל
@@ -518,8 +531,12 @@ function buildFields() {
     wrap.className = 'field';
     wrap.dataset.key = key;
     const open = openFieldOpts.has(key);
+    // היישור של התיבה הזו גלוי תמיד ליד השם שלה (ולא מוסתר מאחורי Aa): כל תיבה מיושרת בנפרד
+    const curAlign = f.align || s.align || 'center';
     wrap.innerHTML = `
       <div class="field-head"><label class="title" for="f-${key}">${label}${hint ? ` <span class="field-hint">${escapeXml(hint)}</span>` : ''}</label>
+        <div class="fa-row" role="group" aria-label="יישור התיבה הזו">${[['right', 'ימין'], ['center', 'אמצע'], ['left', 'שמאל']].map(([a, l]) =>
+          `<button class="fa-btn${curAlign === a ? ' active' : ''}" data-fa="${a}" title="יישור התיבה הזו ל${l}" aria-label="יישור ל${l}"><span class="align-ico a-${a}"><i></i><i></i><i></i></span></button>`).join('')}</div>
         ${isExtra(key) ? '<button class="field-del" title="להסיר את השדה">✕ הסרה</button>' : ''}</div>
       <div class="field-row">
         <textarea id="f-${key}" rows="${rows}" placeholder="${escapeXml(key === 'sign' && kind.texts[2] ? `למשל: ${kind.texts[2]}` : 'אפשר להשאיר ריק')}"></textarea>
@@ -530,9 +547,7 @@ function buildFields() {
         <button class="size-btn" data-d="-1" title="להקטין">א-</button>
         <div class="tsize-dd"></div>
         <button class="size-btn" data-d="1" title="להגדיל">א+</button>
-        <div class="fa-row">${[['right', 'ימין'], ['center', 'אמצע'], ['left', 'שמאל']].map(([a, l]) =>
-          `<button class="size-btn fa-btn${(f.align || '') === a ? ' active' : ''}" data-fa="${a}" title="יישור השורות: ${l}"><span class="align-ico a-${a}"><i></i><i></i><i></i></span></button>`).join('')}
-          <button class="size-btn fa-reset" title="התיבה חוזרת לרוחב וליישור הרגילים"${f.box || f.align ? '' : ' hidden'}>↺ תיבה רגילה</button></div>
+        <button class="size-btn fa-reset" title="התיבה חוזרת לרוחב וליישור הרגילים"${f.box || f.align ? '' : ' hidden'}>↺ תיבה רגילה</button>
         <p class="hint-small fa-hint">במצב עריכה גוררים את הידיות שבצדי התיבה כדי לקבוע את הרוחב שלה, והשורות נשברות לפיו.</p>
       </div>`;
     const ta = wrap.querySelector('textarea');
@@ -572,17 +587,21 @@ function buildFields() {
     const refreshSize = () => dropdown(sdd, textSizeOptions(s, key), String(textLevel(f.scale)), v => setScale(levelScale(Number(v))));
     refreshSize();
     // יישור השורות ורוחב התיבה של השדה הזה בלבד
-    wrap.querySelectorAll('.fa-btn').forEach(b => (b.onclick = () => {
-      f.align = f.align === b.dataset.fa ? undefined : b.dataset.fa;
-      if (!f.align) delete f.align;
-      wrap.querySelectorAll('.fa-btn').forEach(x => x.classList.toggle('active', x.dataset.fa === f.align));
+    const showAlign = () => {
+      const a = f.align || s.align || 'center';
+      wrap.querySelectorAll('.fa-btn').forEach(x => x.classList.toggle('active', x.dataset.fa === a));
       wrap.querySelector('.fa-reset').hidden = !(f.box || f.align);
+    };
+    wrap.querySelectorAll('.fa-btn').forEach(b => (b.onclick = () => {
+      // יישור כמו של כל הצד = בלי יישור משלה, כדי ש"יישור כל הטקסט" ימשיך לחול עליה
+      if (b.dataset.fa === (s.align || 'center')) delete f.align; else f.align = b.dataset.fa;
+      focusField = key;
+      showAlign();
       changed();
     }));
-    wrap.querySelector('.fa-reset').onclick = e => {
+    wrap.querySelector('.fa-reset').onclick = () => {
       delete f.box; delete f.align;
-      e.currentTarget.hidden = true;
-      wrap.querySelectorAll('.fa-btn').forEach(x => x.classList.remove('active'));
+      showAlign();
       changed();
     };
     wrap.querySelectorAll('.size-btn[data-d]').forEach(btn => {
@@ -693,13 +712,21 @@ function buildTextPos() {
   }));
 }
 
-// יישור הטקסט: תפריט נפתח
-const ALIGNS = [['right', 'יישור לימין'], ['center', 'יישור לאמצע'], ['left', 'יישור לשמאל']];
+// יישור כל הטקסט בצד: תפריט נפתח. חל על כל התיבות, גם על אלה שיושרו קודם כל אחת לחוד.
+// תיבה אחת מיישרים בכפתורים שליד השם שלה (buildFields)
+const ALIGNS = [['right', 'כל הטקסט לימין'], ['center', 'כל הטקסט לאמצע'], ['left', 'כל הטקסט לשמאל']];
 function buildAlignPicker() {
   const box = document.querySelector('#alignPicker');
   if (!box) return;
-  const opts = ALIGNS.map(([a, l]) => ddOpt(a, l, '', `<span class="align-ico a-${a}"><i></i><i></i><i></i></span>`, { cls: 'align-btn', attrs: ` data-a="${a}"` }));
-  dropdown(box, opts, side().align || 'center', a => { side().align = a; changed(); });
+  const s = side();
+  const mixed = fieldKeys(s).some(k => s.fields[k].align && s.fields[k].align !== (s.align || 'center'));
+  const opts = ALIGNS.map(([a, l]) => ddOpt(a, l, mixed ? 'יש תיבות עם יישור משלהן. הבחירה תחול על כולן' : '', `<span class="align-ico a-${a}"><i></i><i></i><i></i></span>`, { cls: 'align-btn', attrs: ` data-a="${a}"` }));
+  dropdown(box, opts, s.align || 'center', a => {
+    s.align = a;
+    for (const k of fieldKeys(s)) delete s.fields[k].align;
+    buildFields();
+    changed();
+  });
 }
 
 // לחיצה על הכרטיס: אם לחצו על טקסט, פותחים אותו לעריכה

@@ -623,6 +623,8 @@ function setupLanding() {
       if (b.dataset.ld === 'google') return signInGoogle(e.currentTarget);
       hideLanding();
       enterGuest();
+      // מבקר חדש שלוחץ "להתחיל לעצב" מתחיל במסך הפתיחה של עיצוב חדש
+      if (!state.saved && currentView === 'edit') openWizard();
     };
   }
 }

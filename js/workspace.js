@@ -258,6 +258,7 @@ async function render() {
   if (document.activeElement !== nameEl) nameEl.value = state.name || '';
   buildKindPicker();
   document.getElementById('eventSetBox').hidden = state.kind !== 'invite' || !!sharedCtx;
+  applyFeatures();
   buildFoil();
   buildCornersPicker();
   document.querySelectorAll('.side-btn').forEach(b => b.classList.toggle('active', b.dataset.side === sideKey));

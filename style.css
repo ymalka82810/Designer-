@@ -2111,13 +2111,20 @@ body.focus-mode #view-edit { max-width: none; }
 .ts-sample { flex: 1; min-width: 0; line-height: 1.1; white-space: nowrap; overflow: hidden; color: var(--dark); }
 .ts-info { flex: none; text-align: left; align-items: flex-end; }
 .dd.up .dd-menu { top: auto; bottom: calc(100% + 6px); }
+/* בשלב ההדפסה התפריטים יושבים ממש מעל כפתורי ההדפסה וה-PDF. שם הם נפתחים בתוך הדף ודוחפים את מה שמתחתיהם,
+   במקום לצוף מעל הכפתורים ולהסתיר אותם */
+.dd.dd-flow .dd-menu, .dd.dd-flow.up .dd-menu { position: static; margin-top: 6px; max-height: none; }
 .foot-chips .view3d-btn { margin: 10px 0 0; }
 @media (max-width: 900px) { .foot-chips .view3d-btn { margin: 0; } }
 
 /* ידיות הרוחב של תיבת הטקסט */
 .stack .rs-handle { cursor: ew-resize; }
-.fa-row { display: flex; gap: 6px; flex: 1 1 100%; align-items: center; }
-.fa-btn.active { background: var(--orange); border-color: var(--orange); color: #fff; }
+/* יישור של תיבה אחת: שלושה כפתורים קטנים ליד שם התיבה */
+.field-head .fa-row { display: inline-flex; gap: 2px; margin-inline-start: auto; padding: 2px; border-radius: 999px; background: color-mix(in srgb, var(--sand) 55%, transparent); }
+.fa-btn { width: 32px; height: 28px; border: 0; border-radius: 999px; background: none; color: var(--brown); cursor: pointer; display: grid; place-items: center; }
+.fa-btn:hover { background: var(--paper); }
+.fa-btn.active { background: var(--orange); color: #fff; }
+.field-head .field-del { flex: none; }
 .fa-reset { width: auto !important; padding: 0 12px; font-size: 14px; }
 .fa-hint { flex: 1 1 100%; margin: 0; }
 

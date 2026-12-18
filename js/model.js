@@ -253,8 +253,10 @@ function rawFieldStyle(d, s, key) {
   const y = base.y + (s.textDy || 0) * h * TEXT_STEP + (f.dy || 0);
   // שני טורים זה לצד זה (שמות ההורים בהזמנה): כל טור בחצי מרוחב הטקסט, ממורכז בחצי שלו
   if (f.col === 'r' || f.col === 'l') {
-    const cx = ox + block.x + (f.col === 'r' ? 1 : -1) * block.w * 0.26;
-    return { font, size, color, x: cx + (f.dx || 0), y, w: block.w * 0.48, align: 'center' };
+    const cx = ox + block.x + (f.col === 'r' ? 1 : -1) * block.w * 0.26, cw = block.w * 0.48;
+    // גם טור יכול לקבל יישור משלו (f.align), בתוך החצי שלו
+    const ca = f.align || 'center';
+    return { font, size, color, x: (ca === 'right' ? cx + cw / 2 : ca === 'left' ? cx - cw / 2 : cx) + (f.dx || 0), y, w: cw, align: ca };
   }
   // בפינה הימנית העליונה (למשל בס"ד), קטן ובצד, לא זז עם שאר הטקסט
   if (f.col === 'corner') {
