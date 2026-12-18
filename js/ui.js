@@ -106,7 +106,56 @@ function setupScrollRows() {
   for (const id of ['kindPicker', 'corners', 'alignBtns', 'printLayout'])
     document.getElementById(id).parentElement.classList.add('wrap-phone');
   setupRowScroll();
+  setupStepPager();
 }
+
+// ---------- לשוניות השלבים כשהכלים צרים (במחשב) ----------
+// כשארבע הלשוניות לא נכנסות ברוחב, רואים רק את השלב הנוכחי, וחצים מעבירים לשלב הקודם או הבא
+// (במקום שורה שצריך לגלול לצדדים, מה שבמחשב כמעט אי אפשר לעשות)
+function setupStepPager() {
+  const tabs = document.getElementById('stepTabs');
+  const wrap = tabs.parentElement;
+  const btn = (cls, label, txt, dir) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'round-btn sp-arrow ' + cls;
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    b.innerHTML = `<span dir="ltr">${txt}</span>`;
+    b.onclick = e => {
+      e.stopPropagation();
+      const order = STEP_ORDER().filter(st => !document.querySelector(`.step-tab[data-step="${st}"]`).hidden);
+      const next = order[order.indexOf(currentStep) + dir];
+      if (next) showStep(next);
+    };
+    wrap.appendChild(b);
+    return b;
+  };
+  // מימין לשמאל: השלב הקודם מימין (החץ פונה ימינה), הבא משמאל
+  const prev = btn('sp-prev', 'לשלב הקודם', '›', -1);
+  const next = btn('sp-next', 'לשלב הבא', '‹', 1);
+  const update = () => {
+    const desk = matchMedia('(min-width: 901px)').matches;
+    wrap.classList.remove('paged');
+    // כמה רוחב צריכות כל הלשוניות בשורה אחת
+    let need = 0;
+    const r = document.createRange();
+    for (const t of tabs.children) {
+      if (!t.getClientRects().length) continue;
+      r.selectNodeContents(t);
+      need += r.getBoundingClientRect().width + 22;   // התוכן, הריווח בצדדים והרווח בין הלשוניות
+    }
+    const paged = desk && need + 14 > wrap.clientWidth;
+    wrap.classList.toggle('paged', paged);
+    const order = STEP_ORDER(), i = order.indexOf(currentStep);
+    prev.disabled = i <= 0;
+    next.disabled = i < 0 || i >= order.length - 1;
+  };
+  updateStepPager = update;
+  new ResizeObserver(() => requestAnimationFrame(update)).observe(wrap);
+  update();
+}
+let updateStepPager = () => {};
 
 // ---------- תצוגת שורה: כל הכרטיסים בסדרה זה לצד זה ----------
 function renderRow() {

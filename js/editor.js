@@ -1026,8 +1026,21 @@ const familyOf = s => s.layers.map(id => FAMILY[id]).find(Boolean) || null;
 
 let suggestion = null; // ההצעה האחרונה, כדי לאפשר "הצעה אחרת"
 let keepSuggestion = false;
-const dismissed = new Set(); // צדדים שבהם בחרו "אבחר בעצמי"
-const dismissKey = () => `${state.id}|${sideKey}`;
+// "ליצור עבורך עיצוב?" לא חוזר אחרי שבחרו "אבחר בעצמי", הסירו את כל העיצובים,
+// או ערכו את הכרטיס בעצמם כשתי דקות. הסימון (state.noSuggest) נשמר עם העיצוב.
+const SELF_EDIT_MS = 2 * 60 * 1000;
+let selfEdit = { id: null, since: 0 };
+function stopSuggesting() {
+  if (state.noSuggest) return;
+  state.noSuggest = true;
+}
+// נקרא בכל שינוי שהמשתמש עשה בעצמו (לא הצעה של האתר)
+function noteSelfEdit() {
+  if (state.noSuggest) return;
+  const now = Date.now();
+  if (selfEdit.id !== state.id) selfEdit = { id: state.id, since: now };
+  if (now - selfEdit.since >= SELF_EDIT_MS) stopSuggesting();
+}
 const suggestKey = () => `${state.id}|${cardIdx}|${sideKey}`;
 
 function suggestionPool() {
@@ -1070,7 +1083,7 @@ function renderSuggest() {
   document.getElementById('suggestBtn').hidden = !empty;
   let mode = '';
   if (suggestion && suggestion.key === suggestKey() && !empty) mode = 'made';
-  else if (empty && !dismissed.has(dismissKey())) mode = 'offer-' + sideKey;
+  else if (empty && !state.noSuggest) mode = 'offer-' + sideKey;
   el.hidden = !mode;
   if (el.dataset.mode === mode) return;
   el.dataset.mode = mode;
@@ -1084,7 +1097,7 @@ function renderSuggest() {
   on('.sg-yes', suggestDesign);
   on('.sg-again', suggestDesign);
   on('.sg-ok', () => { suggestion = null; renderSuggest(); });
-  on('.sg-no', () => { dismissed.add(dismissKey()); renderSuggest(); showStep('design'); });
+  on('.sg-no', () => { stopSuggesting(); touch(true); renderSuggest(); showStep('design'); });
 }
 
 // ערבוב צבעים: מחליף בין צבעי הצורות בצד הזה. הצורות, הטקסט וערכת הצבעים נשארים.
@@ -1105,7 +1118,7 @@ function clearSide() {
   confirmThen({ title: 'להסיר את כל העיצובים?', text: `כל הצורות והטקסטורות יוסרו מה${sideName(state, sideKey)} של הכרטיס. הטקסט נשאר. אפשר לחזור אחורה עם ↶.`, ok: 'להסיר הכל', danger: true }, () => {
     keepVersion('לפני הסרת כל העיצובים מצד');
     side().layers = [];
-    dismissed.add(dismissKey());
+    stopSuggesting();
     changed();
   });
 }

@@ -33,7 +33,8 @@ function fitWorkspace() {
   const stack = document.getElementById('stack');
   if (rowMode) used += 26;                                   // ריווח השורה הנגללת
   else if (stack.classList.contains('many') && stack.classList.contains('wide')) used += 36;  // כרטיסים מציצים מלמעלה
-  const k = Math.min(1, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-k')) || 1);
+  // גודל הכרטיס בהגדרות: גדול ממלא את כל הגובה הפנוי, בינוני ו-קטן פחות (קודם גדול ובינוני יצאו אותו דבר)
+  const k = Math.min(1, (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-k')) || 1) / CARD_K.l);
   const free = Math.max(200, stage.clientHeight - used - 6);
   const v = Math.round(free * k) + 'px';
   if (stage.style.getPropertyValue('--maxh') !== v) { stage.style.setProperty('--maxh', v); applyZoom(); }
@@ -43,17 +44,31 @@ function fitWorkspace() {
 // כמו בפאוורפוינט: גוררים את הפס כדי לתת יותר מקום לכרטיס או לכלים. הגודל נשמר בהגדרות.
 // אפשר להקטין את הכלים עד רוחב של לשונית שלב אחת. אז הלשוניות והשורות נגללות לצדדים
 const PANEL_W = { def: 460, min: 240, stageMin: 380 };
+// כמה רוחב צריכים הכפתורים שמעל הכרטיס בשורה אחת, כדי שהכלים לא יעלו עליהם
+function toolbarNeed() {
+  const bar = document.querySelector('#view-edit .stage-bar');
+  if (!bar) return 0;
+  const gap = parseFloat(getComputedStyle(bar).columnGap) || 0;
+  let w = 0, n = 0;
+  for (const el of bar.children) {
+    if (!el.getClientRects().length || getComputedStyle(el).position !== 'static') continue;
+    w += el.getBoundingClientRect().width; n++;
+  }
+  return Math.ceil(w + gap * Math.max(0, n - 1) + 24);
+}
 function panelMax() {
   const lay = document.getElementById('view-edit');
   const cs = getComputedStyle(lay);
   const inner = lay.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-  return Math.max(PANEL_W.min, inner - PANEL_W.stageMin - 28);
+  return Math.max(PANEL_W.min, inner - Math.max(PANEL_W.stageMin, toolbarNeed()) - 28);
 }
 function applyPanelW() {
   const w = settings.panelW;
   if (w) document.documentElement.style.setProperty('--panel-w', w + 'px');
   else document.documentElement.style.removeProperty('--panel-w');
 }
+// במעבר בין מחשב לטלפון (שינוי רוחב החלון) מחשבים מחדש את גודל הכרטיס
+deskMQ.addEventListener('change', () => { styleStack(document.getElementById('stack'), state); fitSoon(); });
 function setupSplitter() {
   const bar = document.getElementById('splitter');
   const panel = document.querySelector('#view-edit .panel');
@@ -289,7 +304,7 @@ async function render() {
 
 // כל שינוי בעיצוב עובר כאן: שומר צעד לביטול, מצייר ושומר
 function changed() {
-  if (!keepSuggestion) suggestion = null;
+  if (!keepSuggestion) { suggestion = null; noteSelfEdit(); }
   maybeKeepVersion();
   recordHistory();
   render();
@@ -413,6 +428,7 @@ function showStep(name) {
   currentStep = name;
   syncLoc();
   document.querySelectorAll('.step-tab').forEach(b => b.classList.toggle('active', b.dataset.step === name));
+  updateStepPager();
   // כשהלשוניות צרות ונגללות: הלשונית הפעילה נגללת לתוך התצוגה
   const tabs = document.getElementById('stepTabs'), act = tabs.querySelector('.step-tab.active');
   if (act && tabs.scrollWidth > tabs.clientWidth + 2) {

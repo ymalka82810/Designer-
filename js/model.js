@@ -590,7 +590,11 @@ function styleStack(el, d) {
   const r = cornerRadius(d);
   el.style.aspectRatio = `${sz.w} / ${sz.h}`;
   // רוחב מקסימלי לפי צורת הכרטיס, וגם לפי הגובה הפנוי (בטלפון הכרטיס קטן יותר כדי שיישאר מקום לעריכה)
-  const cap = ratio > 1.05 ? '92%, 640px' : ratio > 0.9 ? '88%, 540px' : ratio > 0.5 ? '86%, 500px' : '80%, 270px';
+  // במחשב אין תקרה בפיקסלים: הכרטיס גדל עד הגובה והרוחב הפנויים (וגודל הכרטיס בהגדרות קובע כמה מהם)
+  const desk = matchMedia('(min-width: 901px)').matches;
+  const cap = desk
+    ? (ratio > 1.05 ? '96%' : ratio > 0.9 ? '94%' : ratio > 0.5 ? '92%' : '80%')
+    : ratio > 1.05 ? '92%, 640px' : ratio > 0.9 ? '88%, 540px' : ratio > 0.5 ? '86%, 500px' : '80%, 270px';
   el.style.width = `min(${cap}, calc(var(--maxh) * ${ratio.toFixed(4)}))`;
   el.style.setProperty('--r', `${(r / sz.w) * 100}% / ${(r / sz.h) * 100}%`);
   el.classList.toggle('wide', isWide(d));
