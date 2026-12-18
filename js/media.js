@@ -213,6 +213,34 @@ function hitItem(e) {
   }
   return null;
 }
+// ידיות הרוחב של תיבת הטקסט הנבחרת (במצב עריכה), כמו בפאוורפוינט
+function hitHandle(e) {
+  if (!editMode || !focusField || settings.view !== 'stack') return null;
+  const s = side();
+  if (!s.fields[focusField]) return null;
+  const p = cardPoint(e);
+  if (!p) return null;
+  const b = fieldBox(state, s, focusField), tol = 18 * p.k;
+  if (p.y < b.y - tol || p.y > b.y + b.h + tol) return null;
+  const edge = Math.abs(p.x - b.x) < tol ? 'l' : Math.abs(p.x - b.x - b.w) < tol ? 'r' : null;
+  if (!edge) return null;
+  return { type: 'resize', key: focusField, edge, p, frame: fieldFrame(state, s, focusField) };
+}
+let resizeQueued = false;
+function resizeMove(item, p) {
+  const s = side(), f = s.fields[item.key];
+  const { cx, w } = item.frame;
+  let L = cx - w / 2, R = cx + w / 2;
+  const d = p.x - item.p.x;
+  if (item.edge === 'l') L += d; else R += d;
+  const min = Math.max(120, fieldStyle(state, s, item.key).size * 2);
+  if (R - L < min) { if (item.edge === 'l') L = R - min; else R = L + min; }
+  f.box = { cx: Math.round((L + R) / 2 - (f.dx || 0)), w: Math.round(R - L) };
+  if (resizeQueued) return;
+  resizeQueued = true;
+  requestAnimationFrame(() => { resizeQueued = false; renderStack(); });
+}
+
 // בזמן הגרירה מזיזים רק את האלמנט במסך, ובסוף שומרים
 function dragPreview(item, dx, dy) {
   const svg = document.querySelector('#card svg');

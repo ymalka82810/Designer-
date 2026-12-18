@@ -16,8 +16,7 @@ function fitWorkspace() {
   const stage = lay.querySelector('.stage');
   const desk = deskMQ.matches;
   document.body.classList.toggle('desk-fit', desk);
-  // במצב מיקוד הכרטיס מקבל את כל הגובה שנשאר, גם בטלפון
-  if (!desk && !document.body.classList.contains('focus-mode')) { stage.style.removeProperty('--maxh'); sizeGrid(); return; }
+  if (!desk) { stage.style.removeProperty('--maxh'); sizeGrid(); return; }
   if (lay.hidden) return;
   // כמה מקום תופסים הכותרת והפרסומת מעל העורך
   const head = Math.round(lay.getBoundingClientRect().top + scrollY);
@@ -98,7 +97,7 @@ function setupSplitter() {
 }
 
 // ---------- מצב מיקוד ----------
-// רק הכרטיס והכפתורים שלו, על כל המסך. הדפדפן עובר למסך מלא כשאפשר (בטלפונים שאין בהם מסך מלא, רק הדף מתמלא)
+// העורך (הכלים והכרטיס) על כל המסך, בלי הכותרת והפרסומות. הדפדפן עובר למסך מלא כשאפשר (בטלפונים שאין בהם מסך מלא, רק הדף מתמלא)
 const inFocus = () => document.body.classList.contains('focus-mode');
 function setFocusMode(on) {
   if (on === inFocus()) return;
@@ -172,7 +171,7 @@ function renderStack() {
     el.style.opacity = 1 - i * 0.18;
     stack.insertBefore(el, top);
   }
-  setSvg(top, cardSvg(state, side(), { focus: focusField, guide: !!state.bleed, foldSide: sideKey, sel: currentStep === 'design' ? selImg : -1 }));
+  setSvg(top, cardSvg(state, side(), { focus: focusField, handles: editMode, guide: !!state.bleed, foldSide: sideKey, sel: currentStep === 'design' ? selImg : -1 }));
   // הגדלה נשמרת בזמן עריכה, ומתאפסת כשעוברים לכרטיס, לצד או לעיצוב אחר
   const key = [cardIdx, sideKey, state.size];
   if (zoom.state !== state || zoom.key.join() !== key.join()) { zoom.z = 1; zoom.x = 0; zoom.y = 0; }

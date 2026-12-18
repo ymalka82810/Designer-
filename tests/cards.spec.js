@@ -305,15 +305,12 @@ test('תלת ממד: כרטיס עם פינות מעוגלות מעוגל גם �
   expect(errors).toEqual([]);
 });
 
-test('מצב מיקוד: רק הכרטיס על כל המסך, ואותו כפתור יוצא', async ({ page }) => {
+test('מצב מיקוד: הכותרת נעלמת, הכלים נשארים, ואותו כפתור יוצא', async ({ page }) => {
   const errors = await open(page);
-  const before = await page.locator('#stack').boundingBox();
   await page.click('#focusBtn');
   await expect(page.locator('body')).toHaveClass(/focus-mode/);
-  await expect(page.locator('#view-edit .panel')).toBeHidden();
-  await page.waitForTimeout(300);
-  const after = await page.locator('#stack').boundingBox();
-  expect(after.height).toBeGreaterThan(before.height);
+  await expect(page.locator('header.top')).toBeHidden();
+  await expect(page.locator('#view-edit .panel')).toBeVisible();
   await page.click('#focusBtn');
   await expect(page.locator('body')).not.toHaveClass(/focus-mode/);
   await expect(page.locator('#view-edit .panel')).toBeVisible();
@@ -333,5 +330,21 @@ test('גודל הטקסט: מספר מ-1 (הכי קטן) ומעלה, ותפרי�
   await field.locator('.tsize-dd .dd-item[data-v="1"]').click();
   expect(await page.evaluate(() => side().fields.title.scale)).toBe(0.4);
   await expect(field.locator('.tsize-dd .dd-btn')).toContainText('גודל 1');
+  expect(errors).toEqual([]);
+});
+
+test('תיבת טקסט: רוחב שנקבע שובר את השורות, ויישור לשדה אחד', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(() => {
+    const s = side(), f = s.fields.body;
+    f.text = 'שורה ארוכה מאוד של טקסט שצריכה להישבר לכמה שורות בתיבה צרה';
+    const before = layoutText(f.text, fieldStyle(state, s, 'body')).length;
+    const fr = fieldFrame(state, s, 'body');
+    f.box = { cx: fr.cx, w: fr.w * 0.4 }; f.align = 'right';
+    const st = fieldStyle(state, s, 'body');
+    return { before, after: layoutText(f.text, st).length, align: st.align };
+  });
+  expect(r.after).toBeGreaterThan(r.before);
+  expect(r.align).toBe('right');
   expect(errors).toEqual([]);
 });

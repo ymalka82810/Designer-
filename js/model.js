@@ -242,7 +242,8 @@ function rawFieldStyle(d, s, key) {
   const f = s.fields[key];
   // יישור ומיקום: כל שלושת הטקסטים זזים יחד, והיישור הוא לפי רוחב הכותרת
   const block = tb.title;
-  const align = s.align || 'center';
+  // יישור של שדה אחד (f.align) גובר על היישור של כל הצד
+  const align = f.align || s.align || 'center';
   const x = ox + (align === 'right' ? block.x + block.w / 2 : align === 'left' ? block.x - block.w / 2 : base.x);
   // טקסט לא יורד מתחת ל-2.4 מ"מ (כ-7 נקודות), אחרת בכרטיס קטן (כרטיס ביקור, סימנייה) הוא יוצא לא קריא בהדפסה
   const size = Math.round(Math.max(base.size, MIN_BASE_TEXT) * (f.scale || 1));
@@ -259,7 +260,18 @@ function rawFieldStyle(d, s, key) {
     const m = Math.max(115 * scaleOf(w, h), typeof safeEdgeOf === 'function' ? safeEdgeOf(d) : 30);
     return { font, size, color, x: ox + w - m + (f.dx || 0), y: m + size * 0.9 + (f.dy || 0), w: w * 0.3, align: 'right' };
   }
+  // תיבת טקסט שהמשתמש קבע לה רוחב (כמו בפאוורפוינט): f.box = { cx: המרכז, w: הרוחב }. השורות נשברות לפי הרוחב שלה
+  if (f.box) {
+    const cx = f.box.cx + (f.dx || 0), bw = f.box.w;
+    return { font, size, color, x: align === 'right' ? cx + bw / 2 : align === 'left' ? cx - bw / 2 : cx, y, w: bw, align, box: true };
+  }
   return { font, size, color, x: x + (f.dx || 0), y, w: base.w, align };
+}
+// מרכז ורוחב התיבה של שדה, גם כשעוד לא נקבעה לו תיבה
+function fieldFrame(d, s, key) {
+  const st = rawFieldStyle(d, s, key);
+  const cx = st.align === 'right' ? st.x - st.w / 2 : st.align === 'left' ? st.x + st.w / 2 : st.x;
+  return { cx, w: st.w };
 }
 // הטבעת זהב (d.foil): 'title' = הכותרות, 'text' = כל הטקסט. במסך ובהדפסה בבית הם בצבע זהב,
 // ובקובץ לבית דפוס נוסף אחרי כל צד עמוד "שכבת זהב" בשחור, כמו שבתי דפוס מבקשים להטבעה
@@ -279,9 +291,10 @@ function fieldStyle(d, s, key) {
   if (!text) return st;
   const { h } = sizeOf(d);
   const base = baseKeyOf(s, key);
-  const maxLines = base === 'body' ? Infinity : 2;
+  // בתיבה שהמשתמש קבע, השורות נשברות רק לפי הרוחב שלה
+  const maxLines = base === 'body' || st.box ? Infinity : 2;
   let maxH = Infinity;
-  if (key === 'body') {
+  if (key === 'body' && !st.box) {
     // המקום בין הכותרת לשורה התחתונה (או קצה הכרטיס, אם הן ריקות או הוזזו לצד השני)
     let top = h * 0.06, bottom = h * 0.94;
     if (s.fields.title && s.fields.title.text.trim()) {
@@ -345,6 +358,7 @@ function fieldBox(d, s, key) {
   let top = st.y - st.size * 0.6, bottom = st.y + st.size * 0.6;
   if (lines.length) { top = lines[0].y - st.size * 0.95; bottom = lines[lines.length - 1].y + st.size * 0.35; }
   else w = st.w * 0.5;
+  if (st.box) w = st.w; // תיבה שנקבעה: מסמנים את כל הרוחב שלה, כדי שיהיה מה למתוח
   const x1 = st.align === 'right' ? st.x - w : st.align === 'left' ? st.x : st.x - w / 2;
   const pad = st.size * 0.25;
   return { x: x1 - pad, y: top - pad, w: w + pad * 2, h: bottom - top + pad * 2 };
@@ -545,6 +559,11 @@ function sideSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 
     const k = scaleOf(W, H);
     svg += `<rect class="focus-box" ${ft ? `transform="${ft}" ` : ''}x="${n(b.x)}" y="${n(b.y)}" width="${n(b.w)}" height="${n(b.h)}" rx="${n(14 * k)}" fill="rgba(232,116,28,0.08)" ` +
       `stroke="#E8741C" stroke-width="${n(5 * k)}" stroke-dasharray="${n(18 * k)} ${n(12 * k)}"/>`;
+    // ידיות בצדי התיבה: גוררים כדי לקבוע את הרוחב, והשורות נשברות לפיו
+    if (opts.handles) for (const hx of [b.x, b.x + b.w]) {
+      svg += `<rect class="focus-box rs-handle" ${ft ? `transform="${ft}" ` : ''}x="${n(hx - 9 * k)}" y="${n(b.y + b.h / 2 - 26 * k)}" width="${n(18 * k)}" height="${n(52 * k)}" rx="${n(9 * k)}" ` +
+        `fill="#fff" stroke="#E8741C" stroke-width="${n(5 * k)}"/>`;
+    }
   }
   return svg + '</svg>';
 }
@@ -571,8 +590,7 @@ function styleStack(el, d) {
   const r = cornerRadius(d);
   el.style.aspectRatio = `${sz.w} / ${sz.h}`;
   // רוחב מקסימלי לפי צורת הכרטיס, וגם לפי הגובה הפנוי (בטלפון הכרטיס קטן יותר כדי שיישאר מקום לעריכה)
-  // במצב מיקוד אין תקרה בפיקסלים: הכרטיס גדל עד כמה שהמסך מרשה
-  const cap = document.body.classList.contains('focus-mode') ? '96%' : ratio > 1.05 ? '92%, 640px' : ratio > 0.9 ? '88%, 540px' : ratio > 0.5 ? '86%, 500px' : '80%, 270px';
+  const cap = ratio > 1.05 ? '92%, 640px' : ratio > 0.9 ? '88%, 540px' : ratio > 0.5 ? '86%, 500px' : '80%, 270px';
   el.style.width = `min(${cap}, calc(var(--maxh) * ${ratio.toFixed(4)}))`;
   el.style.setProperty('--r', `${(r / sz.w) * 100}% / ${(r / sz.h) * 100}%`);
   el.classList.toggle('wide', isWide(d));
