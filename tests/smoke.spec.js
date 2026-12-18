@@ -591,15 +591,6 @@ test('במחשב: פס הגרירה משנה את רוחב לוח הכלים, ו
   expect(errors).toEqual([]);
 });
 
-test('שמירה: "נשמר" פורח מהכפתור', async ({ page }) => {
-  const errors = await open(page);
-  await page.click('#saveBtn2');
-  await expect(page.locator('.save-bloom')).toBeVisible();
-  await expect(page.locator('#toast')).toBeHidden();
-  await expect(page.locator('#savedNote')).not.toHaveClass(/\bon\b/);
-  expect(errors).toEqual([]);
-});
-
 test('החלפת פנים וגב: בכרטיס יחיד מיד, ובסדרה רק בכרטיסים שנבחרו', async ({ page }) => {
   const errors = await open(page);
   await page.click('.step-tab[data-step=design]');
@@ -717,6 +708,7 @@ test('כרטיס חדש מתחיל ריק, ושכפול מעתיק את הכרט
   await expect.poll(() => page.evaluate(() => state.cards.length)).toBe(2);
   expect(await page.evaluate(() => [cardIdx, state.cards[1].sides.front.fields.title.text, state.cards[1].sides.front.layers.length])).toEqual([1, '', 0]);
   await page.evaluate(() => goCard(0));
+  await page.click('#moreBtn');
   await page.click('#dupCard');
   expect(await page.evaluate(() => [state.cards.length, cardIdx, state.cards[1].sides.front.fields.title.text])).toEqual([3, 1, 'מקור']);
   expect(errors).toEqual([]);

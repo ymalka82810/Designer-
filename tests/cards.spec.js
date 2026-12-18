@@ -243,6 +243,7 @@ test('קיפול: טקסט שנגרר אל הקיפול זז הצידה, ובד�
 test('תצוגה בתלת ממד: חלק לכל צד של הקיפול, עם העיצוב של המשתמש, פתיחה וקיפול', async ({ page }) => {
   const errors = await open(page);
   await page.evaluate(() => { showStep('kind'); setFold('zig'); side().fields.title.text = 'שלום תלת ממד'; changed(); });
+  await page.click('#moreBtn');
   await page.click('#view3dBtn');
   await expect(page.locator('.p3d-stage')).toBeVisible();
   expect(await page.locator('.p3d-panel').count()).toBe(3);
@@ -256,6 +257,7 @@ test('תצוגה בתלת ממד: חלק לכל צד של הקיפול, עם ה�
   expect(await page.locator('.p3d-edge').count()).toBe(12);
   await page.click('.sheet-x');
   await page.evaluate(() => { setFold(''); });
+  await page.click('#moreBtn');
   await page.click('#view3dBtn');
   expect(await page.locator('.p3d-panel').count()).toBe(1);
   expect(errors).toEqual([]);
@@ -293,6 +295,7 @@ test('עריכה משותפת: מיזוג שומר שינויים של שני ה
 test('תלת ממד: כרטיס עם פינות מעוגלות מעוגל גם בתצוגה, כולל העובי', async ({ page }) => {
   const errors = await open(page);
   await page.evaluate(() => { state.corners = Object.keys(CORNERS).length - 1; delete state.fold; changed(); });
+  await page.click('#moreBtn');
   await page.click('#view3dBtn');
   await expect(page.locator('.p3d-out')).toHaveCount(1);
   const r = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.p3d-out')).borderTopLeftRadius));
@@ -301,6 +304,7 @@ test('תלת ממד: כרטיס עם פינות מעוגלות מעוגל גם �
   expect(await page.locator('.p3d-layer').count()).toBeGreaterThan(2);
   // כרטיס מקופל: רק פינות הדף מעוגלות, לא קו הקיפול
   await page.evaluate(() => { closeSheet(); state.fold = 'book'; changed(); });
+  await page.click('#moreBtn');
   await page.click('#view3dBtn');
   const rr = await page.evaluate(() => [...document.querySelectorAll('.p3d-out')].map(e => getComputedStyle(e).borderRadius));
   expect(rr.length).toBe(2);
@@ -310,10 +314,12 @@ test('תלת ממד: כרטיס עם פינות מעוגלות מעוגל גם �
 
 test('מצב מיקוד: הכותרת נעלמת, הכלים נשארים, ואותו כפתור יוצא', async ({ page }) => {
   const errors = await open(page);
+  await page.click('#moreBtn');
   await page.click('#focusBtn');
   await expect(page.locator('body')).toHaveClass(/focus-mode/);
   await expect(page.locator('header.top')).toBeHidden();
   await expect(page.locator('#view-edit .panel')).toBeVisible();
+  await page.click('#moreBtn');
   await page.click('#focusBtn');
   await expect(page.locator('body')).not.toHaveClass(/focus-mode/);
   await expect(page.locator('#view-edit .panel')).toBeVisible();
