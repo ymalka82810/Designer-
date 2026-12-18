@@ -11,13 +11,19 @@ async function open(page) {
   return errors;
 }
 
+// קיפול וצדדים הם תפריטים נפתחים, כמו הגודל
+async function pickDd(page, box, value) {
+  await page.click(`${box} .dd-btn`);
+  await page.click(`${box} .dd-item[data-v="${value}"]`);
+}
+
 test('כרטיס חד צדדי: אין גב, לא בהדפסה ולא בהורדה', async ({ page }) => {
   const errors = await open(page);
   await page.evaluate(() => showStep('kind'));
-  await page.click('.faces-btn[data-faces="1"]');
+  await pickDd(page, '#faces', '1');
   await expect(page.locator('.side-switch')).toBeHidden();
   expect(await page.evaluate(() => { curCard().sides.back.fields.title.text = 'גב'; return facesOf(state); })).toBe(1);
-  await page.click('.faces-btn[data-faces="2"]');
+  await pickDd(page, '#faces', '2');
   await expect(page.locator('.side-switch')).toBeVisible();
   expect(await page.evaluate(() => facesOf(state))).toBe(2);
   expect(errors).toEqual([]);
@@ -158,7 +164,7 @@ test('סדרה מרשימת שמות, עם {שם} בתוך משפט', async ({ p
 test('כרטיס מתקפל כמו ספר: שער, בפנים וגב, והדף הפתוח כפול ברוחבו', async ({ page }) => {
   const errors = await open(page);
   await page.evaluate(() => showStep('kind'));
-  await page.click('.fold-btn[data-fold=book]');
+  await pickDd(page, '#folds', 'book');
   await expect(page.locator('.side-btn[data-side=inside]')).toBeVisible();
   await page.click('.side-btn[data-side=inside]');
   await page.evaluate(() => { side().fields.title.text = 'בפנים'; changed(); });
@@ -177,7 +183,7 @@ test('כרטיס מתקפל כמו ספר: שער, בפנים וגב, והדף �
 test('מתקפל לשלוש: דף פתוח ברוחב שלושה חלקים, טקסט בתוך חלק אחד, קווי קיפול רק במסך', async ({ page }) => {
   const errors = await open(page);
   await page.evaluate(() => showStep('kind'));
-  await page.click('.fold-btn[data-fold=tri]');
+  await pickDd(page, '#folds', 'tri');
   const r = await page.evaluate(async () => {
     const D = out();
     const { w: W } = sizeOf(state);
@@ -198,7 +204,7 @@ test('מתקפל לשלוש: דף פתוח ברוחב שלושה חלקים, ט�
   expect(r.print).toBe(0);
   expect(r.names).toEqual(['בחוץ', 'בפנים']);
   // אקורדיון: אותו דף, שמות אחרים לחלקים
-  await page.click('.fold-btn[data-fold=zig]');
+  await pickDd(page, '#folds', 'zig');
   expect(await page.evaluate(() => [state.fold, sizeOf(out()).mm, [...document.querySelectorAll('#card svg .fold-guide text')].map(t => t.textContent)]))
     .toEqual(['zig', [297, 210], ['שער', 'אמצע', 'קצה']]);
   // בחירת החלק האמצעי מזיזה את הטקסט למרכז
@@ -213,7 +219,7 @@ test('מתקפל לשלוש: דף פתוח ברוחב שלושה חלקים, ט�
 test('קיפול: טקסט שנגרר אל הקיפול זז הצידה, ובדיקת ההדפסה מזהירה', async ({ page }) => {
   const errors = await open(page);
   await page.evaluate(() => showStep('kind'));
-  await page.click('.fold-btn[data-fold=book]');
+  await pickDd(page, '#folds', 'book');
   const r = await page.evaluate(async () => {
     const s = side();
     s.fields.title.text = 'שלום';
@@ -296,5 +302,36 @@ test('תלת ממד: כרטיס עם פינות מעוגלות מעוגל גם �
   const rr = await page.evaluate(() => [...document.querySelectorAll('.p3d-out')].map(e => getComputedStyle(e).borderRadius));
   expect(rr.length).toBe(2);
   expect(rr.every(x => /0px/.test(x))).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('מצב מיקוד: רק הכרטיס על כל המסך, ואותו כפתור יוצא', async ({ page }) => {
+  const errors = await open(page);
+  const before = await page.locator('#stack').boundingBox();
+  await page.click('#focusBtn');
+  await expect(page.locator('body')).toHaveClass(/focus-mode/);
+  await expect(page.locator('#view-edit .panel')).toBeHidden();
+  await page.waitForTimeout(300);
+  const after = await page.locator('#stack').boundingBox();
+  expect(after.height).toBeGreaterThan(before.height);
+  await page.click('#focusBtn');
+  await expect(page.locator('body')).not.toHaveClass(/focus-mode/);
+  await expect(page.locator('#view-edit .panel')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('גודל הטקסט: מספר מ-1 (הכי קטן) ומעלה, ותפריט שמשווה בין כל הגדלים', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => showStep('text'));
+  const field = page.locator('.field[data-key=title]');
+  await field.locator('.aa-btn').click();
+  await expect(field.locator('.tsize-dd .dd-btn')).toContainText('גודל 7');
+  await field.locator('.size-btn[data-d="1"]').click();
+  await expect(field.locator('.tsize-dd .dd-btn')).toContainText('גודל 8');
+  await field.locator('.tsize-dd .dd-btn').click();
+  await expect(field.locator('.tsize-dd .dd-item')).toHaveCount(22);
+  await field.locator('.tsize-dd .dd-item[data-v="1"]').click();
+  expect(await page.evaluate(() => side().fields.title.scale)).toBe(0.4);
+  await expect(field.locator('.tsize-dd .dd-btn')).toContainText('גודל 1');
   expect(errors).toEqual([]);
 });

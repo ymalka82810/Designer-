@@ -159,9 +159,10 @@ function buildPanelPicker(d, key, s) {
 function buildFoldPicker() {
   const box = document.getElementById('folds');
   if (!box) return;
-  box.innerHTML = FOLDS.map(f => `<button class="chip fold-btn${(state.fold || '') === f.id ? ' active' : ''}" data-fold="${f.id}">` +
-    `<span class="fold-ico fold-${f.id || 'flat'}"></span>${f.label}<small>${f.small}</small></button>`).join('');
-  box.querySelectorAll('.fold-btn').forEach(b => (b.onclick = () => setFold(b.dataset.fold)));
+  // תפריט נפתח, כמו בחירת הגודל
+  const opts = FOLDS.map(f => ({ value: f.id, label: f.label,
+    html: `<span class="fold-ico fold-${f.id || 'flat'}"></span><span class="dd-text"><b>${f.label}</b><small>${f.small}</small></span>` }));
+  dropdown(box, opts, state.fold || '', v => setFold(v));
 }
 
 // ---------- הדף הפתוח ----------
