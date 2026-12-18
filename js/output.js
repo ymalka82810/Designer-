@@ -797,6 +797,7 @@ async function restoreBackup(file) {
 function updateBackupAge() {
   const t = lastBackup;
   const el = document.getElementById('backupAge');
+  if (!el) return; // תיבת הגיבוי הוסרה מהמסך
   // מחובר: הכל נשמר בענן, ואין צורך להזכיר גיבוי
   if (account === 'user') { el.textContent = ''; return; }
   if (!t) { el.textContent = designs.length ? 'עוד לא נשמר גיבוי.' : ''; return; }
