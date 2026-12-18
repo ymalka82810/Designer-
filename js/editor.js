@@ -204,7 +204,7 @@ async function confirmThen(opts, fn) {
 function dropdown(el, options, value, onChange) {
   const cur = options.find(o => o.value === value) || options[0];
   el.classList.add('dd');
-  el.innerHTML = `<button type="button" class="dd-btn">${cur.html || escapeXml(cur.label)}<span class="dd-arrow"></span></button>
+  el.innerHTML = `<button type="button" class="dd-btn">${cur.btn || cur.html || escapeXml(cur.label)}<span class="dd-arrow"></span></button>
     <div class="dd-menu" hidden>${options.map(o =>
       `<button type="button" class="dd-item${o.value === value ? ' active' : ''}" data-v="${escapeXml(o.value)}">${o.html || escapeXml(o.label)}</button>`).join('')}</div>`;
   const menu = el.querySelector('.dd-menu');
@@ -214,6 +214,22 @@ function dropdown(el, options, value, onChange) {
     closeDropdowns();
     menu.hidden = !open;
     el.classList.toggle('open', open);
+    // תפריט ארוך נפתח כשהבחירה הנוכחית באמצע שלו
+    const act = open && menu.querySelector('.dd-item.active');
+    if (act) menu.scrollTop = act.offsetTop - (menu.clientHeight - act.offsetHeight) / 2;
+    // בטלפון התפריט לא נפתח מתחת ללשוניות השלבים שבתחתית המסך: הדף זז קצת למעלה
+    if (open) {
+      const bar = document.querySelector('#view-edit .hs:has(> #stepTabs)');
+      const limit = bar && getComputedStyle(bar).position === 'fixed' ? bar.getBoundingClientRect().top : innerHeight;
+      el.classList.remove('up');
+      // קודם גוללים את מה שמסביב (לוח הכלים במחשב, או הדף) כדי שכל התפריט ייראה
+      menu.scrollIntoView({ block: 'nearest' });
+      let over = menu.getBoundingClientRect().bottom + 8 - limit;
+      if (over > 0) window.scrollBy(0, over);
+      // אם הדף כבר בסוף ואין לאן לזוז, התפריט נפתח כלפי מעלה
+      over = menu.getBoundingClientRect().bottom + 8 - limit;
+      if (over > 0) el.classList.add('up');
+    }
   };
   menu.querySelectorAll('.dd-item').forEach(b => (b.onclick = e => {
     e.stopPropagation();
@@ -275,10 +291,7 @@ function buildSelects() {
     changed();
   }));
 
-  const fbox = document.getElementById('faces');
-  fbox.innerHTML = [['2', 'דו צדדי', 'פנים וגב'], ['1', 'חד צדדי', 'רק פנים']].map(([v, l, sm]) =>
-    `<button class="chip faces-btn" data-faces="${v}"><span class="faces-ico faces-${v}"></span>${l}<small>${sm}</small></button>`).join('');
-  fbox.querySelectorAll('.faces-btn').forEach(b => (b.onclick = () => setOneSided(b.dataset.faces === '1')));
+  buildFacesPicker();
 
   const cbox = document.getElementById('corners');
   cbox.innerHTML = CORNERS.map((c, i) =>
@@ -286,6 +299,14 @@ function buildSelects() {
   cbox.querySelectorAll('.corner-btn').forEach(b => (b.onclick = () => { state.corners = Number(b.dataset.c); changed(); }));
 
   document.querySelectorAll('.side-btn').forEach(b => (b.onclick = () => switchSide(b.dataset.side)));
+}
+
+// חד צדדי או דו צדדי: תפריט נפתח, כמו בחירת הגודל
+const FACES = [['2', 'דו צדדי', 'פנים וגב'], ['1', 'חד צדדי', 'רק פנים']];
+function buildFacesPicker() {
+  const opts = FACES.map(([v, l, sm]) => ({ value: v, label: l,
+    html: `<span class="faces-ico faces-${v}"></span><span class="dd-text"><b>${l}</b><small>${sm}</small></span>` }));
+  dropdown(document.getElementById('faces'), opts, state.oneSided ? '1' : '2', v => setOneSided(v === '1'));
 }
 
 // חד צדדי או דו צדדי. במעבר לחד צדדי הגב לא נמחק: הוא פשוט לא מוצג, לא מודפס ולא נשלח
@@ -475,6 +496,7 @@ function buildFields() {
       <div class="opts"${open ? '' : ' hidden'}>
         <div class="font-dd"></div>
         <button class="size-btn" data-d="-1" title="להקטין">א-</button>
+        <div class="tsize-dd"></div>
         <button class="size-btn" data-d="1" title="להגדיל">א+</button>
       </div>`;
     const ta = wrap.querySelector('textarea');
@@ -507,16 +529,41 @@ function buildFields() {
     const setFont = v => { f.font = v || null; dropdown(dd, fontOpts, v, setFont); changed(); };
     dropdown(dd, fontOpts, f.font || '', setFont);
 
+    // גודל הטקסט במספרים: 1 הוא הכי קטן, וכל מספר גדול בצעד אחד. בתפריט רואים את כל הגדלים זה מתחת לזה
+    const sdd = wrap.querySelector('.tsize-dd');
+    const setScale = v => { f.scale = Math.min(TEXT_SCALE_MAX, Math.max(TEXT_SCALE_MIN, Math.round(v * 10) / 10)); refreshSize(); changed(); };
+    const refreshSize = () => dropdown(sdd, textSizeOptions(s, key), String(textLevel(f.scale)), v => setScale(levelScale(Number(v))));
+    refreshSize();
     wrap.querySelectorAll('.size-btn').forEach(btn => {
-      btn.onclick = () => {
-        const d = Number(btn.dataset.d);
-        f.scale = Math.min(2.5, Math.max(0.4, Math.round(((f.scale || 1) + d * 0.1) * 10) / 10));
-        changed();
-      };
+      btn.onclick = () => setScale((f.scale || 1) + Number(btn.dataset.d) * 0.1);
     });
     box.appendChild(wrap);
   });
   document.querySelectorAll('#addFields [data-t]').forEach(b => (b.onclick = () => addField(b.dataset.t)));
+}
+
+// ---------- השוואת גדלי טקסט ----------
+// הגודל נשמר כמכפלה (0.4 עד 2.5). למשתמש הוא מספר: 1 הכי קטן, ומשם עולים בצעדים של 10%
+const TEXT_SCALE_MIN = 0.4, TEXT_SCALE_MAX = 2.5;
+const textLevel = sc => Math.round(((sc || 1) - TEXT_SCALE_MIN) * 10) + 1;
+const levelScale = n => Math.round((TEXT_SCALE_MIN + (n - 1) / 10) * 10) / 10;
+const TEXT_LEVELS = textLevel(TEXT_SCALE_MAX);
+// כל הגדלים לשדה הזה: דוגמה בגודל יחסי, ובערך כמה נקודות זה יוצא בהדפסה
+function textSizeOptions(s, key) {
+  const f = s.fields[key];
+  const st = rawFieldStyle(state, s, key);
+  const base = st.size / (f.scale || 1); // 0.1 מ"מ ליחידה
+  const font = escapeXml(st.font || '');
+  const cur = textLevel(f.scale);
+  return Array.from({ length: TEXT_LEVELS }, (_, i) => {
+    const n = i + 1, sc = levelScale(n);
+    const pt = Math.round(base * sc * 0.1 / 0.3528);
+    const diff = n === cur ? 'הגודל עכשיו' : `${n > cur ? '+' : '−'}${Math.abs(n - cur) * 10}% מהגודל עכשיו`;
+    return { value: String(n), label: `גודל ${n}`,
+      html: `<span class="ts-num">${n}</span><span class="ts-sample" style="font-family:'${font}';font-size:${Math.round(16 * sc)}px">אבג</span>` +
+        `<span class="dd-text ts-info"><b>${pt} נק'</b><small>${diff}</small></span>`,
+      btn: `<span class="ts-num">${n}</span><span class="dd-text"><b>גודל ${n}</b><small>${pt} נק' · מתוך ${TEXT_LEVELS}</small></span>` };
+  });
 }
 
 // כותרת או אזור טקסט נוסף בצד הנוכחי. מתחיל ליד השדה המקביל, ואפשר לגרור אותו בעריכה על הכרטיס

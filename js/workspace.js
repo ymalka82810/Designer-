@@ -16,7 +16,8 @@ function fitWorkspace() {
   const stage = lay.querySelector('.stage');
   const desk = deskMQ.matches;
   document.body.classList.toggle('desk-fit', desk);
-  if (!desk) { stage.style.removeProperty('--maxh'); sizeGrid(); return; }
+  // במצב מיקוד הכרטיס מקבל את כל הגובה שנשאר, גם בטלפון
+  if (!desk && !document.body.classList.contains('focus-mode')) { stage.style.removeProperty('--maxh'); sizeGrid(); return; }
   if (lay.hidden) return;
   // כמה מקום תופסים הכותרת והפרסומת מעל העורך
   const head = Math.round(lay.getBoundingClientRect().top + scrollY);
@@ -96,7 +97,36 @@ function setupSplitter() {
   });
 }
 
+// ---------- מצב מיקוד ----------
+// רק הכרטיס והכפתורים שלו, על כל המסך. הדפדפן עובר למסך מלא כשאפשר (בטלפונים שאין בהם מסך מלא, רק הדף מתמלא)
+const inFocus = () => document.body.classList.contains('focus-mode');
+function setFocusMode(on) {
+  if (on === inFocus()) return;
+  document.body.classList.toggle('focus-mode', on);
+  const btn = document.getElementById('focusBtn');
+  btn.setAttribute('aria-pressed', on);
+  btn.querySelector('.focus-label').textContent = on ? 'יציאה ממיקוד' : 'מיקוד';
+  btn.title = on ? 'יציאה ממצב מיקוד (Esc)' : 'מצב מיקוד: הכרטיס על כל המסך';
+  btn.setAttribute('aria-label', btn.title);
+  const root = document.documentElement;
+  if (on && !document.fullscreenElement && root.requestFullscreen) root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  renderStack();
+  fitSoon();
+}
+function setupFocusMode() {
+  const btn = document.getElementById('focusBtn');
+  if (!btn) return;
+  btn.onclick = () => setFocusMode(!inFocus());
+  // יציאה ממסך מלא (Esc בדפדפן) יוצאת גם ממצב המיקוד
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && inFocus()) setFocusMode(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && inFocus() && !document.fullscreenElement) setFocusMode(false); });
+  // מעבר לאזור אחר (העיצובים שלי, פח) יוצא ממצב המיקוד
+  document.querySelectorAll('.tab[data-view]').forEach(t => t.addEventListener('click', () => setFocusMode(false)));
+}
+
 function setupWorkspace() {
+  setupFocusMode();
   const ro = new ResizeObserver(fitSoon);
   const stage = document.querySelector('#view-edit .stage');
   [stage, document.querySelector('.top'), document.getElementById('adTop'), ...stage.children]
@@ -217,7 +247,7 @@ async function render() {
   buildFoil();
   document.querySelectorAll('.corner-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.c) === (state.corners || 0)));
   document.querySelectorAll('.side-btn').forEach(b => b.classList.toggle('active', b.dataset.side === sideKey));
-  document.querySelectorAll('.faces-btn').forEach(b => b.classList.toggle('active', b.dataset.faces === (state.oneSided ? '1' : '2')));
+  buildFacesPicker();
   document.querySelector('.side-switch').hidden = editSides(state).length < 2;
   document.querySelector('.side-switch').classList.toggle('three', state.fold === 'book');
   document.querySelectorAll('.side-btn').forEach(b => { b.hidden = !editSides(state).includes(b.dataset.side); b.textContent = sideName(state, b.dataset.side); });
