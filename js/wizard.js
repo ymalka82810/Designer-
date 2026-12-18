@@ -43,16 +43,7 @@ function wizSteps(a) {
 function openWizard() {
   if (sharedCtx) return;
   closeDropdowns();
-  let el = document.getElementById('wizard');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'wizard';
-    el.className = 'wiz';
-    el.setAttribute('role', 'dialog');
-    el.setAttribute('aria-modal', 'true');
-    el.setAttribute('aria-labelledby', 'wizTitle');
-    document.body.appendChild(el);
-  }
+  const el = document.getElementById('wizard');
   wiz = { step: 'kind', a: { kind: null, occasion: null, people: 'one', tables: 10, out: 'home', palette: '' } };
   el.hidden = false;
   document.body.classList.add('wiz-open');

@@ -377,8 +377,8 @@ test('מסך הפתיחה של עיצוב חדש מכין את הכרטיס לפ
   await page.click('#wizard [data-out=shop]');
   await page.click('#wizard [data-pal=navy]');
   await expect(page.locator('#wizard')).toBeHidden();
-  const r = await page.evaluate(() => ({ kind: state.kind, bleed: state.bleed, pal: state.palette, title: side().fields.title.text }));
-  expect(r).toEqual({ kind: 'invite', bleed: 3, pal: 'navy', title: READY_TEXTS.invite[0][1] });
+  const r = await page.evaluate(() => ({ kind: state.kind, bleed: state.bleed, pal: state.palette, ok: side().fields.title.text === READY_TEXTS.invite[0][1] }));
+  expect(r).toEqual({ kind: 'invite', bleed: 3, pal: 'navy', ok: true });
   await page.click('.step-tab[data-step=text]');
   await expect(page.locator('#fromList')).toBeVisible();
   expect(errors).toEqual([]);
