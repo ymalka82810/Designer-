@@ -39,6 +39,21 @@ async function init() {
     if (!document.activeElement || !document.activeElement.matches('textarea, input[type=text]')) document.body.classList.remove('typing');
   }, 100));
 
+  // בטלפון: גוללים למטה בכלי העריכה (באצבע), והכרטיס למעלה קטן כדי שיהיה יותר מקום לכלים.
+  // חוזרים לראש הדף, והוא חוזר לגודל הרגיל. רק גלילה של המשתמש מקטינה, ולא גלילה אוטומטית
+  // (למשל כשכפתור נגלל לתוך המסך), אחרת הכרטיס היה גדל וקטן שוב ושוב
+  const phoneMQ = matchMedia('(max-width: 900px)');
+  const setMini = on => {
+    if (document.body.classList.contains('card-mini') === on) return;
+    document.body.classList.toggle('card-mini', on);
+    fitSoon();
+  };
+  const userScroll = () => { if (phoneMQ.matches && currentView === 'edit' && scrollY > 140) setMini(true); };
+  addEventListener('touchmove', userScroll, { passive: true });
+  addEventListener('wheel', e => { if (e.deltaY > 0) userScroll(); }, { passive: true });
+  addEventListener('scroll', () => { if (scrollY < 24 || !phoneMQ.matches || currentView !== 'edit') setMini(false); }, { passive: true });
+  phoneMQ.addEventListener('change', () => { if (!phoneMQ.matches) setMini(false); });
+
   for (const t of document.querySelectorAll('.tab')) t.onclick = () => {
     const from = VIEW_ORDER.indexOf(currentView), to = VIEW_ORDER.indexOf(t.dataset.view);
     showView(t.dataset.view, to > from ? 'from-left' : to < from ? 'from-right' : null);

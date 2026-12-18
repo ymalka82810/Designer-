@@ -11,8 +11,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="כרטיסים">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=20261218144001">
-  <link rel="stylesheet" href="studio.css?v=20261218144001">
+  <link rel="stylesheet" href="style.css?v=20261218152501">
+  <link rel="stylesheet" href="studio.css?v=20261218152501">
   <!-- ספריית Firebase גדולה: מתחילים להוריד אותה מיד, במקביל לשאר הדף -->
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
 </head>
@@ -40,7 +40,7 @@
   <header class="top">
     <!-- כפתור אחד לחשבון ולהגדרות: פותח את דף ההגדרות -->
     <button id="accountBtn" class="account-btn" title="חשבון והגדרות" hidden></button>
-    <h1><span class="logo-mark" aria-hidden="true"><i></i><i></i><i></i></span>סטודיו לכרטיסים<span class="logo-dot"></span></h1>
+    <h1><span class="logo-mark" aria-hidden="true"><i></i><i></i><i></i></span>סטודיו לכרטיסים</h1>
     <nav class="tabs">
       <button class="tab active" data-view="edit">עיצוב</button>
       <button class="tab" data-view="mine">העיצובים שלי <span class="count" id="countMine">0</span></button>
@@ -85,13 +85,12 @@
       <div class="step" data-step="design">
         <div class="tools">
           <button id="suggestBtn" class="btn btn-surprise" hidden>ליצור עבורך עיצוב?</button>
-          <button id="shuffle" class="btn btn-light">ערבוב צבעים</button>
+          <button id="shuffle" class="btn btn-light" title="מחליף בין הצבעים של הצורות בצד הזה. הצורות והטקסט נשארים כמו שהם">ערבוב צבעים</button>
           <button id="clearSide" class="btn btn-light">הסרת הכל</button>
           <button id="applySeries" class="btn btn-light" hidden>החלה על כל הסדרה</button>
           <button id="swapSides" class="btn btn-light" title="מה שבפנים עובר לגב, ומה שבגב עובר לפנים">⇄ החלפת פנים וגב</button>
         </div>
-        <p class="hint-small"><b>ערבוב צבעים</b> מחליף בין הצבעים של הצורות בצד הזה. הצורות והטקסט נשארים כמו שהם.</p>
-        <p class="hint-small">לחיצה מוסיפה או מסירה עיצוב. ⟳ מסובב אותו. כל העיצובים נמצאים ב"עוד עיצובים".</p>
+        <p class="hint-small">לחיצה מוסיפה או מסירה עיצוב, ⟳ מסובב. גוללים הצידה לעוד עיצובים.</p>
         <!-- כל העיצובים בשורה אחת שגוללים לצדדים -->
         <div id="layerRow" class="layer-row"></div>
         <div class="label-line">התמונות והציורים שלי</div>
@@ -442,25 +441,25 @@
       });
     })();
   </script>
-  <script src="firebase-config.js?v=20261218144001"></script>
-  <script src="cloud.js?v=20261218144001"></script>
-  <script src="fonts.js?v=20261218144001"></script>
-  <script src="templates.js?v=20261218144001"></script>
-  <script src="js/fold.js?v=20261218144001"></script>
-  <script src="js/card-tools.js?v=20261218144001"></script>
-  <script src="js/model.js?v=20261218144001"></script>
-  <script src="js/workspace.js?v=20261218144001"></script>
-  <script src="js/editor.js?v=20261218144001"></script>
-  <script src="js/output.js?v=20261218144001"></script>
-  <script src="js/settings.js?v=20261218144001"></script>
-  <script src="js/media.js?v=20261218144001"></script>
-  <script src="js/ui.js?v=20261218144001"></script>
-  <script src="js/account.js?v=20261218144001"></script>
-  <script src="js/versions.js?v=20261218144001"></script>
-  <script src="js/preview3d.js?v=20261218144001"></script>
-  <script src="js/wizard.js?v=20261218144001"></script>
-  <script src="js/main.js?v=20261218144001"></script>
-  <script src="js/bgremove.js?v=20261218144001"></script>
-  <script src="studio.js?v=20261218144001"></script>
+  <script src="firebase-config.js?v=20261218152501"></script>
+  <script src="cloud.js?v=20261218152501"></script>
+  <script src="fonts.js?v=20261218152501"></script>
+  <script src="templates.js?v=20261218152501"></script>
+  <script src="js/fold.js?v=20261218152501"></script>
+  <script src="js/card-tools.js?v=20261218152501"></script>
+  <script src="js/model.js?v=20261218152501"></script>
+  <script src="js/workspace.js?v=20261218152501"></script>
+  <script src="js/editor.js?v=20261218152501"></script>
+  <script src="js/output.js?v=20261218152501"></script>
+  <script src="js/settings.js?v=20261218152501"></script>
+  <script src="js/media.js?v=20261218152501"></script>
+  <script src="js/ui.js?v=20261218152501"></script>
+  <script src="js/account.js?v=20261218152501"></script>
+  <script src="js/versions.js?v=20261218152501"></script>
+  <script src="js/preview3d.js?v=20261218152501"></script>
+  <script src="js/wizard.js?v=20261218152501"></script>
+  <script src="js/main.js?v=20261218152501"></script>
+  <script src="js/bgremove.js?v=20261218152501"></script>
+  <script src="studio.js?v=20261218152501"></script>
 </body>
 </html>

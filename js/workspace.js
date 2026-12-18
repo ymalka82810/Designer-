@@ -537,4 +537,30 @@ function orderOutGroups() {
     if (prev.nextElementSibling !== g) prev.after(g);
     return g;
   }, anchor);
+  // מה שלא נבחר באשף סגור, כדי שהשלב לא יהיה ארוך. לחיצה על הכותרת פותחת (עיצוב שנוצר בלי האשף: הכל פתוח)
+  const chosen = state && want.includes(state.output);
+  for (const g of groups) {
+    const head = g.querySelector(':scope > .label-line');
+    if (!head) continue;
+    const can = chosen && g.dataset.out !== first;
+    if (!can) { g.classList.remove('og-closed'); head.classList.remove('og-head'); head.removeAttribute('role'); head.removeAttribute('tabindex'); head.querySelector('.og-more')?.remove(); continue; }
+    if (!head.classList.contains('og-head')) {
+      head.classList.add('og-head');
+      head.setAttribute('role', 'button');
+      head.tabIndex = 0;
+      head.insertAdjacentHTML('beforeend', '<span class="og-more"></span>');
+      const toggle = () => { outOpen[g.dataset.out] = g.classList.contains('og-closed'); syncOutGroup(g); };
+      head.onclick = toggle;
+      head.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } };
+    }
+    syncOutGroup(g);
+  }
+}
+const outOpen = {};
+function syncOutGroup(g) {
+  const open = !!outOpen[g.dataset.out];
+  g.classList.toggle('og-closed', !open);
+  const head = g.querySelector(':scope > .og-head');
+  head.setAttribute('aria-expanded', String(open));
+  head.querySelector('.og-more').textContent = open ? 'הסתרה ▴' : 'הצגה ▾';
 }

@@ -136,7 +136,7 @@ function textBlock(cx, cy, width, ts, fonts, colors) {
   return {
     title: { x: cx, y: cy - 210 * ts, w: width, size: 110 * ts, font: fonts[0], color: colors[0] },
     body: { x: cx, y: cy, w: width, size: 52 * ts, font: fonts[1], color: colors[1] },
-    sign: { x: cx, y: cy + 220 * ts, w: width * 0.92, size: 48 * ts, font: fonts[2], color: colors[2] },
+    sign: { x: cx, y: cy + 220 * ts, w: width * 0.92, size: 54 * ts, font: fonts[2], color: colors[2] },
   };
 }
 const FONTS_A = ['Suez One', 'Heebo', 'Frank Ruhl Libre'];

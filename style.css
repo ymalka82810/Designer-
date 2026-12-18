@@ -463,6 +463,11 @@ body.edit-mode #stack #card { outline: 2px dashed color-mix(in srgb, var(--orang
 .align-ico i { display: block; height: 2px; background: currentColor; border-radius: 2px; }
 .align-ico i:nth-child(2) { width: 60%; }
 .align-ico i:nth-child(3) { width: 80%; }
+.align-ico { width: 18px; gap: 3px; }
+.align-ico.a-right i { align-self: flex-start; }
+.align-ico.a-center i { align-self: center; }
+.align-ico.a-left i { align-self: flex-end; }
+.align-ico i:first-child { width: 100%; }
 .a-right { align-items: flex-start; } /* בכיוון מימין לשמאל, "התחלה" היא ימין */
 .a-center { align-items: center; }
 .a-left { align-items: flex-end; }
@@ -1504,6 +1509,10 @@ textarea:focus, input[type=text]:focus, input:not([type]):focus, .name-input:foc
 .gthumb { position: relative; }
 .btn-people { width: 100%; }
 .share-line { margin-bottom: 4px; }
+.out-group > .label-line.og-head { cursor: pointer; border-radius: 8px; }
+.out-group > .label-line.og-head:hover { color: var(--orange); }
+.og-more { order: 1; font-size: 13px; font-weight: 400; color: var(--brown); white-space: nowrap; }
+.out-group.og-closed > :not(.og-head) { display: none; }
 
 /* הזמנות שמחכות לאישור */
 .invite-box { margin-bottom: 18px; }
@@ -1990,6 +1999,9 @@ body.desk-fit .panel .actions { flex-wrap: wrap; }
   .series-pill .round-btn { width: 32px; height: 32px; }
   .series-pill .count-input { width: 32px; font-size: 17px; }
   body.typing .stage-foot { display: none; }
+  /* גוללים למטה בכלים: הכרטיס קטן, ויש יותר מקום לכלים (main.js) */
+  body.card-mini .stage { --maxh: 20svh; }
+  body.card-mini .stage-foot { display: none; }
 
   /* לשוניות השלבים: קבועות בתחתית המסך, עם סמל ומילה בכל אחת */
   #view-edit { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
