@@ -1,14 +1,22 @@
 name: בדיקות
 
+# שינויים רק בקבצי טקסט (README וכו') לא מריצים בדיקות
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md', 'LICENSE', '.gitignore']
   pull_request:
+    paths-ignore: ['**.md', 'LICENSE', '.gitignore']
 
 jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # הבדיקות מתחלקות ל-3 מכונות שרצות במקביל
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -18,9 +26,10 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test
+      - run: npx playwright test --shard=${{ matrix.shard }}/3
       # אם קבצי הקוד השתנו, גם הגרסה (?v=) בדף חייבת להשתנות, אחרת טלפונים יטענו קוד ישן עם דף חדש
       - name: הגרסה בדף התעדכנה
+        if: matrix.shard == 1
         run: |
           base=${{ github.event.pull_request.base.sha || github.event.before }}
           if ! git cat-file -e "$base" 2>/dev/null; then exit 0; fi
