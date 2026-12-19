@@ -196,7 +196,7 @@ function openColorPicker(opts) {
       const group = (title, test) => `<div class="hint-small">${title}</div><div class="cp-fx">${Object.keys(FX).filter(k => test(FX[k]))
         .map(k => sw('fx:' + k, ' cp-fxsw', `<span>${escapeXml(FX[k].name)}</span>`)).join('')}</div>`;
       body.innerHTML = group('מתכות', f => f.metal) + group('נצנצים', f => f.glitter) + group('מעברי צבעים', f => !f.metal && !f.glitter) +
-        '<p class="hint-small cp-fx-note">בהדפסה בבית הזהב והכסף יוצאים כמעבר צבע מודפס, לא מבריק. להברקה אמיתית בוחרים "הטבעת זהב" בקובץ לבית דפוס.</p>';
+        '<p class="hint-small cp-fx-note">בהדפסה בבית מתכות יוצאות כמעבר צבע מודפס, לא מבריק. בקובץ לבית דפוס זהב, זהב ורוד, כסף ונחושת מקבלים כל אחד עמוד "שכבת הטבעה" משלו, ובית הדפוס מטביע מהם מתכת מבריקה אמיתית (צריך לבקש מהם הטבעה). נצנצים ומעברי צבע מודפסים רגיל.</p>';
     } else {
       const hsl0 = hexHsl(fxBase(chosen));
       body.innerHTML = `<div class="cp-exact">

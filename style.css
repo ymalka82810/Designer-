@@ -2446,3 +2446,7 @@ body.focus-mode .more-item.focus-btn { background: var(--tint); color: var(--dar
 /* הדפסה בשחור-לבן: בשלב ההדפסה הכרטיס במסך מוצג באפור, כמו שיצא מהמדפסת */
 #view-edit.print-bw #card, #view-edit.print-bw .stack .peek, #view-edit.print-bw #cardRow, #view-edit.print-bw #cardGrid { filter: grayscale(1); }
 @media print { .cp-overlay { display: none !important; } }
+
+/* הסבר על שכבות ההטבעה בקובץ לבית דפוס */
+.foil-hint { display: flex; flex-direction: column; gap: 6px; background: color-mix(in srgb, #C9A050 10%, var(--paper)); border: 2px solid color-mix(in srgb, #C9A050 40%, transparent); border-radius: 14px; padding: 10px 12px; margin: 6px 0; }
+.foil-hint > b { color: var(--brown); font-size: 14px; }
