@@ -11,8 +11,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="כרטיסים">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=20261220002801">
-  <link rel="stylesheet" href="studio.css?v=20261220002801">
+  <link rel="stylesheet" href="style.css?v=20261220004501">
+  <link rel="stylesheet" href="studio.css?v=20261220004501">
   <!-- ספריית Firebase גדולה: מתחילים להוריד אותה מיד, במקביל לשאר הדף -->
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
 </head>
@@ -334,15 +334,78 @@
         </ol>
       </section>
 
+      <section class="ld-sec ld-car-sec">
+        <h3 class="ld-h">כל סוג של כרטיס</h3>
+        <p class="ld-sub">ברכה, הזמנה, תודה, כרטיס ביקור, סימנייה, תווית, תפריט, מספר שולחן וכרטיס ישיבה. כל הדוגמאות כאן נוצרו באתר.</p>
+        <div class="ld-car" data-car="kinds">
+          <button class="ld-car-btn ld-car-prev" aria-label="הקודם"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+          <div class="ld-car-track" tabindex="0"></div>
+          <button class="ld-car-btn ld-car-next" aria-label="הבא"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+        </div>
+      </section>
+
       <section class="ld-sec">
-        <h3 class="ld-h">מה אפשר לעשות כאן</h3>
+        <h3 class="ld-h">לעצב בקלות</h3>
+        <p class="ld-sub">עיצוב יפה כבר מחכה, וכל פרט אפשר לשנות.</p>
         <div class="ld-feats">
-          <div class="ld-feat"><span class="ld-ic ic-tpl"></span><b>עיצובים מוכנים</b><span>עיגולים, קשתות, קווים ופרחים, בשש ערכות צבעים ובערכות שלכם.</span></div>
-          <div class="ld-feat"><span class="ld-ic ic-series"></span><b>סדרה של כרטיסים</b><span>כמה כרטיסים באותו סגנון, למשל הזמנה לכל אורח, עד 60 בסדרה.</span></div>
-          <div class="ld-feat"><span class="ld-ic ic-sides"></span><b>פנים וגב</b><span>לכל כרטיס שני צדדים, ובהדפסה דו־צדדית הגב יוצא במקום.</span></div>
-          <div class="ld-feat"><span class="ld-ic ic-print"></span><b>הדפסה בבית</b><span>כמה שיותר כרטיסים על דף A4 אחד, מסודרים ונוחים לגזירה.</span></div>
-          <div class="ld-feat"><span class="ld-ic ic-shop"></span><b>קובץ לבית דפוס</b><span>PDF עם שוליים לחיתוך וסימני חיתוך, בדיוק כמו שבית הדפוס מבקש.</span></div>
-          <div class="ld-feat"><span class="ld-ic ic-share"></span><b>שליחה ושיתוף</b><span>שולחים בוואטסאפ, או משתפים עיצוב עם המשפחה לצפייה, להערות או לעריכה.</span></div>
+          <div class="ld-feat"><span class="ld-ic ld-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="10" r="5"/><circle cx="15.5" cy="15" r="4.5"/></svg></span><b>עיצובים מוכנים</b><span>עיגולים, קשתות, קווים, פרחים ומסגרות חגיגיות. אפשר לשלב כמה יחד ולסובב כל אחד.</span></div>
+          <div class="ld-feat"><span class="ld-ic ld-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></span><b>"ליצור עבורך עיצוב?"</b><span>לחיצה אחת, והאתר מרכיב עיצוב, טקסטורה וגופנים שמתאימים זה לזה. לא אהבתם? "הצעה אחרת".</span></div>
+          <div class="ld-feat"><span class="ld-ic ld-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="9" cy="9" r="1.6"/><circle cx="14.5" cy="8.5" r="1.6"/><circle cx="16" cy="13.5" r="1.6"/><path d="M11 20c-1.5-2 0-4 2-3.5"/></svg></span><b>ערכות צבעים</b><span>תשע ערכות, מחום-כתום ועד כחול וזהב, וערבוב צבעים בלחיצה.</span></div>
+          <div class="ld-feat"><span class="ld-ic ld-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18h14M7 18l1.5-9 3.5 3.5L15.5 9 17 18"/><circle cx="8.5" cy="6.5" r="1"/><circle cx="15.5" cy="6.5" r="1"/></svg></span><b>הטבעת זהב</b><span>כותרת או כל הטקסט בזהב, לכרטיסים חגיגיים במיוחד.</span></div>
+          <div class="ld-feat"><span class="ld-ic ld-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="2"/><path d="M4 17l5-4 4 3 3-2 4 3"/></svg></span><b>תמונות והסרת רקע חכמה</b><span>מעלים תמונה או ציור, והאתר מסיר את הרקע בעצמו. הכל קורה במכשיר שלכם.</span></div>
+          <div class="ld-feat"><span class="ld-ic ld-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h9l3 3v13H6z"/><path d="M9 10h6M9 13.5h6M9 17h4"/></svg></span><b>ברכות מוכנות</b><span>לחגים, ליום הולדת, לחתונה ולבר מצווה, ועוד שישה גופנים עבריים יפים.</span></div>
+        </div>
+      </section>
+
+      <section class="ld-sec ld-car-sec">
+        <h3 class="ld-h">סט שלם לאירוע</h3>
+        <p class="ld-sub">הזמנה, תפריט, מספרי שולחן וכרטיסי ישיבה באותו עיצוב. מרשימת שמות נוצר כרטיס לכל אורח.</p>
+        <div class="ld-car" data-car="event">
+          <button class="ld-car-btn ld-car-prev" aria-label="הקודם"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+          <div class="ld-car-track" tabindex="0"></div>
+          <button class="ld-car-btn ld-car-next" aria-label="הבא"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+        </div>
+      </section>
+
+      <section class="ld-sec">
+        <h3 class="ld-h">כרטיסים מיוחדים</h3>
+        <p class="ld-sub">לא רק כרטיס שטוח.</p>
+        <div class="ld-feats">
+          <div class="ld-feat"><span class="ld-ic ld-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v15M12 5C9 3.5 6 3.5 3.5 4.5v14c2.5-1 5.5-1 8.5.5 3-1.5 6-1.5 8.5-.5v-14C18 3.5 15 3.5 12 5z"/></svg></span><b>כרטיס מתקפל</b><span>כמו ספר, שלושה חלקים, אקורדיון, או כרטיס שולחני שעומד לבד.</span></div>
+          <div class="ld-feat"><span class="ld-ic ld-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg></span><b>תצוגה בתלת ממד</b><span>רואים את הכרטיס כמו שיצא מהדפוס: פותחים, מקפלים ומסובבים.</span></div>
+          <div class="ld-feat"><span class="ld-ic ld-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="7" height="14" rx="1.5"/><rect x="13" y="5" width="7" height="14" rx="1.5"/><path d="M7.5 9v6M16.5 9v6"/></svg></span><b>פנים וגב</b><span>לכל כרטיס שני צדדים, וגב בעיצוב שמתאים לפנים.</span></div>
+          <div class="ld-feat"><span class="ld-ic ld-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2"/></svg></span><b>קוד QR</b><span>לאתר, למיקום האירוע או לאישור הגעה, ישר על הכרטיס.</span></div>
+          <div class="ld-feat"><span class="ld-ic ld-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18.5" cy="17" r="2"/></svg></span><b>מילוי מהיר</b><span>תאריך, שעה, מקום ותאריך עברי להזמנה, ופרטים לכרטיס ביקור.</span></div>
+          <div class="ld-feat"><span class="ld-ic ld-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M9 4v16"/></svg></span><b>כל גודל</b><span>מכרטיס ביקור ותג למתנה ועד A5, הזמנה צרה, או מידות משלכם.</span></div>
+        </div>
+      </section>
+
+      <section class="ld-sec ld-3d-sec">
+        <h3 class="ld-h">רואים אותו לפני שמדפיסים</h3>
+        <p class="ld-sub">התצוגה בתלת ממד מראה את הכרטיס מקופל, פתוח ועומד, בדיוק כמו שהוא ייצא.</p>
+        <div class="ld-3d-row" id="ld3dRow" aria-hidden="true"></div>
+      </section>
+
+      <section class="ld-sec">
+        <h3 class="ld-h">מדפיסים, שולחים ומשתפים</h3>
+        <p class="ld-sub">מהמסך לידיים בכמה דרכים.</p>
+        <div class="ld-feats">
+          <div class="ld-feat"><span class="ld-ic ld-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="7" rx="2"/><path d="M7 14h10v6H7z"/></svg></span><b>הדפסה בבית</b><span>כמה שיותר כרטיסים על דף A4, עם סימני חיתוך, וגב שיוצא במקום בהדפסה דו־צדדית.</span></div>
+          <div class="ld-feat"><span class="ld-ic ld-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M4 7h2M4 17h2M18 3v2M10 21v-2"/></svg></span><b>קובץ לבית דפוס</b><span>PDF עם שוליים לחיתוך וסימני חיתוך, כמו שבית הדפוס מבקש.</span></div>
+          <div class="ld-feat"><span class="ld-ic ld-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1.2-3.6A7.5 7.5 0 1 1 9 18.6z"/><path d="M9.5 9.5c0 2.5 2 4.5 4.5 4.5l1-1.2-1.6-.8-.8.8c-1-.4-1.8-1.2-2.2-2.2l.8-.8-.8-1.6z"/></svg></span><b>שליחה בוואטסאפ</b><span>הכרטיס נשלח כתמונה ישר מהטלפון.</span></div>
+          <div class="ld-feat"><span class="ld-ic ld-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="3"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M3 19c.5-3 2.5-5 5-5s4.5 2 5 5M14 14.5c2.5-.5 5.5 1 6 4.5"/></svg></span><b>עיצוב משותף</b><span>מזמינים בני משפחה לצפות, להגיב או לערוך יחד, והשינויים של כולם נשמרים.</span></div>
+          <div class="ld-feat"><span class="ld-ic ld-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v4h4M12 8v4l3 2"/></svg></span><b>גרסאות קודמות</b><span>חוזרים לכל גרסה של העיצוב, גם אחרי שינוי גדול.</span></div>
+          <div class="ld-feat"><span class="ld-ic ld-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span><b>כאפליקציה בטלפון</b><span>מתקינים במסך הבית, ועובדים גם בלי אינטרנט.</span></div>
+        </div>
+      </section>
+
+      <section class="ld-sec ld-car-sec">
+        <h3 class="ld-h">אותו עיצוב, בכל צבע</h3>
+        <p class="ld-sub">בוחרים ערכת צבעים, וכל הכרטיס מתחלף יחד.</p>
+        <div class="ld-car" data-car="palettes">
+          <button class="ld-car-btn ld-car-prev" aria-label="הקודם"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+          <div class="ld-car-track" tabindex="0"></div>
+          <button class="ld-car-btn ld-car-next" aria-label="הבא"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
         </div>
       </section>
 
@@ -451,25 +514,25 @@
       });
     })();
   </script>
-  <script src="firebase-config.js?v=20261220002801"></script>
-  <script src="cloud.js?v=20261220002801"></script>
-  <script src="fonts.js?v=20261220002801"></script>
-  <script src="templates.js?v=20261220002801"></script>
-  <script src="js/fold.js?v=20261220002801"></script>
-  <script src="js/card-tools.js?v=20261220002801"></script>
-  <script src="js/model.js?v=20261220002801"></script>
-  <script src="js/workspace.js?v=20261220002801"></script>
-  <script src="js/editor.js?v=20261220002801"></script>
-  <script src="js/output.js?v=20261220002801"></script>
-  <script src="js/settings.js?v=20261220002801"></script>
-  <script src="js/media.js?v=20261220002801"></script>
-  <script src="js/ui.js?v=20261220002801"></script>
-  <script src="js/account.js?v=20261220002801"></script>
-  <script src="js/versions.js?v=20261220002801"></script>
-  <script src="js/preview3d.js?v=20261220002801"></script>
-  <script src="js/wizard.js?v=20261220002801"></script>
-  <script src="js/main.js?v=20261220002801"></script>
-  <script src="js/bgremove.js?v=20261220002801"></script>
-  <script src="studio.js?v=20261220002801"></script>
+  <script src="firebase-config.js?v=20261220004501"></script>
+  <script src="cloud.js?v=20261220004501"></script>
+  <script src="fonts.js?v=20261220004501"></script>
+  <script src="templates.js?v=20261220004501"></script>
+  <script src="js/fold.js?v=20261220004501"></script>
+  <script src="js/card-tools.js?v=20261220004501"></script>
+  <script src="js/model.js?v=20261220004501"></script>
+  <script src="js/workspace.js?v=20261220004501"></script>
+  <script src="js/editor.js?v=20261220004501"></script>
+  <script src="js/output.js?v=20261220004501"></script>
+  <script src="js/settings.js?v=20261220004501"></script>
+  <script src="js/media.js?v=20261220004501"></script>
+  <script src="js/ui.js?v=20261220004501"></script>
+  <script src="js/account.js?v=20261220004501"></script>
+  <script src="js/versions.js?v=20261220004501"></script>
+  <script src="js/preview3d.js?v=20261220004501"></script>
+  <script src="js/wizard.js?v=20261220004501"></script>
+  <script src="js/main.js?v=20261220004501"></script>
+  <script src="js/bgremove.js?v=20261220004501"></script>
+  <script src="studio.js?v=20261220004501"></script>
 </body>
 </html>

@@ -19,7 +19,11 @@ test('מבקר חדש רואה את דף הנחיתה, ו"להתחיל לעצב"
   await page.evaluate(() => showWelcome('choose'));
   await expect(page.locator('#landing')).toBeVisible();
   await expect(page.locator('#welcome')).toBeHidden();
-  await expect(page.locator('#ldCards .ld-card svg')).toHaveCount(3);
+  // בראש הדף כמה סוגי כרטיסים והזמנה בתלת ממד, ובהמשך קרוסלות עם דוגמאות
+  expect(await page.locator('#ldCards .ld-slide svg').count()).toBeGreaterThanOrEqual(6);
+  await expect(page.locator('#ldCards .l3-cover svg')).toHaveCount(1);
+  for (const key of ['kinds', 'event', 'palettes']) expect(await page.locator(`.ld-car[data-car=${key}] .ld-ex svg`).count()).toBeGreaterThanOrEqual(6);
+  await expect(page.locator('#ld3dRow .ld-3d-item')).toHaveCount(3);
   await page.locator('#landing .ld-hero [data-ld=start]').click();
   await expect(page.locator('#landing')).toBeHidden();
   await expect(page.locator('#welcome')).toBeHidden();
