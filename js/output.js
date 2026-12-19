@@ -285,8 +285,30 @@ function buildPrintLayout() {
   dropdown(document.getElementById('bleedBox'), [0, ...BLEED_CHOICES].map(v =>
     ddOpt(String(v), v ? `${v} מ"מ מכל צד` : 'בלי שוליים', v ? 'הרקע ממשיך מעבר לקו החיתוך' : 'מדפסת ביתית', '', { cls: 'bleed-opt', attrs: ` data-v="${v}"` })),
     String(bleedMm(state)), v => { state.bleed = Number(v); changed(); });
+  // צבעוני או שחור-לבן (הדפסה בבית בלבד; הקובץ לבית דפוס תמיד בצבע)
+  dropdown(document.getElementById('printColorBox'), [ddOpt('color', 'צבעוני', 'כמו שרואים במסך', '', { cls: 'pcolor-opt' }),
+    ddOpt('bw', 'שחור-לבן', 'בלי צבעים: הכל בגווני אפור, רק בדיו שחור', '', { cls: 'pcolor-opt' })], printGray() ? 'bw' : 'color',
+    v => { state.printColor = v; touch(); buildPrintLayout(); syncPrintBw(); });
+  syncPrintBw();
   buildPrintAmount();
   showPrintChecks();
+}
+// הדפסה בשחור-לבן: כל הצבעים יורדים, ונשארים גווני אפור לפי הבהירות של כל צבע
+const printGray = () => state.printColor === 'bw';
+// בשלב ההדפסה הכרטיס במסך מוצג כמו שיודפס
+function syncPrintBw() {
+  const v = document.getElementById('view-edit');
+  if (v) v.classList.toggle('print-bw', currentStep === 'out' && printGray());
+}
+function grayCanvas(canvas) {
+  const ctx = canvas.getContext('2d');
+  const im = ctx.getImageData(0, 0, canvas.width, canvas.height), px = im.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const g = 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+    px[i] = px[i + 1] = px[i + 2] = g;
+  }
+  ctx.putImageData(im, 0, 0);
+  return canvas;
 }
 
 // מה מדפיסים וכמה פעמים: הכרטיס שמוצג או כל הסדרה, ומספר עותקים. בלי מספר שנבחר, כרטיס יחיד ממלא את הדף.
@@ -323,7 +345,7 @@ function buildPrintAmount() {
   const pages = printPlan().length;
   const per = printCards().length * c;
   document.getElementById('printSummary').textContent =
-    `יודפסו ${per} ${per === 1 ? 'כרטיס' : 'כרטיסים'} על ${pages} ${pages === 1 ? 'דף' : 'דפים'}. כפתור "קובץ PDF" יוצר קובץ מוכן עם הכל.`;
+    `יודפסו ${per} ${per === 1 ? 'כרטיס' : 'כרטיסים'} על ${pages} ${pages === 1 ? 'דף' : 'דפים'}${printGray() ? ', בשחור-לבן' : ''}. כפתור "קובץ PDF" יוצר קובץ מוכן עם הכל.`;
 }
 
 // ---------- הדפסה: תכנון הדפים ----------
@@ -403,9 +425,9 @@ function cropMarksSvg(m) {
 }
 
 // תמונות הדפסה: JPEG (מהיר לקידוד וקטן), וכרטיסים זהים מוכנים פעם אחת בלבד
-async function printImages(pages, quality = 0.92) {
+async function printImages(pages, quality = 0.92, gray = false) {
   const cache = new Map();
-  const sk = it => JSON.stringify(it.s, (k, v) => (k === 'd' ? undefined : v)) + it.deg + it.bleed + it.round + (it.d ? sizeOf(it.d).w : '') + (it.foil ? 'foil' : '');
+  const sk = it => JSON.stringify(it.s, (k, v) => (k === 'd' ? undefined : v)) + it.deg + it.bleed + it.round + (it.d ? sizeOf(it.d).w : '') + (it.foil ? 'foil' : '') + (gray ? 'gray' : '');
   const total = new Set(pages.flatMap(p => p.items.map(sk))).size;
   for (const p of pages) for (const it of p.items) {
     const key = sk(it);
@@ -413,6 +435,7 @@ async function printImages(pages, quality = 0.92) {
       progress(cache.size + 1, total);
       const canvas = it.foil ? await foilCanvas(it.d || out(), it.s, PRINT_SCALE, it.bleed * 10)
         : await sideCanvas(it.d || out(), it.s, PRINT_SCALE, it.bleed * 10, it.round, it.deg);
+      if (gray && !it.foil) grayCanvas(canvas);
       const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', quality));
       canvas.width = canvas.height = 0; // משחררים זיכרון
       cache.set(key, { blob, w: Math.round(it.deg ? it.h : it.w), id: cache.size });
@@ -483,7 +506,7 @@ const PRINT_SCALE = 1.3;
 const BIG_JOB = 16;
 async function printCard() {
   const pages = printPlan();
-  await printImages(pages);
+  await printImages(pages, 0.92, printGray());
   const distinct = new Set(pages.flatMap(p => p.items.map(it => it.img))).size;
   const imagesOnPaper = pages.reduce((t, p) => t + p.items.length, 0);
   if (imagesOnPaper > BIG_JOB && distinct > 4) {
@@ -528,7 +551,7 @@ async function startPrint() {
 }
 
 async function downloadPdf(pages) {
-  if (!pages) { pages = printPlan(); await printImages(pages); }
+  if (!pages) { pages = printPlan(); await printImages(pages, 0.92, printGray()); }
   const pdf = await makePdf(pages);
   checkCancel();
   saveFile(pdf, `cards-${state.size}-${Date.now() % 100000}.pdf`);

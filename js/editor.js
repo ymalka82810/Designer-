@@ -668,6 +668,11 @@ function buildColors() {
     b.onclick = () => { side().color = c; buildColors(); changed(); };
     box.appendChild(b);
   }
+  // צבע שבחרו בעצמם (לא מהשורה): מוצג כסימן פעיל, ו"+" פותח בחירה מכל הצבעים
+  const own = side().color && !TEXT_COLORS.includes(side().color);
+  if (own) box.insertAdjacentHTML('beforeend', `<button class="swatch active" title="הצבע שבחרתם" style="background:${side().color}"></button>`);
+  box.insertAdjacentHTML('beforeend', '<button class="swatch swatch-more" title="עוד צבעים: כל הצבעים וקוד צבע" aria-label="עוד צבעים לטקסט"><span>+</span></button>');
+  box.querySelector('.swatch-more').onclick = pickTextColor;
 }
 
 function buildEditor() {
@@ -693,6 +698,7 @@ function buildPalettes() {
     buildColors();
     changed();
   }));
+  updatePalFit(side(), true);
 }
 
 // יישור והזזה של הטקסט בצד הנוכחי

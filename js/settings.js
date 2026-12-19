@@ -195,14 +195,22 @@ const SECTION_HTML = {
     if (palDraft) {
       const colors = derivePalette(palDraft.base);
       const preview = cardSvg({ ...state, palette: 'draft', palColors: colors }, curCard().sides.front, { rounded: true });
+      const use = templateUse();
       return `<div class="pal-editor">
-        <div class="pal-preview">${preview}<div class="pal-strip">${Object.values(colors).map(c => `<i style="background:${c}"></i>`).join('')}</div></div>
+        <div class="pal-preview">${preview}<div class="pal-strip">${Object.values(colors).map(c => `<i style="background:${c}"></i>`).join('')}</div>
+          ${fitMeterHtml(palFit(colors, use))}</div>
         <div class="pal-pick">
           <div class="label-line">שם הערכה</div>
           <input id="palName" class="name-input" type="text" value="${escapeXml(palDraft.name)}" placeholder="למשל: אביב">
-          ${PAL_ROLES.map(r => `<div class="label-line">${r.label}</div>
+          ${PAL_ROLES.map(r => {
+            const cur = palDraft.base[r.key], own = !r.colors.includes(cur);
+            return `<div class="label-line role-line"><i class="role-dot" style="background:${cur}"></i>${r.label}<span class="role-short">${ROLE_INFO[r.key].short}</span></div>
+            <p class="hint-small role-info">${ROLE_INFO[r.key].long} <b class="role-use">${roleUseText(r.key, use)}</b></p>
             <div class="set-row swatch-row" data-key="_${r.key}">${r.colors.map(c =>
-              `<button class="swatch${palDraft.base[r.key] === c ? ' active' : ''}" data-role="${r.key}" data-c="${c}" style="background:${c}" title="${c}"></button>`).join('')}</div>`).join('')}
+              `<button class="swatch${cur === c ? ' active' : ''}" data-role="${r.key}" data-c="${c}" style="background:${c}" title="${c}"></button>`).join('')}${own
+              ? `<button class="swatch active" data-role="${r.key}" data-c="${cur}" style="background:${cur}" title="הצבע שבחרתם: ${cur}"></button>` : ''}
+              <button class="swatch swatch-more" data-more="${r.key}" title="עוד צבעים: כל הצבעים, גוונים וקוד צבע" aria-label="עוד צבעים ל${r.label}"><span>+</span></button></div>`;
+          }).join('')}
           <div class="actions set-actions"><button class="btn btn-main" id="palSave">שמירת הערכה</button><button class="btn btn-light btn-big-light" id="palCancel">ביטול</button></div>
         </div></div>`;
     }
@@ -276,6 +284,15 @@ const SECTION_WIRE = {
     if (palDraft) {
       body.querySelector('#palName').oninput = e => (palDraft.name = e.target.value);
       body.querySelectorAll('.swatch[data-role]').forEach(b => (b.onclick = () => { palDraft.base[b.dataset.role] = b.dataset.c; buildSettingsPage(); }));
+      body.querySelectorAll('.swatch-more').forEach(b => (b.onclick = () => {
+        const key = b.dataset.more, role = PAL_ROLES.find(r => r.key === key), use = templateUse();
+        openColorPicker({
+          title: `${role.label}: ${ROLE_INFO[key].short}`, hint: ROLE_INFO[key].long, current: palDraft.base[key],
+          theme: [...Object.values(palDraft.base), ...role.colors.slice(0, 6)],
+          fitFor: c => palFit(derivePalette({ ...palDraft.base, [key]: c }), use),
+          onPick: c => { if (palDraft) { palDraft.base[key] = c; buildSettingsPage(); } },
+        });
+      }));
       body.querySelector('#palCancel').onclick = () => { palDraft = null; buildSettingsPage(); };
       body.querySelector('#palSave').onclick = () => {
         const name = (palDraft.name || '').trim() || `הערכה שלי ${customPalettes.length + 1}`;
