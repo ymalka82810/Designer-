@@ -288,14 +288,23 @@ async function render() {
   document.querySelectorAll('.side-btn').forEach(b => { b.hidden = !editSides(state).includes(b.dataset.side); b.textContent = sideName(state, b.dataset.side); });
   document.getElementById('faces').closest('.faces-wrap').hidden = !!state.fold;
   buildFoldPicker();
-  document.getElementById('swapSides').hidden = editSides(state).length < 2;
+  const twoSides = editSides(state).length >= 2, hasDesign = s.layers.length > 0;
+  document.getElementById('swapSides').hidden = !twoSides;
+  // ערבוב והסרה רק כשיש עיצוב בצד הזה. ההסרה היא רק של הצד הזה בכרטיס הזה
+  document.getElementById('shuffle').hidden = !hasDesign;
+  document.getElementById('clearSide').hidden = !hasDesign;
+  document.querySelector('#clearSide .cs-label').textContent = `הסרת העיצוב מה${sideName(state, sideKey)}`;
+  document.getElementById('cardActionsTitle').textContent = state.cards.length > 1 ? `כרטיס ${cardIdx + 1}` : 'הכרטיס הזה';
   document.querySelectorAll('.palette').forEach(b => b.classList.toggle('active', b.dataset.id === paletteOf(state).id));
   buildAlignPicker();
   buildPanelPicker(state, sideKey, s);
 
   // תמונות קטנות של כל שכבה, על הצד הנוכחי (בשורה, ובחלון הצף אם הוא פתוח)
   buildLayers();
-  document.getElementById('applySeries').hidden = state.cards.length < 2;
+  const series = state.cards.length > 1;
+  document.getElementById('seriesActions').hidden = !series;
+  if (series) document.querySelector('#applySeries .as-label').textContent = `החלת העיצוב של כרטיס ${cardIdx + 1} על כל הסדרה`;
+  document.querySelector('.design-actions').hidden = !twoSides && !hasDesign && !series;
   for (const t of myTemplates) {
     const btns = document.querySelectorAll(`.tpl[data-my="${t.id}"]`);
     if (!btns.length) continue;
