@@ -150,7 +150,8 @@ let cpEl = null;
 // { title, current, theme: [hex...], hint, fitFor(hex) -> {score,issues} | null, onPick(hex) }
 function openColorPicker(opts) {
   closeColorPicker();
-  const cur = normHex(opts.current) || '#FFFFFF';
+  const normColor = c => (isFx(c) ? c : normHex(c));
+  const cur = normColor(opts.current) || '#FFFFFF';
   let tab = 'grid', chosen = cur;
   const theme = [...new Set((opts.theme || []).map(normHex).filter(Boolean))].slice(0, 10);
   cpEl = document.createElement('div');
@@ -158,27 +159,27 @@ function openColorPicker(opts) {
   cpEl.innerHTML = `<div class="cp-box" role="dialog" aria-modal="true" aria-label="${escapeXml(opts.title || 'בחירת צבע')}">
     <div class="cp-head"><b>${escapeXml(opts.title || 'בחירת צבע')}</b><button class="lp-close cp-close" aria-label="סגירה" title="סגירה">✕</button></div>
     ${opts.hint ? `<p class="cp-hint">${escapeXml(opts.hint)}</p>` : ''}
-    <div class="cp-tabs"><button class="chip cp-tab" data-t="grid">צבעים</button><button class="chip cp-tab" data-t="all">כל הצבעים</button><button class="chip cp-tab" data-t="exact">צבע מדויק</button></div>
+    <div class="cp-tabs"><button class="chip cp-tab" data-t="grid">צבעים</button><button class="chip cp-tab" data-t="all">כל הצבעים</button><button class="chip cp-tab" data-t="fx">✨ מיוחדים</button><button class="chip cp-tab" data-t="exact">צבע מדויק</button></div>
     <div class="cp-body"></div>
     <div class="cp-foot">
-      <div class="cp-cmp" title="למעלה: הצבע החדש. למטה: הצבע הנוכחי"><i class="cp-new"></i><i class="cp-cur" style="background:${cur}"></i></div>
+      <div class="cp-cmp" title="למעלה: הצבע החדש. למטה: הצבע הנוכחי"><i class="cp-new"></i><i class="cp-cur" style="background:${cssFill(cur)}"></i></div>
       <div class="cp-fit"></div>
       <div class="cp-acts"><button class="btn btn-main cp-ok">אישור</button><button class="btn btn-light btn-big-light cp-cancel">ביטול</button></div>
     </div></div>`;
   document.body.appendChild(cpEl);
   const body = cpEl.querySelector('.cp-body');
-  const sw = (c, extra = '') => `<button class="cp-sw${c === chosen ? ' on' : ''}${extra}" data-c="${c}" style="background:${c}" title="${c}" aria-label="${c}"></button>`;
+  const sw = (c, extra = '', label = '') => `<button class="cp-sw${c === chosen ? ' on' : ''}${extra}" data-c="${c}" style="background:${cssFill(c)}" title="${escapeXml(fxName(c))}" aria-label="${escapeXml(fxName(c))}">${label}</button>`;
   const showFit = c => {
     const f = opts.fitFor && opts.fitFor(c);
     cpEl.querySelector('.cp-fit').innerHTML = f ? `<span class="${fitClass(f.score)}">התאמה לתבנית עם הצבע הזה: <b>${f.score}%</b> · ${fitLabel(f.score)}</span>` : '';
   };
   const setChosen = (c, live = true) => {
-    chosen = normHex(c) || chosen;
-    cpEl.querySelector('.cp-new').style.background = chosen;
+    chosen = normColor(c) || chosen;
+    cpEl.querySelector('.cp-new').style.background = cssFill(chosen);
     cpEl.querySelectorAll('.cp-sw').forEach(b => b.classList.toggle('on', b.dataset.c === chosen));
     const hx = cpEl.querySelector('#cpHex'), nat = cpEl.querySelector('#cpNative');
-    if (hx && live) hx.value = chosen;
-    if (nat) nat.value = chosen.toLowerCase();
+    if (hx && live) hx.value = fxBase(chosen);
+    if (nat) nat.value = fxBase(chosen).toLowerCase();
     showFit(chosen);
   };
   const draw = () => {
@@ -191,12 +192,17 @@ function openColorPicker(opts) {
     } else if (tab === 'all') {
       body.innerHTML = `<div class="hint-small">לוחצים על צבע. אפשר לדייק אחר כך ב"צבע מדויק"</div>
         <div class="cp-spec">${spectrumColors().map(r => r.map(c => sw(c, ' cp-cell')).join('')).join('')}</div>`;
+    } else if (tab === 'fx') {
+      const group = (title, test) => `<div class="hint-small">${title}</div><div class="cp-fx">${Object.keys(FX).filter(k => test(FX[k]))
+        .map(k => sw('fx:' + k, ' cp-fxsw', `<span>${escapeXml(FX[k].name)}</span>`)).join('')}</div>`;
+      body.innerHTML = group('מתכות', f => f.metal) + group('נצנצים', f => f.glitter) + group('מעברי צבעים', f => !f.metal && !f.glitter) +
+        '<p class="hint-small cp-fx-note">בהדפסה בבית הזהב והכסף יוצאים כמעבר צבע מודפס, לא מבריק. להברקה אמיתית בוחרים "הטבעת זהב" בקובץ לבית דפוס.</p>';
     } else {
-      const hsl0 = hexHsl(chosen);
+      const hsl0 = hexHsl(fxBase(chosen));
       body.innerHTML = `<div class="cp-exact">
-        <label class="cp-native-wrap" title="פותח את בוחר הצבעים של המכשיר"><input id="cpNative" type="color" value="${chosen.toLowerCase()}"><span>בוחר הצבעים של המכשיר</span></label>
+        <label class="cp-native-wrap" title="פותח את בוחר הצבעים של המכשיר"><input id="cpNative" type="color" value="${fxBase(chosen).toLowerCase()}"><span>בוחר הצבעים של המכשיר</span></label>
         <label class="hint-small" for="cpHex">קוד צבע</label>
-        <input id="cpHex" class="name-input cp-hex" type="text" dir="ltr" maxlength="7" value="${chosen}" spellcheck="false" placeholder="#D9822B">
+        <input id="cpHex" class="name-input cp-hex" type="text" dir="ltr" maxlength="7" value="${fxBase(chosen)}" spellcheck="false" placeholder="#D9822B">
         <div class="cp-hue"><span class="hint-small">גוון</span><input id="cpHue" type="range" min="0" max="359" value="${hsl0[0]}"><span class="hint-small">רוויה</span><input id="cpSat" type="range" min="0" max="100" value="${hsl0[1]}"><span class="hint-small">בהירות</span><input id="cpLight" type="range" min="3" max="98" value="${hsl0[2]}"></div>
       </div>`;
       const hx = body.querySelector('#cpHex'), nat = body.querySelector('#cpNative');
@@ -267,9 +273,91 @@ function pickTextColor() {
   const pc = x => palColor(state, x);
   openColorPicker({
     title: 'צבע לכל הטקסט', hint: 'הצבע של כל הטקסט בצד הזה. כדאי צבע שבולט על הרקע.',
-    current: normHex(s.color) ? pc(s.color) : pc(PALETTE.dark),
+    current: s.color && (normHex(s.color) || isFx(s.color)) ? pc(s.color) : pc(PALETTE.dark),
     theme: [bg, pc(PALETTE.dark), pc(PALETTE.brown), pc(PALETTE.rust), pc(PALETTE.orange), pc(PALETTE.peach)],
     fitFor: c => { const cr = contrastOf(c, bg), sc = Math.round(100 * clamp01((cr - 2) / 2.5)); return { score: sc, issues: [] }; },
     onPick: c => { side().color = c; buildColors(); changed(); },
   });
+}
+
+// ---------- צבעים מיוחדים: זהב, כסף, נצנצים ומעברי צבע ----------
+// נשמרים כמחרוזת 'fx:שם' במקום צבע רגיל (בערכה או בצבע הטקסט). ב-SVG הם הופכים למעבר צבע או לדוגמת נצנצים,
+// בהדפסה (canvas) למעבר צבע, ובכל חישוב (ניגודיות, ערבוב גוונים, צבעי האתר) נלקח צבע הבסיס שלהם.
+const FX = {
+  gold: { name: 'זהב', base: '#C9A050', metal: true, stops: ['#7A5A1E', '#C9A050', '#F3DC9A', '#B8923E', '#E8C873', '#8C6A24'] },
+  silver: { name: 'כסף', base: '#A8A9AD', metal: true, stops: ['#6E7075', '#B8BABE', '#F2F3F5', '#9EA0A5', '#DADBDE', '#7D7F84'] },
+  rosegold: { name: 'זהב ורוד', base: '#C48A7A', metal: true, stops: ['#9C6152', '#D4A18F', '#F4D3C6', '#B97A68', '#E6B7A6', '#A76A5A'] },
+  copper: { name: 'נחושת', base: '#B87333', metal: true, stops: ['#6B3410', '#B87333', '#E9A66B', '#A0602A', '#D68C4E', '#7A3E15'] },
+  glitgold: { name: 'נצנצים זהב', base: '#C9A050', glitter: true, stops: ['#B8923E', '#F7E7B0', '#FFFFFF', '#8C6A24', '#E8C873'] },
+  glitsilver: { name: 'נצנצים כסף', base: '#AEB0B5', glitter: true, stops: ['#A8A9AD', '#F2F3F5', '#FFFFFF', '#6E7075', '#D5D7DA'] },
+  glitrose: { name: 'נצנצים ורודים', base: '#D9849B', glitter: true, stops: ['#D9849B', '#FBD3DE', '#FFFFFF', '#A8506A', '#F0A9BC'] },
+  glitblue: { name: 'נצנצים כחולים', base: '#3E6FB0', glitter: true, stops: ['#3E6FB0', '#A9C8F0', '#FFFFFF', '#1D3F70', '#6D9AD6'] },
+  sunset: { name: 'שקיעה', base: '#E07A5F', stops: ['#F2C14E', '#F08A5D', '#E07A5F', '#B83B5E', '#6A2C70'] },
+  ocean: { name: 'ים', base: '#2A7F8A', stops: ['#A8DADC', '#2A9D8F', '#1D6F8A', '#264653'] },
+  forest: { name: 'יער', base: '#5D7A4B', stops: ['#D8E2A6', '#7E8C4B', '#3E6B48', '#1F3B2C'] },
+  rainbow: { name: 'קשת', base: '#7A9A3A', stops: ['#E53935', '#FB8C00', '#FDD835', '#43A047', '#1E88E5', '#8E24AA'] },
+  pastel: { name: 'פסטל', base: '#E3D9EC', stops: ['#FADADD', '#FDE2B8', '#D7F0D0', '#D0E6F7', '#E6D5F5'] },
+  berry: { name: 'ורוד-סגול', base: '#B0508F', stops: ['#F7A8C4', '#D6609A', '#8E44AD'] },
+};
+const isFx = c => typeof c === 'string' && c.startsWith('fx:') && !!FX[c.slice(3)];
+const fxOf = c => (isFx(c) ? FX[c.slice(3)] : null);
+const fxBase = c => (isFx(c) ? FX[c.slice(3)].base : c);
+const fxName = c => (isFx(c) ? FX[c.slice(3)].name : c);
+// רקע CSS (לכפתורים ולנקודות צבע)
+function cssFill(c) {
+  const f = fxOf(c);
+  if (!f) return c;
+  const lin = `linear-gradient(135deg, ${f.stops.join(', ')})`;
+  if (!f.glitter) return lin;
+  const dot = (x, y, col, r) => `radial-gradient(circle at ${x}% ${y}%, ${col} 0 ${r}px, transparent ${r + 1}px)`;
+  return [dot(22, 30, '#fff', 1.4), dot(64, 18, f.stops[1], 1.6), dot(78, 62, '#fff', 1.2), dot(36, 74, f.stops[1], 1.5),
+    dot(52, 48, '#fff', 1), dot(14, 58, f.stops[3], 1.3), dot(86, 34, f.stops[3], 1.2), lin].join(', ');
+}
+// נקודות הנצנצים בדוגמה: קבועות (אותו ציור בכל פעם)
+function glitterDots(f, size, count) {
+  let x = 48271 * 97 + 12345;
+  const rnd = () => ((x = (x * 16807) % 2147483647) - 1) / 2147483646;
+  const out = [];
+  for (let i = 0; i < count; i++) out.push({ x: rnd() * size, y: rnd() * size, r: 1.4 + rnd() * 3.6, c: f.stops[1 + (i % (f.stops.length - 1))], o: 0.65 + rnd() * 0.35 });
+  return out;
+}
+let fxSeq = 0;
+// ב-SVG: fill="fx:gold" הופך למעבר צבע (או דוגמת נצנצים) עם מזהה ייחודי ל-SVG הזה
+function fxApply(svg) {
+  if (!svg.includes('fx:')) return svg;
+  const id = 'fx' + (++fxSeq) + '-', used = new Set();
+  svg = svg.replace(/(fill|stroke)="fx:(\w+)"/g, (m, a, k) => (FX[k] ? (used.add(k), `${a}="url(#${id}${k})"`) : m));
+  svg = svg.replace(/([=:]\s*"?)fx:(\w+)/g, (m, pre, k) => (FX[k] ? pre + FX[k].base : m)); // שאר המקומות (למשל צבע עצירה): צבע הבסיס
+  if (!used.size) return svg;
+  let defs = '<defs>';
+  for (const k of used) {
+    const f = FX[k], len = f.metal ? 260 : f.glitter ? 200 : 1200;
+    const grad = (gid, stops) => `<linearGradient id="${gid}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${len}" y2="${len * 0.7}" spreadMethod="reflect">` +
+      stops.map((c, i) => `<stop offset="${(i / (stops.length - 1)).toFixed(3)}" stop-color="${c}"/>`).join('') + '</linearGradient>';
+    if (!f.glitter) { defs += grad(id + k, f.stops); continue; }
+    const T = 70;
+    defs += `<pattern id="${id}${k}" patternUnits="userSpaceOnUse" width="${T}" height="${T}"><rect width="${T}" height="${T}" fill="${f.stops[0]}"/>` +
+      glitterDots(f, T, 16).map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.r.toFixed(1)}" fill="${p.c}" fill-opacity="${p.o.toFixed(2)}"/>`).join('') + '</pattern>';
+  }
+  defs += '</defs>';
+  const at = svg.indexOf('>', svg.indexOf('<svg')) + 1;
+  return svg.slice(0, at) + defs + svg.slice(at);
+}
+// ב-canvas (הדפסה ותמונות): מעבר צבע לאורך הטקסט, ובנצנצים גם שכבת נקודות מעליו
+function fxCanvasStyle(ctx, c, x0, y0, x1, y1) {
+  const f = fxOf(c);
+  if (!f) return c;
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  const stops = f.metal ? [...f.stops, ...f.stops.slice(0, -1).reverse()] : f.stops;
+  stops.forEach((s, i) => g.addColorStop(i / (stops.length - 1), s));
+  return g;
+}
+function fxSparkle(ctx, c) {
+  const f = fxOf(c);
+  if (!f || !f.glitter) return null;
+  const T = 70, cv = document.createElement('canvas');
+  cv.width = cv.height = T;
+  const x = cv.getContext('2d');
+  for (const p of glitterDots(f, T, 16)) { x.globalAlpha = p.o; x.fillStyle = p.c; x.beginPath(); x.arc(p.x, p.y, p.r, 0, 7); x.fill(); }
+  return ctx.createPattern(cv, 'repeat');
 }

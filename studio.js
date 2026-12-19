@@ -858,7 +858,7 @@ const TABS = [['shapes', 'צורות'], ['image', 'מתמונה'], ['base', 'ת�
 function swatchRow(attr, cur, roles, withNone, multi) {
   const cols = paletteOf(state).colors;
   return `<div class="st-colors">${multi ? `<button class="st-swatch st-multi${!cur ? ' active' : ''}" ${attr}="" title="הצבעים מהתמונה" aria-label="הצבעים מהתמונה"></button>` : ''}` +
-    roles.map(role => `<button class="st-swatch${cur === role ? ' active' : ''}" ${attr}="${role}" style="background:${cols[role]}" title="${ROLE_NAMES[role]}" aria-label="${ROLE_NAMES[role]}"></button>`).join('') +
+    roles.map(role => `<button class="st-swatch${cur === role ? ' active' : ''}" ${attr}="${role}" style="background:${cssFill(cols[role])}" title="${ROLE_NAMES[role]}" aria-label="${ROLE_NAMES[role]}"></button>`).join('') +
     (withNone ? `<button class="st-swatch st-none${!cur || cur === 'none' ? ' active' : ''}" ${attr}="none" title="בלי צבע" aria-label="בלי צבע"></button>` : '') + '</div>';
 }
 const chipRow = (attr, cur, opts) => `<div class="chips sd-chips">${opts.map(([v, l]) => `<button class="chip${String(cur) === String(v) ? ' active' : ''}" ${attr}="${v}">${l}</button>`).join('')}</div>`;
@@ -897,7 +897,7 @@ function renderPanel() {
     const cols = paletteOf(state).colors;
     html += `<div class="sd-sec"><div class="sd-title"><span>צורה מהתבנית</span><button class="btn btn-small btn-light" data-a="deselect">סיום</button></div>
       <div class="label-line">צבע לצורה</div><div class="st-colors">${Object.keys(PALETTE).map(role =>
-        `<button class="st-swatch${e.c === role ? ' active' : ''}" data-c="${role}" data-bc="${role}" style="background:${cols[role]}" title="${ROLE_NAMES[role]}" aria-label="${ROLE_NAMES[role]}"></button>`).join('')}
+        `<button class="st-swatch${e.c === role ? ' active' : ''}" data-c="${role}" data-bc="${role}" style="background:${cssFill(cols[role])}" title="${ROLE_NAMES[role]}" aria-label="${ROLE_NAMES[role]}"></button>`).join('')}
         <button class="st-swatch st-none${e.c === 'none' ? ' active' : ''}" data-c="none" data-bc="none" title="בלי צבע" aria-label="בלי צבע"></button></div>
       <div class="st-actions"><button class="btn btn-small btn-light" data-a="resetShape">איפוס הצורה</button></div>
       <p class="hint-small">גוררים את הצורה כדי להזיז אותה. התבנית המוכנה עצמה לא משתנה.</p></div>`;

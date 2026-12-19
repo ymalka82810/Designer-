@@ -552,7 +552,7 @@ function sideSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 
   svg += '<!--pics-->';
   if (ft) svg += '</g>';
   if (r) svg += '</g>';
-  svg = applyPalette(d, svg);
+  svg = fxApply(applyPalette(d, svg));
   // התמונות נכנסות אחרי החלפת הצבעים, כדי שהפלטה לא תיגע בהן. הן מתחת לטקסט.
   if (pics) {
     const at = svg.indexOf('<text');
