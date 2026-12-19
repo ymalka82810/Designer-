@@ -576,6 +576,7 @@ function showLanding() {
   el.hidden = false;
   el.scrollTop = 0;
   document.body.classList.add('landing-open');
+  if (!ldTimer) ldStartMotion();
   if (!reducedMotion() && el.animate) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, easing: 'ease-out' });
 }
 
@@ -590,30 +591,153 @@ function hideLanding() {
   el.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(1.015)' }], { duration: 320, easing: 'ease-in' }).finished.then(done, done);
 }
 
-// כרטיסים לדוגמה בראש הדף, מצוירים באותו מנוע של העורך (לא נשמרים בשום מקום)
+// כרטיסים לדוגמה בדף הנחיתה, מצוירים באותו מנוע של העורך (לא נשמרים בשום מקום)
+function ldMake(kind, layers, fonts, palette, texts, o = {}) {
+  const d = newDesign(kind);
+  delete d.fold; // בדף הנחיתה מציירים כל צד שטוח, והתלת ממד בנוי כאן ב-CSS
+  d.palette = palette;
+  if (o.size) d.size = o.size;
+  if (o.foil) d.foil = o.foil;
+  if (o.corners) d.corners = o.corners;
+  const fill = (s, ls, tx) => {
+    s.layers = ls;
+    FIELD_KEYS.forEach((key, i) => {
+      s.fields[key].font = fonts[i] || null;
+      if (tx && tx[i] != null) s.fields[key].text = tx[i];
+    });
+  };
+  fill(d.cards[0].sides.front, layers, texts);
+  if (o.back) fill(d.cards[0].sides.back, o.back, o.backTexts || ['', '', '']);
+  return d;
+}
+const ldSvg = (d, key = 'front') => cardSvg(d, d.cards[0].sides[key]);
+const ldR = d => { const { w, h } = sizeOf(d); return +(w / h).toFixed(4); };
+const ldKindName = id => (KINDS.find(k => k.id === id) || {}).name || '';
+
 function buildLandingCards() {
   const box = document.getElementById('ldCards');
   if (box.childElementCount) return;
-  const make = (kind, layers, fonts, palette, texts) => {
-    const d = newDesign(kind);
-    d.palette = palette;
-    const s = d.cards[0].sides.front;
-    s.layers = layers;
-    FIELD_KEYS.forEach((key, i) => {
-      s.fields[key].font = fonts[i] || null;
-      if (texts && texts[i] != null) s.fields[key].text = texts[i];
-    });
-    return d;
-  };
-  const samples = [
-    make('invite', ['arches'], SERIF, 'gold'),
-    make('greeting', ['ripples', 'speckle'], BOLD, 'warm', ['שנה טובה', 'מאחלים לכם\nשנה טובה ומתוקה', 'באהבה, משפחת כהן']),
-    make('thanks', ['grid', 'fadelines'], CLEAN, 'olive'),
+  // שני צדדים מתחלפים: בכל אחד כמה סוגי כרטיסים, ובאמצע הזמנה מתקפלת בתלת ממד וכרטיס ישיבה שעומד
+  const left = [
+    ldMake('greeting', ['ripples', 'speckle'], BOLD, 'warm', ['שנה טובה', 'מאחלים לכם\nשנה טובה ומתוקה', 'באהבה, משפחת כהן']),
+    ldMake('thanks', ['grid', 'fadelines'], CLEAN, 'olive', ['תודה רבה!', 'על הכול, מכל הלב', 'משפחת לוי']),
+    ldMake('greeting', ['hanging', 'speckle'], HAND, 'sea', ['יום הולדת שמח', 'עד מאה ועשרים!', 'אוהבים, סבא וסבתא']),
   ];
-  box.innerHTML = samples.map((d, i) => {
-    const { w, h } = sizeOf(d);
-    return `<div class="ld-card ld-card-${i}" style="aspect-ratio: ${w} / ${h}">${cardSvg(d, d.cards[0].sides.front)}</div>`;
-  }).join('');
+  const right = [
+    ldMake('bookmark', ['sketch', 'fadelines'], CLEAN, 'slate', ['קריאה נעימה', 'ספר טוב\nהוא חבר טוב', '']),
+    ldMake('label', ['frame'], ['Frank Ruhl Libre', 'Frank Ruhl Libre', 'Amatic SC'], 'warm', ['ריבת תות', 'תוצרת בית', '2026']),
+    ldMake('menu', ['double-frame'], FESTIVE, 'navy', null),
+  ];
+  const cycle = (list, cls) => `<div class="ld-card ${cls} ld-cycle">` + list.map((d, i) =>
+    `<div class="ld-slide${i ? '' : ' on'}" style="--r:${ldR(d)}">${ldSvg(d)}<span class="ld-tag">${ldKindName(d.kind)}</span></div>`).join('') + '</div>';
+  const invite = ldMake('invite', ['arch-window'], FESTIVE, 'ivory', ['נועה ויונתן', 'בשמחה רבה\nאנו מתכבדים להזמינכם\nלשמחת נישואינו', 'אולמי הגן, ירושלים'],
+    { size: 'a6', foil: 'title', back: ['branch'], backTexts: ['', 'יום חמישי, כ"ה באדר\nקבלת פנים 19:00\nחופה 20:00', 'נשמח לראותכם'] });
+  const place = ldMake('place', ['double-frame'], FESTIVE, 'navy', ['משפחת כהן', 'שולחן 5', '']);
+  box.innerHTML = cycle(left, 'ld-card-0') +
+    `<div class="ld-card ld-card-1 ld-3d-book" style="--r:${ldR(invite)}">${ld3dBook(invite)}<span class="ld-tag">הזמנה מתקפלת · תלת ממד</span></div>` +
+    cycle(right, 'ld-card-2') +
+    `<div class="ld-tent-wrap">${ld3dTent(place)}</div>`;
+  buildLandingExtras();
+  ldStartMotion();
+}
+
+// ספר: הכריכה נפתחת על הציר הימני (כמו כרטיס בעברית), ובפנים הצד השני של הכרטיס
+function ld3dBook(d) {
+  return `<div class="l3-book"><div class="l3-page">${ldSvg(d, 'back')}</div>` +
+    `<div class="l3-cover"><div class="l3-face">${ldSvg(d)}</div><div class="l3-face l3-in"></div></div></div>`;
+}
+// כרטיס שולחני: שני חלקים בצורת אוהל, שמסתובב לאט
+function ld3dTent(d) {
+  return `<div class="l3-tent" style="--r:${ldR(d)}"><div class="l3-tf">${ldSvg(d)}</div><div class="l3-tb">${ldSvg(d)}</div><i class="l3-shadow"></i></div>`;
+}
+// שלושה חלקים כמו אקורדיון: נפתחים ונסגרים
+function ld3dZig(d) {
+  return `<div class="l3-zig" style="--r:${ldR(d)}"><div class="l3-z l3-z1">${ldSvg(d)}</div><div class="l3-z l3-z2">${ldSvg(d, 'back')}</div><div class="l3-z l3-z3">${ldSvg(d)}</div></div>`;
+}
+
+function buildLandingExtras() {
+  const ex = (d, cap, key = 'front') => `<figure class="ld-ex"><div class="ld-ex-card" style="--r:${ldR(d)}">${ldSvg(d, key)}</div><figcaption>${cap}</figcaption></figure>`;
+  const sets = {
+    kinds: [
+      [ldMake('greeting', ['ripples', 'speckle'], BOLD, 'warm', ['חנוכה שמח', 'שהאור של הנרות\nימלא את הבית שלכם בשמחה', 'משפחת כהן']), 'ברכה'],
+      [ldMake('invite', ['double-frame'], FESTIVE, 'navy', ['בר מצווה', 'אנו מזמינים אתכם\nלשמוח איתנו בבר המצווה\nשל בננו איתי', 'יום שני, 18:30'], { foil: 'title' }), 'הזמנה'],
+      [ldMake('thanks', ['floating', 'speckle'], HAND, 'warm', ['תודה רבה!', 'על הכול, מכל הלב', 'משפחת לוי']), 'תודה'],
+      [ldMake('business', ['pinwheel'], CLEAN, 'slate', ['ישראל ישראלי', 'עיצוב והדפסה · 050-0000000', 'רחוב הדקל 5, ירושלים'], { corners: 1 }), 'כרטיס ביקור'],
+      [ldMake('bookmark', ['sketch-center', 'cornerlines'], SERIF, 'sage', ['קריאה נעימה', 'ספר טוב\nהוא חבר טוב', '']), 'סימנייה'],
+      [ldMake('label', ['sunrise'], ['Suez One', 'Frank Ruhl Libre', 'Heebo'], 'gold', ['דבש', 'מהכוורת שלנו', 'ראש השנה'], { corners: 2 }), 'תווית'],
+      [ldMake('menu', ['branch'], FESTIVE, 'sage', null), 'תפריט'],
+      [ldMake('table', ['arch-window'], FESTIVE, 'ivory', ['שולחן 7', '', '']), 'מספר שולחן'],
+      [ldMake('greeting', ['arches'], SERIF, 'sea', ['רפואה שלמה', 'מאחלים לך\nהחלמה מהירה ובריאות טובה', 'החברים מהעבודה'], { size: 'a6l' }), 'ברכה לרוחב'],
+      [ldMake('greeting', ['scatter'], HAND, 'olive', ['שבת שלום', 'שבת של מנוחה,\nשלווה ושמחה', ''], { size: 'tag' }), 'תג למתנה'],
+    ],
+    event: [
+      [ldMake('invite', ['double-frame'], FESTIVE, 'navy', ['נועה ויונתן', 'בשמחה רבה ובהודיה לה׳\nאנו מתכבדים להזמינכם\nלשמחת נישואי ילדינו', 'אולמי הגן, ירושלים']), 'הזמנה'],
+      [ldMake('menu', ['double-frame'], FESTIVE, 'navy', null), 'תפריט'],
+      ...[1, 2, 3].map(i => [ldMake('table', ['double-frame'], FESTIVE, 'navy', [`שולחן ${i}`, '', '']), `שולחן ${i}`]),
+      ...['משפחת כהן', 'יעל ודני', 'סבתא רחל', 'משפחת לוי'].map(nm => [ldMake('place', ['double-frame'], FESTIVE, 'navy', [nm, 'שולחן 2', '']), 'כרטיס ישיבה']),
+      [ldMake('thanks', ['double-frame'], FESTIVE, 'navy', ['תודה שבאתם', 'שמחנו לחגוג איתכם', 'נועה ויונתן']), 'תודה'],
+    ],
+    palettes: PALETTES.map(p => [ldMake('greeting', ['ripples', 'speckle'], BOLD, p.id, ['חג שמח', 'מאחלים לכם\nחג של שמחה ונחת', 'משפחת כהן']), p.name]),
+  };
+  for (const car of document.querySelectorAll('#landing .ld-car')) {
+    const track = car.querySelector('.ld-car-track');
+    if (track.childElementCount) continue;
+    track.innerHTML = (sets[car.dataset.car] || []).map(([d, cap]) => ex(d, cap)).join('');
+    const step = () => { const it = track.firstElementChild; return it ? it.getBoundingClientRect().width + 18 : 200; };
+    // בעברית הגלילה הולכת שמאלה: "הבא" = שמאלה
+    car.querySelector('.ld-car-next').onclick = () => ldCarMove(track, 1, step());
+    car.querySelector('.ld-car-prev').onclick = () => ldCarMove(track, -1, step());
+    const pause = v => () => (track.dataset.pause = v);
+    for (const ev of ['pointerenter', 'focusin', 'touchstart']) car.addEventListener(ev, pause('1'), { passive: true });
+    for (const ev of ['pointerleave', 'focusout']) car.addEventListener(ev, pause(''));
+  }
+  const row = document.getElementById('ld3dRow');
+  if (row && !row.childElementCount) {
+    const book = ldMake('greeting', ['ripples', 'speckle'], BOLD, 'warm', ['יום הולדת שמח', 'עד מאה ועשרים!', ''],
+      { back: ['speckle'], backTexts: ['', 'המון בריאות,\nאהבה ושמחה', 'אוהבים, המשפחה'] });
+    const tent = ldMake('place', ['double-frame'], FESTIVE, 'navy', ['שולחן 12', 'משפחת אברהם', ''], { foil: 'title' });
+    const zig = ldMake('greeting', ['grid'], CLEAN, 'olive', ['תודה', 'שלוש תמונות\nבכרטיס אחד', ''], { size: 'bm', back: ['fadelines'], backTexts: ['', 'אקורדיון', ''] });
+    row.innerHTML =
+      `<figure class="ld-3d-item"><div class="ld-3d-stage"><div class="ld-3d-book" style="--r:${ldR(book)}">${ld3dBook(book)}</div></div><figcaption>כמו ספר</figcaption></figure>` +
+      `<figure class="ld-3d-item"><div class="ld-3d-stage">${ld3dTent(tent)}</div><figcaption>כרטיס שולחני שעומד</figcaption></figure>` +
+      `<figure class="ld-3d-item"><div class="ld-3d-stage">${ld3dZig(zig)}</div><figcaption>אקורדיון בשלושה חלקים</figcaption></figure>`;
+  }
+}
+
+function ldCarMove(track, dir, step) {
+  const rtl = getComputedStyle(track).direction === 'rtl';
+  const max = track.scrollWidth - track.clientWidth;
+  const pos = Math.abs(track.scrollLeft);
+  const smooth = reducedMotion() ? 'auto' : 'smooth';
+  if (dir > 0 && pos >= max - 4) return track.scrollTo({ left: 0, behavior: smooth });
+  if (dir < 0 && pos <= 4) return track.scrollTo({ left: rtl ? -max : max, behavior: smooth });
+  track.scrollBy({ left: (rtl ? -1 : 1) * dir * step, behavior: smooth });
+}
+
+// תנועה בדף: הכרטיסים בראש הדף מתחלפים, והקרוסלות מתקדמות לבד (עוצרות כשהעכבר או האצבע עליהן)
+let ldTimer = null;
+function ldStartMotion() {
+  clearInterval(ldTimer);
+  if (reducedMotion()) return;
+  let tick = 0;
+  ldTimer = setInterval(() => {
+    const el = document.getElementById('landing');
+    if (el.hidden) { clearInterval(ldTimer); ldTimer = null; return; }
+    if (document.hidden) return;
+    tick++;
+    for (const c of el.querySelectorAll('.ld-cycle')) {
+      const slides = [...c.children], i = slides.findIndex(s => s.classList.contains('on'));
+      slides[i].classList.remove('on');
+      slides[(i + 1) % slides.length].classList.add('on');
+    }
+    for (const t of el.querySelectorAll('.ld-car-track')) {
+      if (t.dataset.pause) continue;
+      const r = t.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > innerHeight) continue;
+      const it = t.firstElementChild;
+      ldCarMove(t, 1, it ? it.getBoundingClientRect().width + 18 : 200);
+    }
+  }, 3600);
 }
 
 function setupLanding() {
