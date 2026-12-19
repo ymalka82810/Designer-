@@ -1165,10 +1165,11 @@ function renderSuggest() {
   const el = document.getElementById('suggest');
   const s = side();
   const empty = !s.layers.length;
-  document.getElementById('suggestBtn').hidden = !empty;
   let mode = '';
   if (suggestion && suggestion.key === suggestKey() && !empty) mode = 'made';
   else if (empty && !state.noSuggest) mode = 'offer-' + sideKey;
+  // הכפתור בכלי העיצוב רק כשהצד ריק והפס שמתחת לכרטיס כבר לא מציע את זה
+  document.getElementById('suggestBtn').hidden = !empty || mode.startsWith('offer');
   el.hidden = !mode;
   if (el.dataset.mode === mode) return;
   el.dataset.mode = mode;

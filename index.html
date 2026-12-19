@@ -83,21 +83,31 @@
       </div>
 
       <div class="step" data-step="design">
-        <div class="tools">
-          <button id="suggestBtn" class="btn btn-surprise" hidden>ליצור עבורך עיצוב?</button>
-          <button id="shuffle" class="btn btn-light" title="מחליף בין הצבעים של הצורות בצד הזה. הצורות והטקסט נשארים כמו שהם">ערבוב צבעים</button>
-          <button id="clearSide" class="btn btn-light">הסרת הכל</button>
-          <button id="applySeries" class="btn btn-light" hidden>החלה על כל הסדרה</button>
-          <button id="swapSides" class="btn btn-light" title="מה שבפנים עובר לגב, ומה שבגב עובר לפנים">⇄ החלפת פנים וגב</button>
-        </div>
         <p class="hint-small">לחיצה מוסיפה או מסירה עיצוב, ⟳ מסובב. גוללים הצידה לעוד עיצובים.</p>
         <!-- כל העיצובים בשורה אחת שגוללים לצדדים -->
         <div id="layerRow" class="layer-row"></div>
+        <!-- מופיע רק כשהצד ריק -->
+        <button id="suggestBtn" class="btn btn-surprise design-suggest" hidden>✦ ליצור עבורך עיצוב?</button>
         <div class="label-line">התמונות והציורים שלי</div>
         <div id="imageRow" class="image-row"></div>
         <div id="itemTools" class="item-tools" hidden></div>
         <div class="label-line">צבעים</div>
         <div id="palettes" class="palettes"></div>
+        <!-- מופיע רק כשיש עיצוב בצד הזה -->
+        <button id="shuffle" class="btn btn-light tool-chip" title="מחליף בין הצבעים של הצורות בצד הזה. הצורות והטקסט נשארים כמו שהם"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3.5c2 0 3.2 1 4.3 2.6l1.4 2.2c1.1 1.6 2.3 2.7 4.3 2.7H20M17 12l3 2.5-3 2.5M4 17h3.5c1.4 0 2.4-.5 3.3-1.4M13.5 8.4c.9-.9 1.9-1.4 3.3-1.4H20M17 4.5 20 7l-3 2.5"/></svg>ערבוב הצבעים</button>
+
+        <!-- פעולות על הכרטיס הנוכחי ועל הסדרה: למטה, ורק כשהן רלוונטיות -->
+        <div class="design-actions">
+          <div class="label-line" id="cardActionsTitle">הכרטיס הזה</div>
+          <div class="da-row">
+            <button id="swapSides" class="btn btn-light tool-chip" title="מה שבפנים עובר לגב, ומה שבגב עובר לפנים"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 4 7l3 3M4 7h13M17 14l3 3-3 3M20 17H7"/></svg>החלפת פנים וגב</button>
+            <button id="clearSide" class="btn btn-danger tool-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg><span class="cs-label">הסרת העיצוב</span></button>
+          </div>
+          <div id="seriesActions" hidden>
+            <div class="label-line">כל הסדרה</div>
+            <button id="applySeries" class="btn btn-light tool-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="9" height="12" rx="2"/><path d="M15 8h4a2 2 0 0 1 2 2v6M15 18h1"/><path d="M8.5 3.5h9a2 2 0 0 1 2 2"/></svg><span class="as-label">החלת העיצוב על כל הסדרה</span></button>
+          </div>
+        </div>
       </div>
 
       <div class="step" data-step="text">
@@ -280,7 +290,7 @@
   <main id="view-settings" class="view settings-view" hidden>
     <div class="gallery-head">
       <h2>הגדרות</h2>
-      <button id="setBack" class="btn btn-light btn-inline">→ חזרה</button>
+      <button id="setBack" class="btn btn-light btn-inline back-btn" aria-label="חזרה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg><span>חזרה</span></button>
     </div>
     <div class="set-layout">
       <nav id="setNav" class="set-nav"></nav>
