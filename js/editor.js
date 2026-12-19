@@ -664,13 +664,13 @@ function buildColors() {
     b.className = 'swatch' + (side().color === c ? ' active' : '');
     b.title = c ? 'צבע לכל הטקסט' : 'הצבעים של התבנית';
     const pc = x => palColor(state, x);
-    b.style.background = c ? pc(c) : `conic-gradient(${pc(PALETTE.dark)} 0 33%, ${pc(PALETTE.brown)} 0 66%, ${pc(PALETTE.rust)} 0)`;
+    b.style.background = c ? cssFill(pc(c)) : `conic-gradient(${fxBase(pc(PALETTE.dark))} 0 33%, ${fxBase(pc(PALETTE.brown))} 0 66%, ${fxBase(pc(PALETTE.rust))} 0)`;
     b.onclick = () => { side().color = c; buildColors(); changed(); };
     box.appendChild(b);
   }
   // צבע שבחרו בעצמם (לא מהשורה): מוצג כסימן פעיל, ו"+" פותח בחירה מכל הצבעים
   const own = side().color && !TEXT_COLORS.includes(side().color);
-  if (own) box.insertAdjacentHTML('beforeend', `<button class="swatch active" title="הצבע שבחרתם" style="background:${side().color}"></button>`);
+  if (own) box.insertAdjacentHTML('beforeend', `<button class="swatch active" title="הצבע שבחרתם: ${escapeXml(fxName(side().color))}" style="background:${cssFill(side().color)}"></button>`);
   box.insertAdjacentHTML('beforeend', '<button class="swatch swatch-more" title="עוד צבעים: כל הצבעים וקוד צבע" aria-label="עוד צבעים לטקסט"><span>+</span></button>');
   box.querySelector('.swatch-more').onclick = pickTextColor;
 }
@@ -687,7 +687,7 @@ function buildEditor() {
 function buildPalettes() {
   const box = document.getElementById('palettes');
   box.innerHTML = allPalettes().map(p => `<button class="palette" data-id="${p.id}" title="${escapeXml(p.name)}">
-    <span class="pal-dots">${['orange', 'rust', 'peach', 'dark'].map(k => `<i style="background:${p.colors[k]}"></i>`).join('')}</span>
+    <span class="pal-dots">${['orange', 'rust', 'peach', 'dark'].map(k => `<i style="background:${cssFill(p.colors[k])}"></i>`).join('')}</span>
     <span>${escapeXml(p.name)}</span></button>`).join('') +
     `<button class="palette pal-new" title="יצירת ערכת צבעים משלכם"><span class="pal-plus">+</span><span>ערכה משלי</span></button>`;
   box.querySelector('.pal-new').onclick = () => { openSettings('colors'); };

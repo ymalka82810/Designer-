@@ -113,7 +113,7 @@ function wizRender() {
     title = 'באיזה צבעים?';
     body = `<div class="wiz-grid wiz-pals">${opt('data-pal', '', 'תפתיעו אותי', 'הצבעים שמתאימים לעיצוב', a.palette === '', '<span class="pal-dots wiz-auto"><i></i><i></i><i></i><i></i></span>')}
       ${allPalettes().map(p => opt('data-pal', p.id, p.name, '', a.palette === p.id,
-        `<span class="pal-dots">${['orange', 'rust', 'peach', 'dark'].map(k => `<i style="background:${p.colors[k]}"></i>`).join('')}</span>`)).join('')}</div>`;
+        `<span class="pal-dots">${['orange', 'rust', 'peach', 'dark'].map(k => `<i style="background:${cssFill(p.colors[k])}"></i>`).join('')}</span>`)).join('')}</div>`;
   }
   const last = i === steps.length - 1;
   const canNext = wiz.step !== 'kind' || a.kind;

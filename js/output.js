@@ -41,10 +41,19 @@ async function sideCanvas(d, s, scale = 3, bleed = bleedOf(d), round = true, deg
     const st = fieldStyle(d, s, key);
     ctx.textAlign = st.align;
     ctx.font = cssFont(st.font, st.size);
-    ctx.fillStyle = st.color;
-    for (const ln of layoutText(s.fields[key].text, st)) {
-      if (ln.text) ctx.fillText(ln.text, st.x, ln.y);
+    const lines = layoutText(s.fields[key].text, st).filter(ln => ln.text);
+    if (isFx(st.color) && lines.length) {
+      // צבע מיוחד: מעבר צבע לאורך כל הטקסט, ובנצנצים גם נקודות מעליו
+      const tw = Math.max(...lines.map(ln => ctx.measureText(ln.text).width));
+      const x0 = st.align === 'right' ? st.x - tw : st.align === 'left' ? st.x : st.x - tw / 2;
+      ctx.fillStyle = fxCanvasStyle(ctx, st.color, x0, lines[0].y - st.size, x0 + tw, lines[lines.length - 1].y);
+      for (const ln of lines) ctx.fillText(ln.text, st.x, ln.y);
+      const sp = fxSparkle(ctx, st.color);
+      if (sp) { ctx.fillStyle = sp; for (const ln of lines) ctx.fillText(ln.text, st.x, ln.y); }
+      continue;
     }
+    ctx.fillStyle = st.color;
+    for (const ln of lines) ctx.fillText(ln.text, st.x, ln.y);
   }
   return deg ? rotateCanvas(canvas, deg) : canvas;
 }
@@ -604,7 +613,7 @@ async function downloadShopPdf() {
 // מוצאים מראש דברים שיוצאים רע בדפוס: טקסט קטן מדי, בהיר מדי ביחס לרקע, קרוב מדי לקו החיתוך, או גופן שלא נטען.
 const MIN_TEXT = 21; // גובה גופן 2.1 מ"מ, בערך 6 נקודות: מתחת לזה טקסט יוצא לא קריא
 function luminance(hex) {
-  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(fxBase(hex) || '').trim());
   if (!m) return null;
   const v = [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16) / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];

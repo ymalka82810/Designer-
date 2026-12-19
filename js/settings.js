@@ -20,13 +20,13 @@ const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 function applySettings(redraw = true) {
   const root = document.documentElement;
   const pal = (allPalettes().find(p => p.id === settings.theme) || PALETTES[0]).colors;
-  for (const k of Object.keys(PALETTE)) root.style.setProperty('--p-' + k, pal[k]);
+  for (const k of Object.keys(PALETTE)) root.style.setProperty('--p-' + k, fxBase(pal[k]));
   const night = settings.mode === 'night' || (settings.mode === 'auto' && darkQuery.matches);
   root.classList.toggle('night', night);
   root.style.setProperty('--card-k', CARD_K[settings.cardSize] || 1);
   root.style.setProperty('--card-shadow', SHADOWS[settings.shadow] || SHADOWS.soft);
   const meta = document.querySelector('meta[name=theme-color]');
-  if (meta) meta.content = night ? pal.dark : pal.orange;
+  if (meta) meta.content = fxBase(night ? pal.dark : pal.orange);
   document.body.classList.toggle('view-row', settings.view === 'row');
   document.body.classList.toggle('view-grid', settings.view === 'grid');
   document.body.classList.toggle('no-motion', settings.motion === false);
@@ -88,7 +88,7 @@ function setSetting(key, value) {
 // בוחרים ארבעה צבעים (רקע, ראשי, משני, כהה), ושאר הגוונים מחושבים מהם
 let customPalettes = []; // [{ id, name, base: { cream, orange, rust, dark }, colors }]
 const allPalettes = () => [...PALETTES, ...customPalettes];
-const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const hexRgb = h => (h = fxBase(h), [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
 const mixHex = (a, b, t) => '#' + hexRgb(a).map((v, i) => Math.round(v * (1 - t) + hexRgb(b)[i] * t).toString(16).padStart(2, '0')).join('').toUpperCase();
 function derivePalette({ cream, orange, rust, dark }) {
   return { cream, sand: mixHex(cream, orange, 0.28), peach: mixHex(cream, orange, 0.6), orange, rust, brown: mixHex(dark, rust, 0.45), dark };
@@ -133,7 +133,7 @@ function optRow(key, opts) {
 const setBlock = (title, hint, inner) =>
   `<div class="set-block"><div class="label-line">${title}</div>${hint ? `<p class="hint-small">${hint}</p>` : ''}${inner}</div>`;
 const palButton = (p, active, attr = 'data-v') => `<button class="palette${active ? ' active' : ''}" ${attr}="${p.id}">
-  <span class="pal-dots">${['orange', 'rust', 'peach', 'dark'].map(k => `<i style="background:${p.colors[k]}"></i>`).join('')}</span>
+  <span class="pal-dots">${['orange', 'rust', 'peach', 'dark'].map(k => `<i style="background:${cssFill(p.colors[k])}"></i>`).join('')}</span>
   <span>${escapeXml(p.name)}</span></button>`;
 
 function buildSettingsPage() {
@@ -197,18 +197,18 @@ const SECTION_HTML = {
       const preview = cardSvg({ ...state, palette: 'draft', palColors: colors }, curCard().sides.front, { rounded: true });
       const use = templateUse();
       return `<div class="pal-editor">
-        <div class="pal-preview">${preview}<div class="pal-strip">${Object.values(colors).map(c => `<i style="background:${c}"></i>`).join('')}</div>
+        <div class="pal-preview">${preview}<div class="pal-strip">${Object.values(colors).map(c => `<i style="background:${cssFill(c)}"></i>`).join('')}</div>
           ${fitMeterHtml(palFit(colors, use))}</div>
         <div class="pal-pick">
           <div class="label-line">שם הערכה</div>
           <input id="palName" class="name-input" type="text" value="${escapeXml(palDraft.name)}" placeholder="למשל: אביב">
           ${PAL_ROLES.map(r => {
             const cur = palDraft.base[r.key], own = !r.colors.includes(cur);
-            return `<div class="label-line role-line"><i class="role-dot" style="background:${cur}"></i>${r.label}<span class="role-short">${ROLE_INFO[r.key].short}</span></div>
+            return `<div class="label-line role-line"><i class="role-dot" style="background:${cssFill(cur)}"></i>${r.label}<span class="role-short">${ROLE_INFO[r.key].short}</span></div>
             <p class="hint-small role-info">${ROLE_INFO[r.key].long} <b class="role-use">${roleUseText(r.key, use)}</b></p>
             <div class="set-row swatch-row" data-key="_${r.key}">${r.colors.map(c =>
               `<button class="swatch${cur === c ? ' active' : ''}" data-role="${r.key}" data-c="${c}" style="background:${c}" title="${c}"></button>`).join('')}${own
-              ? `<button class="swatch active" data-role="${r.key}" data-c="${cur}" style="background:${cur}" title="הצבע שבחרתם: ${cur}"></button>` : ''}
+              ? `<button class="swatch active" data-role="${r.key}" data-c="${cur}" style="background:${cssFill(cur)}" title="הצבע שבחרתם: ${escapeXml(fxName(cur))}"></button>` : ''}
               <button class="swatch swatch-more" data-more="${r.key}" title="עוד צבעים: כל הצבעים, גוונים וקוד צבע" aria-label="עוד צבעים ל${r.label}"><span>+</span></button></div>`;
           }).join('')}
           <div class="actions set-actions"><button class="btn btn-main" id="palSave">שמירת הערכה</button><button class="btn btn-light btn-big-light" id="palCancel">ביטול</button></div>
