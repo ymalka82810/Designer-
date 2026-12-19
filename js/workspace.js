@@ -296,6 +296,7 @@ async function render() {
   document.querySelector('#clearSide .cs-label').textContent = `הסרת העיצוב מה${sideName(state, sideKey)}`;
   document.getElementById('cardActionsTitle').textContent = state.cards.length > 1 ? `כרטיס ${cardIdx + 1}` : 'הכרטיס הזה';
   document.querySelectorAll('.palette').forEach(b => b.classList.toggle('active', b.dataset.id === paletteOf(state).id));
+  updatePalFit(s);
   buildAlignPicker();
   buildPanelPicker(state, sideKey, s);
 
@@ -467,6 +468,7 @@ function showStep(name) {
   }
   document.querySelectorAll('.panel .step').forEach(el => (el.hidden = el.dataset.step !== name));
   if (name === 'out') orderOutGroups();
+  syncPrintBw();
   if (name !== 'text' && focusField) focusField = null;
   renderStack();
   if (name === 'text') document.querySelectorAll('#fields textarea').forEach(autoGrow);

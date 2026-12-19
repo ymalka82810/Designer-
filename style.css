@@ -257,8 +257,9 @@ button { font-family: inherit; }
   background: var(--cream);
   margin: 0 4px;
 }
-.dd-menu::-webkit-scrollbar { width: 10px; }
-.dd-menu::-webkit-scrollbar-thumb { background: var(--sand); border-radius: 10px; border: 3px solid var(--paper); }
+.dd-menu::-webkit-scrollbar { width: 14px; }
+.dd-menu::-webkit-scrollbar-thumb { background: var(--peach); border-radius: 14px; border: 4px solid var(--paper); }
+.dd-menu::-webkit-scrollbar-thumb:hover { background: var(--orange); border-width: 2px; }
 
 /* ====== פנים / גב ====== */
 .side-switch {
@@ -301,8 +302,9 @@ body.edit-mode #stack #card { outline: 2px dashed color-mix(in srgb, var(--orang
   align-items: stretch;
   overscroll-behavior-x: contain;
 }
-.layer-row::-webkit-scrollbar { height: 10px; }
-.layer-row::-webkit-scrollbar-thumb { background: var(--sand); border-radius: 10px; border: 3px solid var(--paper); }
+.layer-row::-webkit-scrollbar { height: 14px; }
+.layer-row::-webkit-scrollbar-thumb { background: var(--peach); border-radius: 14px; border: 4px solid var(--paper); }
+.layer-row::-webkit-scrollbar-thumb:hover { background: var(--orange); border-width: 2px; }
 .row-tag {
   flex: none;
   writing-mode: vertical-rl;
@@ -1330,7 +1332,7 @@ body.in-settings .top .tabs, body.in-settings .install-btn { display: none; }
   width: 100%; padding: 4px; box-sizing: border-box;
 }
 /* רק כשיש יותר מדי כרטיסים: גוללים בתוך האזור (בלי גלילה, הצללים של הכרטיסים לא נחתכים) */
-.card-grid.scroll { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-bottom: 14px; }
+.card-grid.scroll { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: auto; padding-bottom: 14px; }
 .card-grid[hidden] { display: none; }
 .grid-item { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .grid-pair { display: flex; gap: 6px; }
@@ -2240,18 +2242,27 @@ body.focus-mode .more-item.focus-btn { background: var(--tint); color: var(--dar
 @supports selector(::-webkit-scrollbar) {
   * { scrollbar-color: auto; }
   body.desk-fit .panel, body.desk-fit .panel > .step, .card-grid.scroll { scrollbar-width: auto !important; scrollbar-color: auto !important; }
-  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  /* פס רחב שקל לתפוס עם העכבר (כמו פס הגרירה בין הכלים לכרטיס): כל הרוחב מגיב, והפס מתעבה ונצבע כשעומדים עליו */
+  ::-webkit-scrollbar { width: 16px; height: 16px; }
   ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
   ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-track:hover { background: color-mix(in srgb, var(--peach) 18%, transparent); border-radius: 16px; }
   ::-webkit-scrollbar-thumb {
-    background: color-mix(in srgb, var(--peach) 75%, transparent);
-    border-radius: 10px; border: 3px solid transparent; background-clip: padding-box;
+    background: color-mix(in srgb, var(--peach) 85%, transparent);
+    border-radius: 16px; border: 4px solid transparent; background-clip: padding-box; min-height: 48px; min-width: 48px;
   }
-  ::-webkit-scrollbar-thumb:hover { background-color: var(--peach); }
+  ::-webkit-scrollbar-thumb:hover { background-color: var(--orange); border-width: 2px; }
+  ::-webkit-scrollbar-thumb:active { background-color: var(--orange); border-width: 2px; }
   /* בלוח הכלים: הפס נשאר בתוך הפינות המעוגלות ולא נוגע בקצוות */
-  body.desk-fit .panel > .step::-webkit-scrollbar { width: 12px; }
+  body.desk-fit .panel > .step::-webkit-scrollbar { width: 16px; }
   body.desk-fit .panel > .step::-webkit-scrollbar-track { margin: 20px 0; }
-  body.desk-fit .panel > .step::-webkit-scrollbar-thumb { border-width: 4px; background-clip: padding-box; background-color: color-mix(in srgb, var(--peach) 80%, transparent); }
+  body.desk-fit .panel > .step::-webkit-scrollbar-thumb { border-width: 4px; background-clip: padding-box; background-color: color-mix(in srgb, var(--peach) 90%, transparent); }
+  body.desk-fit .panel > .step::-webkit-scrollbar-thumb:hover, body.desk-fit .panel > .step::-webkit-scrollbar-thumb:active { border-width: 2px; background-color: var(--orange); }
+  /* בטלפון אין עכבר: פס דק שלא תופס מקום */
+  @media (pointer: coarse) {
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-thumb { border-width: 2px; min-height: 0; min-width: 0; }
+  }
 }
 
 /* ====== דף הנחיתה: כרטיסים מתחלפים, תלת ממד וקרוסלות ====== */
@@ -2354,3 +2365,78 @@ body.focus-mode .more-item.focus-btn { background: var(--tint); color: var(--dar
   .ld-tag { font-size: 11.5px; padding: 3px 9px; }
 }
 @media (prefers-reduced-motion: reduce) { .l3-cover, .l3-tent, .l3-z1, .l3-z3 { animation: none !important; } .l3-cover { transform: rotateY(140deg); } }
+
+/* פיירפוקס: פסי גלילה רגילים (לא דקים) בלוח הכלים, בחלון העיצובים ובהגדרות, כדי שיהיה קל לתפוס אותם */
+@supports not selector(::-webkit-scrollbar) {
+  body.desk-fit .panel, body.desk-fit .panel > .step, .lp-body, .set-body, #view-settings { scrollbar-width: auto !important; }
+}
+
+/* ====== בחירת צבע (כמו בוורד), אחוז התאמה לתבנית והסבר על התפקידים ====== */
+.swatch-more { display: inline-grid; place-items: center; background: conic-gradient(#e53935, #fdd835, #43a047, #1e88e5, #8e24aa, #e53935) !important; position: relative; }
+.swatch-more span { width: 60%; height: 60%; border-radius: 50%; background: var(--paper); color: var(--brown); font-weight: 800; display: grid; place-items: center; font-size: 15px; line-height: 1; }
+.colors { flex-wrap: wrap; }
+.cp-overlay { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; padding: 14px;
+  background: color-mix(in srgb, var(--shade, #000) 40%, transparent); }
+.cp-box { width: min(560px, 100%); max-height: calc(100dvh - 28px); overflow: auto; background: var(--paper); border-radius: 24px; padding: 16px 18px;
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--shade, #000) 35%, transparent), 0 0 0 2px var(--sand); display: flex; flex-direction: column; gap: 10px; }
+.cp-head { display: flex; align-items: center; gap: 10px; }
+.cp-head b { flex: 1; font-size: 18px; color: var(--brown); }
+.cp-hint { margin: 0; font-size: 14px; color: var(--brown); opacity: .85; }
+.cp-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.cp-tab.active { background: var(--orange); color: #fff; border-color: var(--orange); }
+.cp-body { display: flex; flex-direction: column; gap: 6px; min-height: 150px; }
+.cp-sw { border: 1px solid color-mix(in srgb, var(--brown) 25%, transparent); padding: 0; cursor: pointer; border-radius: 3px; aspect-ratio: 1; min-width: 0; }
+.cp-sw:hover { outline: 2px solid var(--orange); outline-offset: 1px; z-index: 1; }
+.cp-sw.on { outline: 3px solid var(--orange); outline-offset: 1px; z-index: 2; }
+.cp-theme { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 30px)); gap: 3px 6px; }
+.cp-theme .cp-base { margin-bottom: 6px; }
+.cp-std { display: grid; grid-template-columns: repeat(10, minmax(0, 30px)); gap: 6px; }
+.cp-spec { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 0; border-radius: 8px; overflow: hidden; }
+.cp-spec .cp-sw { border: 0; border-radius: 0; }
+.cp-exact { display: flex; flex-direction: column; gap: 8px; }
+.cp-native-wrap { display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 600; color: var(--brown); }
+.cp-native-wrap input { width: 64px; height: 44px; border: 0; padding: 0; background: none; cursor: pointer; }
+.cp-hex { max-width: 160px; font-family: monospace; text-align: left; }
+.cp-hex.bad { outline: 2px solid #c0392b; }
+.cp-hue { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; }
+.cp-hue input { width: 100%; }
+#cpHue { accent-color: var(--orange); }
+.cp-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-top: 2px solid var(--sand); padding-top: 10px; }
+.cp-cmp { display: flex; flex-direction: column; width: 44px; height: 44px; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 2px var(--sand); flex: none; }
+.cp-cmp i { flex: 1; }
+.cp-fit { flex: 1; min-width: 160px; font-size: 14px; color: var(--brown); }
+.cp-acts { display: flex; gap: 8px; }
+.cp-acts .btn { margin: 0; }
+.fit-great { --fit: #2e7d32; } .fit-good { --fit: #689f38; } .fit-mid { --fit: #ef8f00; } .fit-bad { --fit: #c62828; }
+.cp-fit span b { color: var(--fit); }
+.fit-meter { background: color-mix(in srgb, var(--fit) 8%, var(--paper)); border: 2px solid color-mix(in srgb, var(--fit) 35%, transparent); border-radius: 14px; padding: 8px 10px; }
+.fit-head { display: flex; align-items: baseline; gap: 6px; font-size: 13px; color: var(--brown); }
+.fit-head span { flex: 1; }
+.fit-head b { font-size: 20px; color: var(--fit); }
+.fit-head em { font-style: normal; font-weight: 700; color: var(--fit); }
+.fit-bar { height: 8px; border-radius: 8px; background: color-mix(in srgb, var(--fit) 15%, transparent); overflow: hidden; margin: 4px 0; }
+.fit-bar i { display: block; height: 100%; background: var(--fit); border-radius: 8px; transition: width .3s; }
+.fit-tips { margin: 4px 0 0; padding-inline-start: 18px; font-size: 13px; color: var(--brown); }
+.fit-tips li { margin: 2px 0; }
+.fit-ok { margin: 4px 0 0; font-size: 13px; color: var(--brown); }
+.role-line { display: flex; align-items: center; gap: 8px; }
+.role-short { font-weight: 400; font-size: 13px; opacity: .75; }
+.role-dot { width: 18px; height: 18px; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px var(--sand); display: inline-block; }
+.role-info { margin: 0 0 2px; }
+.role-use { display: block; color: var(--orange); font-weight: 700; }
+.palette { position: relative; }
+.pal-fit { position: absolute; top: 4px; inset-inline-start: 4px; font-size: 11px; font-weight: 800; line-height: 1; padding: 3px 5px; border-radius: 999px;
+  background: var(--fit); color: #fff; box-shadow: 0 0 0 2px var(--paper); pointer-events: none; }
+.pal-roles { margin: 8px 0 2px; }
+.pal-roles summary { cursor: pointer; font-weight: 700; color: var(--brown); font-size: 14px; padding: 4px 0; }
+.pal-roles[open] summary { margin-bottom: 6px; }
+.role-list { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.role-list li { display: flex; gap: 10px; align-items: flex-start; }
+.role-list .role-dot { margin-top: 3px; }
+.role-list div { display: flex; flex-direction: column; font-size: 13px; color: var(--brown); }
+.role-list b { font-size: 14px; }
+.role-list em { font-style: normal; color: var(--orange); font-weight: 700; }
+
+/* הדפסה בשחור-לבן: בשלב ההדפסה הכרטיס במסך מוצג באפור, כמו שיצא מהמדפסת */
+#view-edit.print-bw #card, #view-edit.print-bw .stack .peek, #view-edit.print-bw #cardRow, #view-edit.print-bw #cardGrid { filter: grayscale(1); }
+@media print { .cp-overlay { display: none !important; } }

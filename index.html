@@ -11,8 +11,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="כרטיסים">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=20261220004501">
-  <link rel="stylesheet" href="studio.css?v=20261220004501">
+  <link rel="stylesheet" href="style.css?v=20261220013001">
+  <link rel="stylesheet" href="studio.css?v=20261220013001">
   <!-- ספריית Firebase גדולה: מתחילים להוריד אותה מיד, במקביל לשאר הדף -->
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
 </head>
@@ -93,6 +93,7 @@
         <div id="itemTools" class="item-tools" hidden></div>
         <div class="label-line">צבעים</div>
         <div id="palettes" class="palettes"></div>
+        <details id="palRoles" class="pal-roles"><summary>מה כל צבע צובע, וכמה הערכה מתאימה לתבנית?</summary><div id="palRolesBody"></div></details>
         <!-- מופיע רק כשיש עיצוב בצד הזה -->
         <button id="shuffle" class="btn btn-light tool-chip" title="מחליף בין הצבעים של הצורות בצד הזה. הצורות והטקסט נשארים כמו שהם"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3.5c2 0 3.2 1 4.3 2.6l1.4 2.2c1.1 1.6 2.3 2.7 4.3 2.7H20M17 12l3 2.5-3 2.5M4 17h3.5c1.4 0 2.4-.5 3.3-1.4M13.5 8.4c.9-.9 1.9-1.4 3.3-1.4H20M17 4.5 20 7l-3 2.5"/></svg>ערבוב הצבעים</button>
 
@@ -166,6 +167,8 @@
         <div id="printCopies" class="copies-row"></div>
         <div class="hint-small">סידור על הדף</div>
         <div id="printLayout"></div>
+        <div class="hint-small">צבעים בהדפסה</div>
+        <div id="printColorBox"></div>
         <p id="printSummary" class="hint-small print-summary"></p>
         <div class="label-line">שוליים לחיתוך</div>
         <div id="bleedBox"></div>
@@ -514,25 +517,26 @@
       });
     })();
   </script>
-  <script src="firebase-config.js?v=20261220004501"></script>
-  <script src="cloud.js?v=20261220004501"></script>
-  <script src="fonts.js?v=20261220004501"></script>
-  <script src="templates.js?v=20261220004501"></script>
-  <script src="js/fold.js?v=20261220004501"></script>
-  <script src="js/card-tools.js?v=20261220004501"></script>
-  <script src="js/model.js?v=20261220004501"></script>
-  <script src="js/workspace.js?v=20261220004501"></script>
-  <script src="js/editor.js?v=20261220004501"></script>
-  <script src="js/output.js?v=20261220004501"></script>
-  <script src="js/settings.js?v=20261220004501"></script>
-  <script src="js/media.js?v=20261220004501"></script>
-  <script src="js/ui.js?v=20261220004501"></script>
-  <script src="js/account.js?v=20261220004501"></script>
-  <script src="js/versions.js?v=20261220004501"></script>
-  <script src="js/preview3d.js?v=20261220004501"></script>
-  <script src="js/wizard.js?v=20261220004501"></script>
-  <script src="js/main.js?v=20261220004501"></script>
-  <script src="js/bgremove.js?v=20261220004501"></script>
-  <script src="studio.js?v=20261220004501"></script>
+  <script src="firebase-config.js?v=20261220013001"></script>
+  <script src="cloud.js?v=20261220013001"></script>
+  <script src="fonts.js?v=20261220013001"></script>
+  <script src="templates.js?v=20261220013001"></script>
+  <script src="js/fold.js?v=20261220013001"></script>
+  <script src="js/card-tools.js?v=20261220013001"></script>
+  <script src="js/model.js?v=20261220013001"></script>
+  <script src="js/workspace.js?v=20261220013001"></script>
+  <script src="js/editor.js?v=20261220013001"></script>
+  <script src="js/output.js?v=20261220013001"></script>
+  <script src="js/settings.js?v=20261220013001"></script>
+  <script src="js/colorpick.js?v=20261220013001"></script>
+  <script src="js/media.js?v=20261220013001"></script>
+  <script src="js/ui.js?v=20261220013001"></script>
+  <script src="js/account.js?v=20261220013001"></script>
+  <script src="js/versions.js?v=20261220013001"></script>
+  <script src="js/preview3d.js?v=20261220013001"></script>
+  <script src="js/wizard.js?v=20261220013001"></script>
+  <script src="js/main.js?v=20261220013001"></script>
+  <script src="js/bgremove.js?v=20261220013001"></script>
+  <script src="studio.js?v=20261220013001"></script>
 </body>
 </html>
