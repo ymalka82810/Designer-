@@ -57,8 +57,23 @@ async function sideCanvas(d, s, scale = 3, bleed = bleedOf(d), round = true, deg
   }
   return deg ? rotateCanvas(canvas, deg) : canvas;
 }
-// שכבת הזהב לבית הדפוס: דף לבן, ועליו רק הטקסט שמוטבע בזהב, בשחור, באותו מקום ובאותו גודל כמו בכרטיס
-async function foilCanvas(d, s, scale = 3, bleed = bleedOf(d)) {
+// שכבות הטבעה לבית הדפוס: דף לבן, ועליו בשחור כל מה שיוטבע בצבע המתכת הזה (kind), באותו מקום ובאותו גודל כמו בכרטיס.
+// זהב: הטקסט של "הטבעת זהב" וכל מה שצבוע ב"זהב" מהצבעים המיוחדים. זהב ורוד, כסף ונחושת: כל אחד בשכבה משלו.
+// כל מה שמעל המתכת ולא בצבע הזה (צורות, תמונות, טקסט) מצויר בלבן, כדי שההטבעה לא תעלה עליו.
+const FOIL_KINDS = { gold: 'זהב', rosegold: 'זהב ורוד', silver: 'כסף', copper: 'נחושת' };
+const fxKind = c => (isFx(c) && FOIL_KINDS[c.slice(3)] ? c.slice(3) : null);
+function foilMaskSvg(d, s, kind, b) {
+  let svg = cardSvg(d, s, { withText: false, rounded: false, bleed: b });
+  svg = svg.replace(/(fill|stroke|stop-color)="([^"]*)"/g, (m, a, v) => {
+    if (v === 'none' || v === 'transparent') return m;
+    const k = /url\(#fx\d+-(\w+)\)/.exec(v);
+    return `${a}="${k && k[1] === kind ? '#000000' : '#FFFFFF'}"`;
+  }).replace(/<image /g, '<image filter="url(#foilWhite)" ');
+  const at = svg.indexOf('>', svg.indexOf('<svg')) + 1;
+  return svg.slice(0, at) + '<defs><filter id="foilWhite"><feFlood flood-color="#FFFFFF"/><feComposite in2="SourceAlpha" operator="in"/></filter></defs>' + svg.slice(at);
+}
+async function foilCanvas(d, s, scale = 3, bleed = bleedOf(d), kind = 'gold') {
+  if (kind === true) kind = 'gold';
   await fontsReady([d]);
   const { w: W, h: H } = sizeOf(d);
   const b = bleed;
@@ -70,21 +85,41 @@ async function foilCanvas(d, s, scale = 3, bleed = bleedOf(d)) {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.scale(scale, scale);
   ctx.translate(b, b);
+  const img = new Image();
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(foilMaskSvg(d, s, kind, b));
+  await img.decode();
+  ctx.drawImage(img, -b, -b, W + 2 * b, H + 2 * b);
   const fk = fitOf(s);
   if (fk !== 1) { ctx.translate(W / 2 * (1 - fk), H / 2 * (1 - fk)); ctx.scale(fk, fk); }
   ctx.textBaseline = 'alphabetic';
   ctx.direction = 'rtl';
-  ctx.fillStyle = '#000000';
   for (const key of fieldKeys(s)) {
-    if (!foilOn(d, s, key)) continue;
     const st = fieldStyle(d, s, key);
+    const on = (kind === 'gold' && foilOn(d, s, key)) || fxKind(st.color) === kind;
+    ctx.fillStyle = on ? '#000000' : '#FFFFFF';
     ctx.textAlign = st.align;
     ctx.font = cssFont(st.font, st.size);
     for (const ln of layoutText(s.fields[key].text, st)) if (ln.text) ctx.fillText(ln.text, st.x, ln.y);
   }
+  // הטבעה היא כן או לא: כל נקודה שחורה לגמרי או לבנה לגמרי
+  const im = ctx.getImageData(0, 0, canvas.width, canvas.height), px = im.data;
+  for (let i = 0; i < px.length; i += 4) px[i] = px[i + 1] = px[i + 2] = (px[i] + px[i + 1] + px[i + 2]) / 3 < 128 ? 0 : 255;
+  ctx.putImageData(im, 0, 0);
   return canvas;
 }
-const hasFoil = (d, s) => !!d.foil && !s.panels && fieldKeys(s).some(k => foilOn(d, s, k) && s.fields[k].text.trim());
+// אילו שכבות הטבעה צריך לצד הזה
+function foilKinds(d, s) {
+  if (s.panels) return [];
+  const kinds = new Set();
+  if (d.foil && fieldKeys(s).some(k => foilOn(d, s, k) && s.fields[k].text.trim())) kinds.add('gold');
+  const svg = cardSvg(d, s, { rounded: false });
+  for (const m of svg.matchAll(/url\(#fx\d+-(\w+)\)/g)) if (FOIL_KINDS[m[1]]) kinds.add(m[1]);
+  for (const k of fieldKeys(s)) { const fk = fxKind(fieldStyle(d, s, k).color); if (fk && s.fields[k].text.trim()) kinds.add(fk); }
+  return Object.keys(FOIL_KINDS).filter(k => kinds.has(k));
+}
+const hasFoil = (d, s) => foilKinds(d, s).length > 0;
+// צבעי מתכת מהצבעים המיוחדים שבעיצוב (בערכה או בצבע טקסט)
+const metalsIn = d => [...new Set((JSON.stringify(d.palColors || {}) + JSON.stringify(d.cards || [])).match(/fx:(gold|rosegold|silver|copper)\b/g) || [])].map(x => x.slice(3));
 // מסובבים ברבע סיבוב (לכרטיס שמונח על הדף לרוחב)
 function rotateCanvas(canvas, deg) {
   const c2 = document.createElement('canvas');
@@ -436,13 +471,13 @@ function cropMarksSvg(m) {
 // תמונות הדפסה: JPEG (מהיר לקידוד וקטן), וכרטיסים זהים מוכנים פעם אחת בלבד
 async function printImages(pages, quality = 0.92, gray = false) {
   const cache = new Map();
-  const sk = it => JSON.stringify(it.s, (k, v) => (k === 'd' ? undefined : v)) + it.deg + it.bleed + it.round + (it.d ? sizeOf(it.d).w : '') + (it.foil ? 'foil' : '') + (gray ? 'gray' : '');
+  const sk = it => JSON.stringify(it.s, (k, v) => (k === 'd' ? undefined : v)) + it.deg + it.bleed + it.round + (it.d ? sizeOf(it.d).w : '') + (it.foil ? 'foil' + it.foil : '') + (gray ? 'gray' : '');
   const total = new Set(pages.flatMap(p => p.items.map(sk))).size;
   for (const p of pages) for (const it of p.items) {
     const key = sk(it);
     if (!cache.has(key)) {
       progress(cache.size + 1, total);
-      const canvas = it.foil ? await foilCanvas(it.d || out(), it.s, PRINT_SCALE, it.bleed * 10)
+      const canvas = it.foil ? await foilCanvas(it.d || out(), it.s, PRINT_SCALE, it.bleed * 10, it.foil)
         : await sideCanvas(it.d || out(), it.s, PRINT_SCALE, it.bleed * 10, it.round, it.deg);
       if (gray && !it.foil) grayCanvas(canvas);
       const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', quality));
@@ -592,7 +627,8 @@ function shopPlan() {
     const s = c.sides[key];
     pages.push({ w: pw, h: ph, items: [{ s, x: SHOP_MARGIN, y: SHOP_MARGIN, w, h, deg: 0, bleed: bm, round: false }], marks: shopMarks(pw, ph, bm) });
     // הטבעת זהב: אחרי הצד בא עמוד באותו גודל עם שכבת הזהב בלבד
-    if (hasFoil(D, s)) pages.push({ w: pw, h: ph, foil: true, items: [{ s, x: SHOP_MARGIN, y: SHOP_MARGIN, w, h, deg: 0, bleed: bm, round: false, foil: true }], marks: shopMarks(pw, ph, bm) });
+    for (const kind of foilKinds(D, s))
+      pages.push({ w: pw, h: ph, foil: kind, items: [{ s, x: SHOP_MARGIN, y: SHOP_MARGIN, w, h, deg: 0, bleed: bm, round: false, foil: kind }], marks: shopMarks(pw, ph, bm) });
   }
   return pages;
 }
@@ -604,9 +640,10 @@ async function downloadShopPdf() {
   const [w, h] = sizeOf(out()).mm;
   const bm = shopBleedMm(state);
   saveFile(pdf, `print-shop-${w}x${h}mm-bleed${bm}mm.pdf`);
-  const foils = pages.filter(p => p.foil).length;
+  const foils = pages.filter(p => p.foil);
+  const names = [...new Set(foils.map(p => FOIL_KINDS[p.foil]))].join(', ');
   toast(`הקובץ לבית הדפוס ירד: ${pages.length} ${pages.length === 1 ? 'עמוד' : 'עמודים'}, ${w}×${h} מ"מ, גלישה ${bm} מ"מ מכל צד וסימני חיתוך` +
-    (foils ? `. ${foils} מהעמודים הם שכבת זהב (שחור = זהב), כל אחד אחרי הצד שלו` : ''), 6000);
+    (foils.length ? `. ${foils.length} מהעמודים הם שכבות הטבעה (${names}; שחור = איפה להטביע), כל אחת אחרי הצד שלה. חשוב לבקש מבית הדפוס הטבעה` : ''), foils.length ? 9000 : 6000);
 }
 
 // ---------- בדיקה לפני הדפסה ----------
