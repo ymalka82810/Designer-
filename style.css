@@ -2478,7 +2478,7 @@ body.focus-mode .more-item.focus-btn { background: var(--tint); color: var(--dar
 .foil-row > div { flex: 1 1 140px; min-width: 0; }
 .foil-row > div:empty { display: none; }
 .print-range { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
-.print-range .count-input { width: 64px; }
+.print-range .count-input { width: 70px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--paper); padding: 6px 4px; text-align: center; }
 /* בהירות: מחוון לכל עיצוב ולתמונה שנבחרה */
 .bri-box { margin-top: 10px; display: grid; gap: 6px; }
 .bri-title { font-size: 13px; font-weight: 700; color: var(--brown); }

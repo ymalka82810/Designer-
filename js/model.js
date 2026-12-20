@@ -548,7 +548,7 @@ function watermarkSvg(d, W, H) {
   if (!watermarkOn()) return '';
   const g = typeof safeEdgeOf === 'function' ? safeEdgeOf(d) : 30;
   // רוחב הסמל: כ-6% מהצד הקצר, בין 4 ל-8 מ"מ
-  const w = Math.max(40, Math.min(80, Math.min(W, H) * 0.06)), k = w / 40;
+  const k = n(Math.max(40, Math.min(80, Math.min(W, H) * 0.06)) / 40), w = 40 * k;
   const x = W - g - w, y = H - g - 36 * k;
   return `<g class="site-mark" transform="translate(${n(x)} ${n(y)}) scale(${n(k)})" opacity="0.45">` +
     `<line x1="1" y1="34" x2="39" y2="34" stroke="#e4caa4" stroke-width="2" stroke-linecap="round"/>` +

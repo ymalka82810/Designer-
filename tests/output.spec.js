@@ -178,7 +178,7 @@ test('שוליים של 5 מ"מ, ותיקון אוטומטי שמכניס טקס
   // הכל הוקטן יחד: הטקסטים עצמם לא זזו ולא שונו, רק הצד כולו קיבל הקטנה
   expect(await page.evaluate(() => JSON.stringify(side().fields))).toBe(before);
   expect(await page.evaluate(() => side().fit)).toBeLessThan(1);
-  await expect(page.locator('#card svg g[transform*="scale"]')).toHaveCount(1);
+  await expect(page.locator('#card svg g[transform*="scale"]:not(.site-mark)')).toHaveCount(1);
   expect(await page.evaluate(() => fieldKeys(side()).some(k => textOutOfSafe(state, side(), k)))).toBe(false);
   // אפשר לבטל
   await page.click('#undo');

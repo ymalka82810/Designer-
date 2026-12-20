@@ -395,13 +395,7 @@ function buildPrintAmount() {
       touch(); buildPrintLayout(); renderSeries();
     });
   // טווח: שני מספרים, מכרטיס ועד כרטיס
-  let rg = document.getElementById('printRange');
-  if (!rg) {
-    rg = document.createElement('div');
-    rg.id = 'printRange';
-    rg.className = 'print-range';
-    document.getElementById('printScope').after(rg);
-  }
+  const rg = document.getElementById('printRange');
   rg.hidden = scope !== 'range';
   if (scope === 'range') {
     rg.innerHTML = `<span>מכרטיס</span><input id="rangeFrom" class="count-input" type="number" inputmode="numeric" min="1" max="${n}" value="${ra}" aria-label="מכרטיס">` +
