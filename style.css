@@ -1545,7 +1545,7 @@ textarea:focus, input[type=text]:focus, input:not([type]):focus, .name-input:foc
 /* צפייה ותגובות: בלי כלי עריכה. רואים רק את שלב ההדפסה והשליחה */
 body.shared-ro .step-tabs, body.shared-ro #undo, body.shared-ro #redo, body.shared-ro #saveBtn2, body.shared-ro #modeBtn,
 body.shared-ro .series-div, body.shared-ro .count-btn, body.shared-ro #removeCard, body.shared-ro #suggest, body.shared-ro .step[data-step=out] > .label-line:first-child,
-body.shared-ro .save-bar, body.shared-open .share-line { display: none !important; }
+body.shared-ro .save-bar, body.shared-open #shareDesign { display: none !important; }
 body.shared-ro .series-pill .count-input { pointer-events: none; border-bottom-color: transparent; }
 
 /* כפתור התגובות */
@@ -2387,10 +2387,17 @@ body.focus-mode .more-item.focus-btn { background: var(--tint); color: var(--dar
 .cp-box > * { flex: none; }
 /* רק אזור הצבעים נגלל. הכותרת, הלשוניות והשורה התחתונה (התאמה ואישור) תמיד גלויות ולא עולות על הצבעים */
 .cp-box > .cp-body { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 4px 8px; }
-.cp-fx { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
-.cp-fxsw { aspect-ratio: auto; height: 54px; border-radius: 12px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px; }
-.cp-fxsw span { font-size: 12px; font-weight: 700; background: color-mix(in srgb, var(--paper) 85%, transparent); color: var(--brown); border-radius: 999px; padding: 1px 7px; }
-.cp-fx-note { margin: 4px 0 0; }
+.cp-fx { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px 8px; margin-bottom: 6px; }
+/* בצבעים המיוחדים: ריבוע הצבע למעלה והשם מתחתיו, בלי שהשם יעלה על הצבע */
+.cp-sw.cp-fxsw { aspect-ratio: auto; border: 0; background: none !important; border-radius: 10px; padding: 4px 2px; display: flex; flex-direction: column; align-items: center; gap: 5px; color: var(--brown); }
+.cp-fxsw i { display: block; width: 100%; max-width: 64px; aspect-ratio: 1; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--brown) 22%, transparent); }
+.cp-fxsw span { font-size: 12.5px; line-height: 1.25; text-align: center; }
+.cp-sw.cp-fxsw:hover, .cp-sw.cp-fxsw.on { outline: none; }
+.cp-fxsw:hover i { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px color-mix(in srgb, var(--orange) 55%, transparent); }
+.cp-fxsw.on i { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--orange); }
+.cp-fxsw.on span { font-weight: 700; color: var(--dark); }
+.cp-fx-head { font-size: 13px; font-weight: 700; color: var(--brown); margin: 6px 0 6px; }
+.cp-fx-note { margin: 4px 0 0; font-size: 13px; }
 .cp-sw { border: 1px solid color-mix(in srgb, var(--brown) 25%, transparent); padding: 0; cursor: pointer; border-radius: 3px; aspect-ratio: 1; min-width: 0; }
 .cp-sw:hover { outline: 2px solid var(--orange); outline-offset: 1px; z-index: 1; }
 .cp-sw.on { outline: 3px solid var(--orange); outline-offset: 1px; z-index: 2; }
@@ -2450,3 +2457,34 @@ body.focus-mode .more-item.focus-btn { background: var(--tint); color: var(--dar
 /* הסבר על שכבות ההטבעה בקובץ לבית דפוס */
 .foil-hint { display: flex; flex-direction: column; gap: 6px; background: color-mix(in srgb, #C9A050 10%, var(--paper)); border: 2px solid color-mix(in srgb, #C9A050 40%, transparent); border-radius: 14px; padding: 10px 12px; margin: 6px 0; }
 .foil-hint > b { color: var(--brown); font-size: 14px; }
+
+/* ====== הסברים: בפעם הראשונה בתוך הלוח, אחר כך בחלון צף מהכותרת ====== */
+.hint-small.tip.tip-folded { display: none; }
+.label-line.has-tip { cursor: pointer; border-radius: 8px; transition: color .15s; }
+.label-line.has-tip:hover, .label-line.has-tip:focus-visible, .label-line.has-tip.tip-open { color: var(--orange); }
+.label-line.has-tip:focus-visible { outline: 2px solid color-mix(in srgb, var(--orange) 45%, transparent); outline-offset: 3px; }
+.tip-i { order: 0; flex: none; display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid currentColor; font: 700 11px/1 serif; font-style: italic; opacity: .55; padding: 0; background: none; color: inherit; cursor: pointer; }
+.label-line.has-tip:hover .tip-i, .label-line.tip-open .tip-i { opacity: 1; }
+.tip-pop { position: fixed; z-index: 900; max-width: min(340px, calc(100vw - 24px)); background: var(--paper); color: var(--dark); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-lift); padding: 12px 14px; font-size: 14px; line-height: 1.55; animation: tipIn .14s var(--ease); }
+.tip-pop::before { content: ''; position: absolute; top: -6px; inset-inline-start: var(--arrow, 24px); width: 10px; height: 10px; background: inherit; border-top: 1px solid var(--line); border-left: 1px solid var(--line); transform: rotate(45deg); }
+@keyframes tipIn { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .tip-pop { animation: none; } }
+
+/* שליחה ושיתוף: ארבעה כפתורים ברשת */
+.share-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.share-grid .btn { width: 100%; min-width: 0; }
+.btn-wide { width: 100%; }
+.foil-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.foil-row > div { flex: 1 1 140px; min-width: 0; }
+.foil-row > div:empty { display: none; }
+.print-range { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.print-range .count-input { width: 70px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--paper); padding: 6px 4px; text-align: center; }
+/* בהירות: מחוון לכל עיצוב ולתמונה שנבחרה */
+.bri-box { margin-top: 10px; display: grid; gap: 6px; }
+.bri-title { font-size: 13px; font-weight: 700; color: var(--brown); }
+.bri-row { display: grid; grid-template-columns: minmax(70px, auto) 1fr 76px; align-items: center; gap: 10px; font-size: 13.5px; }
+.bri-row .bri-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 130px; }
+.bri-row input[type=range] { width: 100%; accent-color: var(--orange); }
+.bri-row output { font-size: 12.5px; color: var(--brown); text-align: start; }
+#itemTools .bri-row { margin-top: 8px; }
+.foil-dot { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--brown) 25%, transparent); }

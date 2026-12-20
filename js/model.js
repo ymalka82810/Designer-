@@ -248,7 +248,7 @@ function rawFieldStyle(d, s, key) {
   const x = ox + (align === 'right' ? block.x + block.w / 2 : align === 'left' ? block.x - block.w / 2 : base.x);
   // טקסט לא יורד מתחת ל-2.4 מ"מ (כ-7 נקודות), אחרת בכרטיס קטן (כרטיס ביקור, סימנייה) הוא יוצא לא קריא בהדפסה
   const size = Math.round(Math.max(base.size, MIN_BASE_TEXT) * (f.scale || 1));
-  const color = foilOn(d, s, key) ? FOIL_COLOR : palColor(d, s.color || base.color);
+  const color = foilOn(d, s, key) ? FOIL_METALS[foilMetal(d)][1] : palColor(d, s.color || base.color);
   const font = f.font || base.font;
   const y = base.y + (s.textDy || 0) * h * TEXT_STEP + (f.dy || 0);
   // שני טורים זה לצד זה (שמות ההורים בהזמנה): כל טור בחצי מרוחב הטקסט, ממורכז בחצי שלו
@@ -279,6 +279,9 @@ function fieldFrame(d, s, key) {
 // הטבעת זהב (d.foil): 'title' = הכותרות, 'text' = כל הטקסט. במסך ובהדפסה בבית הם בצבע זהב,
 // ובקובץ לבית דפוס נוסף אחרי כל צד עמוד "שכבת זהב" בשחור, כמו שבתי דפוס מבקשים להטבעה
 const FOIL_COLOR = '#B8923E';
+// המתכת של ההטבעה (d.foilMetal): זהב (ברירת מחדל), כסף, זהב ורוד או נחושת. במסך ובהדפסה בבית: צבע אחיד שדומה למתכת
+const FOIL_METALS = { gold: ['זהב', FOIL_COLOR], silver: ['כסף', '#9EA0A5'], rosegold: ['זהב ורוד', '#B97A68'], copper: ['נחושת', '#A0602A'] };
+const foilMetal = d => (FOIL_METALS[d.foilMetal] ? d.foilMetal : 'gold');
 const FOILS = [[null, 'בלי'], ['title', 'הכותרות'], ['text', 'כל הטקסט']];
 const foilOn = (d, s, key) => !!d.foil && (d.foil === 'text' || (s.fields[key] && baseKeyOf(s, key) === 'title'));
 const MIN_BASE_TEXT = 24;
@@ -455,6 +458,20 @@ function recolor(svg, seed) {
 // ---------- ציור צד של כרטיס ----------
 // סיבוב שכבה ב-90, 180 או 270 מעלות. ב-90 ו-270 מציירים אותה על כרטיס "הפוך" ואז מסובבים, כך שהיא ממלאת את הכרטיס.
 const rotOf = (s, id) => (s.rot && s.rot[id]) || 0;
+// ---------- בהירות ----------
+// בהירות של עיצוב (s.bri[layerId]), תמונה (im.bri) או אובייקט (it.bri): מ-0.6- (כהה יותר) עד 0.6 (בהיר יותר, לכיוון לבן).
+// מסנן SVG קטן סביב הציור. בשכבות ההטבעה לבית הדפוס הוא מוסר (שם צריך שחור או לבן בלבד).
+const BRI_MAX = 0.6;
+const briOf = v => Math.max(-BRI_MAX, Math.min(BRI_MAX, Number(v) || 0));
+function briWrap(v, inner) {
+  const p = Math.round(briOf(v) * 100);
+  if (!p || !inner) return inner;
+  const id = 'bri' + (p < 0 ? 'm' + -p : p), k = Math.abs(p) / 100;
+  const fn = `type="linear" slope="${1 - k}" intercept="${p > 0 ? k : 0}"`;
+  return `<filter id="${id}" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB"><feComponentTransfer>` +
+    `<feFuncR ${fn}/><feFuncG ${fn}/><feFuncB ${fn}/></feComponentTransfer></filter><g filter="url(#${id})">${inner}</g>`;
+}
+const BRI_LABEL = v => { const p = Math.round(briOf(v) * 100); return !p ? 'רגיל' : p > 0 ? `בהיר ב-${p}%` : `כהה ב-${-p}%`; };
 function rotated(layer, W, H, s) {
   const deg = rotOf(s, layer.id);
   if (deg === 90) return `<g transform="translate(${W} 0) rotate(90)">${layer.shapes(H, W, s.seed)}</g>`;
@@ -519,7 +536,27 @@ const ANCHOR = { center: 'middle', right: 'start', left: 'end' }; // הכיוו�
 function cardSvg(d, s, opts = {}) {
   return s.panels ? panelsSvg(d, s, opts) : sideSvg(d, s, opts);
 }
-function sideSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 0, guide = false, sel = -1, tagShapes = false, selShape = null, foldSide = null, handles = false } = {}) {
+// ---------- הלוגו של האתר על הכרטיס ----------
+// סמל קטן ועדין בפינה הימנית התחתונה של כל צד, תמיד בתוך הקו המקווקו (האזור הבטוח), כך שלא נחתך בהדפסה.
+// מופיע במסך, בהורדה, בשליחה ובהדפסה. בעתיד יהיה אפשר להסיר אותו בתשלום: מספיק ש-watermarkOn תחזיר false.
+const NO_MARK_EMAILS = ['karnunet@gmail.com', 'yanivmalka@gmail.com'];
+function watermarkOn() {
+  const email = typeof Cloud !== 'undefined' ? String(Cloud.user?.email || '').toLowerCase() : '';
+  return !NO_MARK_EMAILS.includes(email);
+}
+function watermarkSvg(d, W, H) {
+  if (!watermarkOn()) return '';
+  const g = typeof safeEdgeOf === 'function' ? safeEdgeOf(d) : 30;
+  // רוחב הסמל: כ-6% מהצד הקצר, בין 4 ל-8 מ"מ
+  const k = n(Math.max(40, Math.min(80, Math.min(W, H) * 0.06)) / 40), w = 40 * k;
+  const x = W - g - w, y = H - g - 36 * k;
+  return `<g class="site-mark" transform="translate(${n(x)} ${n(y)}) scale(${n(k)})" opacity="0.45">` +
+    `<line x1="1" y1="34" x2="39" y2="34" stroke="#e4caa4" stroke-width="2" stroke-linecap="round"/>` +
+    `<circle cx="18" cy="18" r="13.5" fill="none" stroke="#f2b27a" stroke-width="2.2"/>` +
+    `<circle cx="18" cy="18" r="9" fill="#d9822b"/>` +
+    `<circle cx="34.5" cy="5" r="2.6" fill="none" stroke="#b8592a" stroke-width="2.2"/></g>`;
+}
+function sideSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 0, guide = false, sel = -1, tagShapes = false, selShape = null, foldSide = null, handles = false, mark = true } = {}) {
   const { w: W, h: H } = sizeOf(d);
   const b = bleed;
   const r = rounded && !b ? cornerRadius(d) : 0;
@@ -533,8 +570,8 @@ function sideSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 
   for (const layer of layersOf(s)) {
     // העיצוב מצויר תמיד בגודל הכרטיס, בדיוק כמו במסך. עם שוליים לחיתוך הרקע ממשיך אל השוליים,
     // וצורות שיוצאות מהכרטיס ממשיכות לתוכם מעצמן. (פעם העיצוב צויר מחדש בגודל גדול יותר, וזה הזיז אותו ביחס לטקסט.)
-    svg += applyShapeEdits(recolor(rotated(layer, W, H, s), s.seed), layer.id,
-      s.edits && s.edits[layer.id], tagShapes, selShape && selShape.lid === layer.id ? selShape.i : -1);
+    svg += briWrap(s.bri && s.bri[layer.id], applyShapeEdits(recolor(rotated(layer, W, H, s), s.seed), layer.id,
+      s.edits && s.edits[layer.id], tagShapes, selShape && selShape.lid === layer.id ? selShape.i : -1));
   }
   // צורות, קווים מתמונה ואובייקטים גזורים מהתבניות שלי (studio.js). מצוירים מעל התבניות, בצבעי הפלטה.
   if (s.items && typeof itemsSvg === 'function') svg += recolor(itemsSvg(W, H, s, tagShapes), s.seed);
@@ -560,6 +597,7 @@ function sideSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 
     svg = svg.slice(0, end) + pics + svg.slice(end);
   }
   svg += qrSvg(d, s);
+  if (mark) svg += watermarkSvg(d, W, H);
   if (sel >= 0 && s.images && s.images[sel]) {
     const bx = imageBox(s.images[sel]), k = scaleOf(W, H);
     svg += `<rect class="sel-box" ${ft ? `transform="${ft}" ` : ''} x="${n(bx.x)}" y="${n(bx.y)}" width="${n(bx.w)}" height="${n(bx.h)}" fill="none" stroke="#E8741C" ` +

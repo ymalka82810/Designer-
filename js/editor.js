@@ -388,6 +388,33 @@ function tplButton(layer) {
   b.querySelector('.rot-btn').onclick = e => { e.stopPropagation(); rotateLayer(layer.id); };
   return b;
 }
+// בהירות לכל עיצוב שבצד: מחוון מ"כהה יותר" עד "בהיר יותר". בגרירה רק מציירים מחדש, ובשחרור נשמר שינוי אחד
+function briSlider(v, label) {
+  return `<label class="bri-row"><span class="bri-name">${escapeXml(label)}</span>` +
+    `<input type="range" min="${-BRI_MAX * 100}" max="${BRI_MAX * 100}" step="5" value="${Math.round(briOf(v) * 100)}" aria-label="בהירות: ${escapeXml(label)}">` +
+    `<output>${BRI_LABEL(v)}</output></label>`;
+}
+function wireBri(input, set) {
+  const out = input.parentElement.querySelector('output');
+  const apply = () => { const v = briOf(input.value / 100); set(v); out.textContent = BRI_LABEL(v); };
+  input.oninput = () => { apply(); renderStack(); };
+  input.onchange = () => { apply(); changed(); };
+  input.ondblclick = () => { input.value = 0; apply(); changed(); };
+}
+function buildLayerBri() {
+  const box = document.getElementById('layerBri');
+  if (!box || box.contains(document.activeElement)) return;
+  const s = side(), list = layersOf(s);
+  box.hidden = !list.length;
+  if (!list.length) { box.innerHTML = ''; return; }
+  box.innerHTML = '<div class="bri-title">בהירות</div>' + list.map(l => briSlider(s.bri && s.bri[l.id], l.name)).join('');
+  box.querySelectorAll('input').forEach((inp, i) => wireBri(inp, v => {
+    const id = list[i].id, cur = side();
+    cur.bri = cur.bri || {};
+    if (v) cur.bri[id] = v; else delete cur.bri[id];
+    if (!Object.keys(cur.bri).length) delete cur.bri;
+  }));
+}
 let layerRowKey = '';
 function buildLayers() {
   const row = document.getElementById('layerRow');

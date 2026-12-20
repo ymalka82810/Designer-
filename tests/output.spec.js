@@ -178,7 +178,7 @@ test('שוליים של 5 מ"מ, ותיקון אוטומטי שמכניס טקס
   // הכל הוקטן יחד: הטקסטים עצמם לא זזו ולא שונו, רק הצד כולו קיבל הקטנה
   expect(await page.evaluate(() => JSON.stringify(side().fields))).toBe(before);
   expect(await page.evaluate(() => side().fit)).toBeLessThan(1);
-  await expect(page.locator('#card svg g[transform*="scale"]')).toHaveCount(1);
+  await expect(page.locator('#card svg g[transform*="scale"]:not(.site-mark)')).toHaveCount(1);
   expect(await page.evaluate(() => fieldKeys(side()).some(k => textOutOfSafe(state, side(), k)))).toBe(false);
   // אפשר לבטל
   await page.click('#undo');
@@ -200,5 +200,29 @@ test('עם שוליים לחיתוך ההדפסה זהה למסך בתוך קו 
     return sum / da.length;
   });
   expect(diff).toBeLessThan(2);
+  expect(errors).toEqual([]);
+});
+
+test('הדפסה של טווח כרטיסים: מכרטיס עד כרטיס', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => { for (let i = 0; i < 4; i++) state.cards.push(structuredClone(state.cards[0])); changed(); });
+  await page.evaluate(() => { state.printScope = 'range'; state.printFrom = 4; state.printTo = 2; changed(); });
+  expect(await page.evaluate(() => [printRange(), printCards().length, srcPrintCards().length])).toEqual([[2, 4], 3, 3]);
+  expect(errors).toEqual([]);
+});
+
+test('בהירות ולוגו: מסנן בהירות לעיצוב, והלוגו בתוך האזור הבטוח', async ({ page }) => {
+  const errors = await open(page);
+  const r = await page.evaluate(() => {
+    const s = side();
+    if (!s.layers.length) s.layers.push(LAYERS[0].id);
+    s.bri = { [s.layers[0]]: 0.3 };
+    const svg = cardSvg(state, s, {});
+    const { w: W, h: H } = sizeOf(state);
+    const g = safeEdgeOf(state);
+    const m = /class="site-mark" transform="translate\(([\d.]+) ([\d.]+)\) scale\(([\d.]+)\)/.exec(svg);
+    return { bri: svg.includes('filter="url(#bri30)"'), inside: !!m && +m[1] + 40 * m[3] <= W - g + 0.5 && +m[2] + 36 * m[3] <= H - g + 0.5 && +m[1] >= g };
+  });
+  expect(r).toEqual({ bri: true, inside: true });
   expect(errors).toEqual([]);
 });

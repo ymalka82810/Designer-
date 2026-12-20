@@ -12,13 +12,13 @@ const bleedOf = d => bleedMm(d) * 10;
 // האזור הבטוח לטקסט: 5 מ"מ מקו החיתוך תמיד (ולא פחות מהשוליים לחיתוך)
 const SAFE_EDGE_MM = 5;
 const safeEdgeOf = d => Math.max(SAFE_EDGE_MM * 10, bleedOf(d));
-async function sideCanvas(d, s, scale = 3, bleed = bleedOf(d), round = true, deg = 0) {
+async function sideCanvas(d, s, scale = 3, bleed = bleedOf(d), round = true, deg = 0, mark = true) {
   if (s.panels) return panelsCanvas(d, s, scale, bleed, round, deg);
   await fontsReady([d]);
   const { w: W, h: H } = sizeOf(d);
   const b = bleed;
   const img = new Image();
-  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(cardSvg(d, s, { withText: false, rounded: false, bleed: b }));
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(cardSvg(d, s, { withText: false, rounded: false, bleed: b, mark }));
   await img.decode();
   const canvas = document.createElement('canvas');
   canvas.width = Math.round((W + 2 * b) * scale);
@@ -68,7 +68,7 @@ function foilMaskSvg(d, s, kind, b) {
     if (v === 'none' || v === 'transparent') return m;
     const k = /url\(#fx\d+-(\w+)\)/.exec(v);
     return `${a}="${k && k[1] === kind ? '#000000' : '#FFFFFF'}"`;
-  }).replace(/<image /g, '<image filter="url(#foilWhite)" ');
+  }).replace(/ filter="url\(#bri\w+\)"/g, '').replace(/<image /g, '<image filter="url(#foilWhite)" ');
   const at = svg.indexOf('>', svg.indexOf('<svg')) + 1;
   return svg.slice(0, at) + '<defs><filter id="foilWhite"><feFlood flood-color="#FFFFFF"/><feComposite in2="SourceAlpha" operator="in"/></filter></defs>' + svg.slice(at);
 }
@@ -95,7 +95,7 @@ async function foilCanvas(d, s, scale = 3, bleed = bleedOf(d), kind = 'gold') {
   ctx.direction = 'rtl';
   for (const key of fieldKeys(s)) {
     const st = fieldStyle(d, s, key);
-    const on = (kind === 'gold' && foilOn(d, s, key)) || fxKind(st.color) === kind;
+    const on = (kind === foilMetal(d) && foilOn(d, s, key)) || fxKind(st.color) === kind;
     ctx.fillStyle = on ? '#000000' : '#FFFFFF';
     ctx.textAlign = st.align;
     ctx.font = cssFont(st.font, st.size);
@@ -111,7 +111,7 @@ async function foilCanvas(d, s, scale = 3, bleed = bleedOf(d), kind = 'gold') {
 function foilKinds(d, s) {
   if (s.panels) return [];
   const kinds = new Set();
-  if (d.foil && fieldKeys(s).some(k => foilOn(d, s, k) && s.fields[k].text.trim())) kinds.add('gold');
+  if (d.foil && fieldKeys(s).some(k => foilOn(d, s, k) && s.fields[k].text.trim())) kinds.add(foilMetal(d));
   const svg = cardSvg(d, s, { rounded: false });
   for (const m of svg.matchAll(/url\(#fx\d+-(\w+)\)/g)) if (FOIL_KINDS[m[1]]) kinds.add(m[1]);
   for (const k of fieldKeys(s)) { const fk = fxKind(fieldStyle(d, s, k).color); if (fk && s.fields[k].text.trim()) kinds.add(fk); }
@@ -357,10 +357,24 @@ function grayCanvas(canvas) {
 
 // מה מדפיסים וכמה פעמים: הכרטיס שמוצג או כל הסדרה, ומספר עותקים. בלי מספר שנבחר, כרטיס יחיד ממלא את הדף.
 const MAX_COPIES = 200;
-function printScope() { return state.cards.length > 1 && state.printScope === 'card' ? 'card' : 'all'; }
-function printCards() { const D = out(); return printScope() === 'card' ? [D.cards[Math.min(cardIdx, D.cards.length - 1)]] : D.cards; }
+// היקף: 'card' (הכרטיס שמוצג), 'all' (כל הסדרה) או 'range' (מכרטיס printFrom עד printTo, ממוספרים מ-1)
+function printScope() { return state.cards.length > 1 && ['card', 'range'].includes(state.printScope) ? state.printScope : 'all'; }
+function printRange() {
+  const n = state.cards.length;
+  const clamp = v => Math.max(1, Math.min(n, Math.round(v) || 1));
+  let a = clamp(state.printFrom || 1), b = clamp(state.printTo || n);
+  if (a > b) [a, b] = [b, a];
+  return [a, b];
+}
+function scopeOf(list) {
+  const sc = printScope();
+  if (sc === 'card') return [list[Math.min(cardIdx, list.length - 1)]];
+  if (sc === 'range') { const [a, b] = printRange(); return list.slice(a - 1, b); }
+  return list;
+}
+function printCards() { return scopeOf(out().cards); }
 // הכרטיסים עצמם (לא הדף הפתוח של כרטיס מתקפל), לבדיקות לפני הדפסה
-function srcPrintCards() { return printScope() === 'card' ? [curCard()] : state.cards; }
+function srcPrintCards() { return scopeOf(state.cards); }
 // כמה פעמים מדפיסים את הרשימה: המספר שנבחר, או (כרטיס יחיד בדף עם כמה כרטיסים) כמה שנכנסים בדף
 function printCopies(mode = state.printMode) {
   if (state.printCopies) return Math.min(MAX_COPIES, state.printCopies);
@@ -371,9 +385,30 @@ function buildPrintAmount() {
   const n = state.cards.length;
   document.getElementById('printScopeBox').hidden = n < 2;
   const scope = printScope();
+  const [ra, rb] = printRange();
   dropdown(document.getElementById('printScope'), [ddOpt('card', `רק כרטיס ${cardIdx + 1}`, 'הכרטיס שמוצג עכשיו', '', { cls: 'scope-opt' }),
-    ddOpt('all', `כל ${n} הכרטיסים`, 'כל הסדרה', '', { cls: 'scope-opt' })], scope,
-    v => { state.printScope = v; touch(); buildPrintLayout(); renderSeries(); });
+    ddOpt('all', `כל ${n} הכרטיסים`, 'כל הסדרה', '', { cls: 'scope-opt' }),
+    ddOpt('range', scope === 'range' ? `כרטיסים ${ra} עד ${rb}` : 'טווח כרטיסים', 'מכרטיס מסוים עד כרטיס מסוים', '', { cls: 'scope-opt' })], scope,
+    v => {
+      state.printScope = v;
+      if (v === 'range' && !state.printFrom) { state.printFrom = 1; state.printTo = n; }
+      touch(); buildPrintLayout(); renderSeries();
+    });
+  // טווח: שני מספרים, מכרטיס ועד כרטיס
+  const rg = document.getElementById('printRange');
+  rg.hidden = scope !== 'range';
+  if (scope === 'range') {
+    rg.innerHTML = `<span>מכרטיס</span><input id="rangeFrom" class="count-input" type="number" inputmode="numeric" min="1" max="${n}" value="${ra}" aria-label="מכרטיס">` +
+      `<span>עד כרטיס</span><input id="rangeTo" class="count-input" type="number" inputmode="numeric" min="1" max="${n}" value="${rb}" aria-label="עד כרטיס">`;
+    const setR = () => {
+      state.printFrom = Number(rg.querySelector('#rangeFrom').value);
+      state.printTo = Number(rg.querySelector('#rangeTo').value);
+      const [a, b] = printRange();
+      state.printFrom = a; state.printTo = b;
+      touch(); buildPrintLayout(); renderSeries();
+    };
+    rg.querySelectorAll('input').forEach(i => { i.onchange = setR; i.onfocus = () => i.select(); });
+  }
   const c = printCopies();
   document.getElementById('printCopies').innerHTML =
     `<button class="round-btn copies-btn" data-d="-1" aria-label="פחות עותקים"${c <= 1 ? ' disabled' : ''}>−</button>` +
@@ -389,7 +424,7 @@ function buildPrintAmount() {
   const pages = printPlan().length;
   const per = printCards().length * c;
   document.getElementById('printSummary').textContent =
-    `יודפסו ${per} ${per === 1 ? 'כרטיס' : 'כרטיסים'} על ${pages} ${pages === 1 ? 'דף' : 'דפים'}${printGray() ? ', בשחור-לבן' : ''}. כפתור "קובץ PDF" יוצר קובץ מוכן עם הכל.`;
+    `יודפסו ${per} ${per === 1 ? 'כרטיס' : 'כרטיסים'} על ${pages} ${pages === 1 ? 'דף' : 'דפים'}${printGray() ? ', בשחור-לבן' : ''}.`;
 }
 
 // ---------- הדפסה: תכנון הדפים ----------
@@ -397,7 +432,8 @@ function buildPrintAmount() {
 function printPlan(mode = state.printMode, forShare = false) {
   // שליחה: הכרטיס כמו שרואים אותו (גם מתקפל: שער, בפנים, גב). הדפסה: הדף הפתוח
   const D = forShare ? state : out();
-  const bm = bleedOf(D) / 10;
+  // לשליחה ולקובץ PDF דיגיטלי: הכרטיס בגודל האמיתי, בלי שוליים לחיתוך
+  const bm = forShare ? 0 : bleedOf(D) / 10;
   // לשליחה: כל הסדרה פעם אחת. להדפסה: לפי "מה להדפיס" ו"כמה עותקים"
   const cards = forShare ? D.cards : printCards();
   const copies = forShare ? 1 : printCopies(mode);
@@ -626,7 +662,7 @@ function shopPlan() {
   for (const c of printCards()) for (const key of sidesOf(D, c)) {
     const s = c.sides[key];
     pages.push({ w: pw, h: ph, items: [{ s, x: SHOP_MARGIN, y: SHOP_MARGIN, w, h, deg: 0, bleed: bm, round: false }], marks: shopMarks(pw, ph, bm) });
-    // הטבעת זהב: אחרי הצד בא עמוד באותו גודל עם שכבת הזהב בלבד
+    // הטבעה מתכתית: אחרי הצד בא עמוד באותו גודל לכל מתכת, עם שכבת ההטבעה בלבד
     for (const kind of foilKinds(D, s))
       pages.push({ w: pw, h: ph, foil: kind, items: [{ s, x: SHOP_MARGIN, y: SHOP_MARGIN, w, h, deg: 0, bleed: bm, round: false, foil: kind }], marks: shopMarks(pw, ph, bm) });
   }
@@ -772,10 +808,19 @@ async function cardImageFiles(c, idx) {
   }
   return files;
 }
+// "קובץ PDF" (בשליחה ושיתוף): כל כרטיס בעמוד משלו, בגודל האמיתי ובפינות של העיצוב, בלי סימני חיתוך.
+// לשליחה במייל, להעברה או לשמירה. זה שונה מ"הדפסה", שמסדרת כמה כרטיסים על דף A4 לחיתוך.
+async function downloadCardsPdf() {
+  const [file] = await seriesPdfFile();
+  checkCancel();
+  saveFile(file, `cards-${state.size}-${Date.now() % 100000}.pdf`);
+  toast(state.cards.length > 1 ? `קובץ ה-PDF ירד: כל כרטיס בעמוד משלו, בגודל האמיתי` : 'קובץ ה-PDF ירד, בגודל האמיתי של הכרטיס', 5000);
+}
 async function seriesPdfFile() {
   const pages = printPlan('single', true);
   await printImages(pages);
   const pdf = await makePdf(pages);
+  checkCancel();
   const name = `cards-${state.cards.length}.pdf`;
   return [new File([pdf], name, { type: 'application/pdf' })];
 }

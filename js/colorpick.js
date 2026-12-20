@@ -159,7 +159,7 @@ function openColorPicker(opts) {
   cpEl.innerHTML = `<div class="cp-box" role="dialog" aria-modal="true" aria-label="${escapeXml(opts.title || 'בחירת צבע')}">
     <div class="cp-head"><b>${escapeXml(opts.title || 'בחירת צבע')}</b><button class="lp-close cp-close" aria-label="סגירה" title="סגירה">✕</button></div>
     ${opts.hint ? `<p class="cp-hint">${escapeXml(opts.hint)}</p>` : ''}
-    <div class="cp-tabs"><button class="chip cp-tab" data-t="grid">צבעים</button><button class="chip cp-tab" data-t="all">כל הצבעים</button><button class="chip cp-tab" data-t="fx">✨ מיוחדים</button><button class="chip cp-tab" data-t="exact">צבע מדויק</button></div>
+    <div class="cp-tabs"><button class="chip cp-tab" data-t="grid">צבעים</button><button class="chip cp-tab" data-t="all">כל הצבעים</button><button class="chip cp-tab" data-t="fx">מיוחדים</button><button class="chip cp-tab" data-t="exact">צבע מדויק</button></div>
     <div class="cp-body"></div>
     <div class="cp-foot">
       <div class="cp-cmp" title="למעלה: הצבע החדש. למטה: הצבע הנוכחי"><i class="cp-new"></i><i class="cp-cur" style="background:${cssFill(cur)}"></i></div>
@@ -193,10 +193,13 @@ function openColorPicker(opts) {
       body.innerHTML = `<div class="hint-small">לוחצים על צבע. אפשר לדייק אחר כך ב"צבע מדויק"</div>
         <div class="cp-spec">${spectrumColors().map(r => r.map(c => sw(c, ' cp-cell')).join('')).join('')}</div>`;
     } else if (tab === 'fx') {
-      const group = (title, test) => `<div class="hint-small">${title}</div><div class="cp-fx">${Object.keys(FX).filter(k => test(FX[k]))
-        .map(k => sw('fx:' + k, ' cp-fxsw', `<span>${escapeXml(FX[k].name)}</span>`)).join('')}</div>`;
+      // ריבוע הצבע למעלה והשם מתחתיו, כך שהשם לא עולה על הצבע
+      const fxItem = c => `<button class="cp-sw cp-fxsw${c === chosen ? ' on' : ''}" data-c="${c}" title="${escapeXml(fxName(c))}" aria-label="${escapeXml(fxName(c))}">` +
+        `<i style="background:${cssFill(c)}"></i><span>${escapeXml(fxName(c))}</span></button>`;
+      const group = (title, test) => `<div class="cp-fx-head">${title}</div><div class="cp-fx">${Object.keys(FX).filter(k => test(FX[k]))
+        .map(k => fxItem('fx:' + k)).join('')}</div>`;
       body.innerHTML = group('מתכות', f => f.metal) + group('נצנצים', f => f.glitter) + group('מעברי צבעים', f => !f.metal && !f.glitter) +
-        '<p class="hint-small cp-fx-note">בהדפסה בבית מתכות יוצאות כמעבר צבע מודפס, לא מבריק. בקובץ לבית דפוס זהב, זהב ורוד, כסף ונחושת מקבלים כל אחד עמוד "שכבת הטבעה" משלו, ובית הדפוס מטביע מהם מתכת מבריקה אמיתית (צריך לבקש מהם הטבעה). נצנצים ומעברי צבע מודפסים רגיל.</p>';
+        '<p class="hint-small cp-fx-note">מתכות מוטבעות בבית דפוס כמתכת מבריקה אמיתית. בהדפסה בבית הן יוצאות כמעבר צבע.</p>';
     } else {
       const hsl0 = hexHsl(fxBase(chosen));
       body.innerHTML = `<div class="cp-exact">

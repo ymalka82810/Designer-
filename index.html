@@ -11,8 +11,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="כרטיסים">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=20261220031001">
-  <link rel="stylesheet" href="studio.css?v=20261220031001">
+  <link rel="stylesheet" href="style.css?v=20261220174501">
+  <link rel="stylesheet" href="studio.css?v=20261220174501">
   <!-- ספריית Firebase גדולה: מתחילים להוריד אותה מיד, במקביל לשאר הדף -->
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
 </head>
@@ -67,7 +67,7 @@
         <div id="kindPicker"></div>
         <div id="eventSetBox" class="event-set" hidden>
           <div class="label-line">סט לאירוע</div>
-          <p class="hint-small">כרטיסים נלווים באותו עיצוב ובאותם צבעים כמו ההזמנה: כרטיסי ישיבה, מספרי שולחן, תפריט ותודה.</p>
+          <p class="hint-small tip" data-tip="eventset">כרטיסים נלווים באותו עיצוב ובאותם צבעים כמו ההזמנה: כרטיסי ישיבה, מספרי שולחן, תפריט ותודה.</p>
           <button id="eventSetBtn" class="btn btn-light btn-big-light">✦ יצירת סט תואם</button>
         </div>
         <div class="label-line">גודל</div>
@@ -83,9 +83,11 @@
       </div>
 
       <div class="step" data-step="design">
-        <p class="hint-small">לחיצה מוסיפה או מסירה עיצוב, ⟳ מסובב. גוללים הצידה לעוד עיצובים.</p>
+        <div class="label-line">עיצובים</div>
+        <p class="hint-small tip" data-tip="layers">לחיצה מוסיפה או מסירה עיצוב, ⟳ מסובב. גוללים הצידה לעוד עיצובים.</p>
         <!-- כל העיצובים בשורה אחת שגוללים לצדדים -->
         <div id="layerRow" class="layer-row"></div>
+        <div id="layerBri" class="bri-box" hidden></div>
         <!-- מופיע רק כשהצד ריק -->
         <button id="suggestBtn" class="btn btn-surprise design-suggest" hidden>✦ ליצור עבורך עיצוב?</button>
         <div class="label-line">התמונות והציורים שלי</div>
@@ -112,12 +114,13 @@
       </div>
 
       <div class="step" data-step="text">
-        <p class="hint-small">אפשר גם ללחוץ על טקסט בכרטיס כדי לערוך אותו, ולגרור אותו כדי להזיז.</p>
         <div id="quickFill" hidden></div>
         <div id="readyBox">
           <div class="label-line">ברכות מוכנות</div>
           <div id="readyTexts"></div>
         </div>
+        <div class="label-line">תיבות הטקסט</div>
+        <p class="hint-small tip" data-tip="fields">אפשר גם ללחוץ על טקסט בכרטיס כדי לערוך אותו, ולגרור אותו כדי להזיז.</p>
         <div id="fields"></div>
         <div class="chips add-fields" id="addFields">
           <button class="chip" data-t="title">＋ כותרת</button>
@@ -126,13 +129,13 @@
         <!-- מופיע רק בסוגים שבהם יש טעם לכרטיס לכל שם (הזמנה, כרטיס ישיבה, תודה), או כשבחרו "כרטיס לכל שם" במסך הפתיחה -->
         <div id="nameListBox">
           <div class="label-line">כרטיס לכל שם</div>
-          <p class="hint-small">מדביקים רשימת שמות, ומקבלים סדרה עם שם אחר בכל כרטיס.</p>
+          <p class="hint-small tip" data-tip="namelist">מדביקים רשימת שמות, ומקבלים סדרה עם שם אחר בכל כרטיס.</p>
           <button id="fromList" class="btn btn-light btn-big-light">☰ סדרה מרשימת שמות</button>
         </div>
         <div class="label-line" hidden>באיזה חלק של הדף</div>
         <div id="panelBtns" hidden></div>
         <div class="label-line">מיקום ויישור של כל הטקסט</div>
-        <p class="hint-small">כל תיבה אפשר ליישר לחוד בכפתורים שליד השם שלה למעלה.</p>
+        <p class="hint-small tip" data-tip="align">כל תיבה אפשר ליישר לחוד בכפתורים שליד השם שלה למעלה.</p>
         <div id="alignBtns" class="align-box"></div>
         <div class="label-line">צבע הטקסט</div>
         <div id="colors" class="colors"></div>
@@ -146,15 +149,13 @@
         </div>
         <!-- שלוש קבוצות: מה שנבחר באשף ("איך הכרטיס יגיע ליעד") עולה ראשון (output.js, orderOutGroups) -->
         <div class="out-group" data-out="digital">
-        <div class="label-line">שליחה</div>
-        <div class="actions">
+        <div class="label-line">שליחה ושיתוף</div>
+        <p class="hint-small tip" data-tip="share">"שליחה בוואטסאפ" שולחת עותק מוכן של הכרטיס (תמונה, או סדרה כקובץ PDF). "שיתוף העיצוב" מזמין בני משפחה או חברים לצפות, להגיב או לערוך את העיצוב יחד איתכם. "הורדה" שומרת את הכרטיסים כתמונות, ו"קובץ PDF" שומר כל כרטיס בעמוד משלו, בגודל האמיתי, לשליחה במייל או לשמירה.</p>
+        <div class="share-grid">
           <button id="share" class="btn btn-main btn-share">שליחה בוואטסאפ</button>
-          <button id="download" class="btn btn-light btn-big-light">הורדה</button>
-        </div>
-        <div class="share-line">
-          <div class="label-line">שיתוף עם אנשים</div>
-          <p class="hint-small">מזמינים בני משפחה או חברים לצפות, להגיב או לערוך יחד.</p>
           <button id="shareDesign" class="btn btn-light btn-big-light btn-people">שיתוף העיצוב</button>
+          <button id="download" class="btn btn-light btn-big-light">הורדה כתמונה</button>
+          <button id="pdfBtn" class="btn btn-light btn-big-light">קובץ PDF</button>
         </div>
         </div>
         <div class="out-group" data-out="home">
@@ -162,6 +163,7 @@
         <div id="printScopeBox">
           <div class="hint-small">מה להדפיס</div>
           <div id="printScope"></div>
+        <div id="printRange" class="print-range" hidden></div>
         </div>
         <div class="hint-small">כמה עותקים</div>
         <div id="printCopies" class="copies-row"></div>
@@ -172,17 +174,15 @@
         <p id="printSummary" class="hint-small print-summary"></p>
         <div class="label-line">שוליים לחיתוך</div>
         <div id="bleedBox"></div>
-        <div class="actions">
-          <button id="print" class="btn btn-main">הדפסה</button>
-          <button id="pdfBtn" class="btn btn-light btn-big-light">קובץ PDF</button>
-        </div>
+        <button id="print" class="btn btn-main btn-wide">הדפסה</button>
         <p id="outputHint" class="hint-small"></p>
         </div>
         <div class="out-group" data-out="shop">
         <div class="label-line">לבית דפוס</div>
-        <p class="hint-small">קובץ PDF כמו שבתי דפוס מבקשים: כרטיס בכל עמוד (פנים ואחריו גב), עם גלישת צבע של 5 מ"מ מכל צד (או מה שנבחר למעלה) וסימני חיתוך מסביב, פינות ישרות. את מספר העותקים אומרים לבית הדפוס.</p>
-        <div class="hint-small">הטבעת זהב</div>
-        <div id="foilBox"></div>
+        <p class="hint-small tip" data-tip="shop">קובץ PDF כמו שבתי דפוס מבקשים: כרטיס בכל עמוד (פנים ואחריו גב), עם גלישת צבע של 5 מ"מ מכל צד (או מה שנבחר למעלה) וסימני חיתוך מסביב, פינות ישרות. את מספר העותקים אומרים לבית הדפוס.</p>
+        <div class="label-line">הטבעה מתכתית</div>
+        <p class="hint-small tip" data-tip="foil">טקסט שבית הדפוס מטביע בנייר מתכתי מבריק: זהב, כסף, זהב ורוד או נחושת. בוחרים מה מוטבע ובאיזו מתכת. גם צורות וטקסט שצבועים בצבע מתכת (בבחירת הצבע, בלשונית "מיוחדים") מוטבעים, כל מתכת בשכבה משלה.</p>
+        <div class="foil-row"><div id="foilBox"></div><div id="foilMetalBox"></div></div>
         <div class="hint-small foil-hint" id="foilHint" hidden></div>
         <ul id="printChecks" class="print-checks" aria-label="בדיקה לפני הדפסה"></ul>
         <button id="shopPdf" class="btn btn-light btn-big-light">קובץ לבית דפוס</button>
@@ -354,7 +354,7 @@
           <div class="ld-feat"><span class="ld-ic ld-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="10" r="5"/><circle cx="15.5" cy="15" r="4.5"/></svg></span><b>עיצובים מוכנים</b><span>עיגולים, קשתות, קווים, פרחים ומסגרות חגיגיות. אפשר לשלב כמה יחד ולסובב כל אחד.</span></div>
           <div class="ld-feat"><span class="ld-ic ld-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></span><b>"ליצור עבורך עיצוב?"</b><span>לחיצה אחת, והאתר מרכיב עיצוב, טקסטורה וגופנים שמתאימים זה לזה. לא אהבתם? "הצעה אחרת".</span></div>
           <div class="ld-feat"><span class="ld-ic ld-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="9" cy="9" r="1.6"/><circle cx="14.5" cy="8.5" r="1.6"/><circle cx="16" cy="13.5" r="1.6"/><path d="M11 20c-1.5-2 0-4 2-3.5"/></svg></span><b>ערכות צבעים</b><span>תשע ערכות, מחום-כתום ועד כחול וזהב, וערבוב צבעים בלחיצה.</span></div>
-          <div class="ld-feat"><span class="ld-ic ld-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18h14M7 18l1.5-9 3.5 3.5L15.5 9 17 18"/><circle cx="8.5" cy="6.5" r="1"/><circle cx="15.5" cy="6.5" r="1"/></svg></span><b>הטבעת זהב</b><span>כותרת או כל הטקסט בזהב, לכרטיסים חגיגיים במיוחד.</span></div>
+          <div class="ld-feat"><span class="ld-ic ld-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18h14M7 18l1.5-9 3.5 3.5L15.5 9 17 18"/><circle cx="8.5" cy="6.5" r="1"/><circle cx="15.5" cy="6.5" r="1"/></svg></span><b>הטבעה מתכתית</b><span>כותרת או כל הטקסט בזהב, כסף, זהב ורוד או נחושת, לכרטיסים חגיגיים במיוחד.</span></div>
           <div class="ld-feat"><span class="ld-ic ld-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="2"/><path d="M4 17l5-4 4 3 3-2 4 3"/></svg></span><b>תמונות והסרת רקע חכמה</b><span>מעלים תמונה או ציור, והאתר מסיר את הרקע בעצמו. הכל קורה במכשיר שלכם.</span></div>
           <div class="ld-feat"><span class="ld-ic ld-svg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h9l3 3v13H6z"/><path d="M9 10h6M9 13.5h6M9 17h4"/></svg></span><b>ברכות מוכנות</b><span>לחגים, ליום הולדת, לחתונה ולבר מצווה, ועוד שישה גופנים עבריים יפים.</span></div>
         </div>
@@ -517,26 +517,26 @@
       });
     })();
   </script>
-  <script src="firebase-config.js?v=20261220031001"></script>
-  <script src="cloud.js?v=20261220031001"></script>
-  <script src="fonts.js?v=20261220031001"></script>
-  <script src="templates.js?v=20261220031001"></script>
-  <script src="js/fold.js?v=20261220031001"></script>
-  <script src="js/card-tools.js?v=20261220031001"></script>
-  <script src="js/model.js?v=20261220031001"></script>
-  <script src="js/workspace.js?v=20261220031001"></script>
-  <script src="js/editor.js?v=20261220031001"></script>
-  <script src="js/output.js?v=20261220031001"></script>
-  <script src="js/settings.js?v=20261220031001"></script>
-  <script src="js/colorpick.js?v=20261220031001"></script>
-  <script src="js/media.js?v=20261220031001"></script>
-  <script src="js/ui.js?v=20261220031001"></script>
-  <script src="js/account.js?v=20261220031001"></script>
-  <script src="js/versions.js?v=20261220031001"></script>
-  <script src="js/preview3d.js?v=20261220031001"></script>
-  <script src="js/wizard.js?v=20261220031001"></script>
-  <script src="js/main.js?v=20261220031001"></script>
-  <script src="js/bgremove.js?v=20261220031001"></script>
-  <script src="studio.js?v=20261220031001"></script>
+  <script src="firebase-config.js?v=20261220174501"></script>
+  <script src="cloud.js?v=20261220174501"></script>
+  <script src="fonts.js?v=20261220174501"></script>
+  <script src="templates.js?v=20261220174501"></script>
+  <script src="js/fold.js?v=20261220174501"></script>
+  <script src="js/card-tools.js?v=20261220174501"></script>
+  <script src="js/model.js?v=20261220174501"></script>
+  <script src="js/workspace.js?v=20261220174501"></script>
+  <script src="js/editor.js?v=20261220174501"></script>
+  <script src="js/output.js?v=20261220174501"></script>
+  <script src="js/settings.js?v=20261220174501"></script>
+  <script src="js/colorpick.js?v=20261220174501"></script>
+  <script src="js/media.js?v=20261220174501"></script>
+  <script src="js/ui.js?v=20261220174501"></script>
+  <script src="js/account.js?v=20261220174501"></script>
+  <script src="js/versions.js?v=20261220174501"></script>
+  <script src="js/preview3d.js?v=20261220174501"></script>
+  <script src="js/wizard.js?v=20261220174501"></script>
+  <script src="js/main.js?v=20261220174501"></script>
+  <script src="js/bgremove.js?v=20261220174501"></script>
+  <script src="studio.js?v=20261220174501"></script>
 </body>
 </html>

@@ -21,6 +21,7 @@ async function init() {
   setupScrollPadding();
   setupBgMotion();
   setupWorkspace();
+  setupTips();
 
   document.querySelectorAll('.step-tab').forEach(b => (b.onclick = () => showStep(b.dataset.step)));
   document.getElementById('undo').onclick = undo;
@@ -62,7 +63,7 @@ async function init() {
   setupStackSwipe();
   document.getElementById('download').onclick = () => runJob('מכין להורדה', downloadAll);
   document.getElementById('print').onclick = () => startPrint();
-  document.getElementById('pdfBtn').onclick = () => runJob('מכין קובץ PDF', () => downloadPdf());
+  document.getElementById('pdfBtn').onclick = () => runJob('מכין קובץ PDF', () => downloadCardsPdf());
   document.getElementById('shopPdf').onclick = () => runJob('מכין קובץ לבית דפוס', () => downloadShopPdf());
   document.getElementById('designName').oninput = e => { state.name = e.target.value; touch(); };
   document.getElementById('addCard').onclick = addCard;
