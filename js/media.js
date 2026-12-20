@@ -124,8 +124,9 @@ function buildItemTools() {
       <button class="chip" data-a="bg">הסרת רקע</button>
       <button class="chip" data-a="tpl">הפיכה לתבנית</button>
       <button class="chip chip-danger" data-a="remove">הסרה</button>
-    </div>`;
+    </div>${briSlider(list[selImg].bri, 'בהירות')}`;
   hscroll(box.querySelector('.it-row'));
+  wireBri(box.querySelector('.bri-row input'), v => { const im = sideImages()[selImg]; if (!im) return; if (v) im.bri = v; else delete im.bri; });
   box.querySelectorAll('[data-a]').forEach(b => (b.onclick = () => imageAction(b.dataset.a)));
 }
 
@@ -164,8 +165,8 @@ function imagesSvg(s) {
     const src = imageUrl(im.id);
     if (!src) return;
     const h = im.w / im.ar;
-    out += `<image data-im="${i}" href="${src}" x="${n(im.x - im.w / 2)}" y="${n(im.y - h / 2)}" width="${n(im.w)}" height="${n(h)}" preserveAspectRatio="none"` +
-      (im.rot ? ` transform="rotate(${im.rot} ${n(im.x)} ${n(im.y)})"` : '') + '/>';
+    out += briWrap(im.bri, `<image data-im="${i}" href="${src}" x="${n(im.x - im.w / 2)}" y="${n(im.y - h / 2)}" width="${n(im.w)}" height="${n(h)}" preserveAspectRatio="none"` +
+      (im.rot ? ` transform="rotate(${im.rot} ${n(im.x)} ${n(im.y)})"` : '') + '/>');
   });
   return out;
 }

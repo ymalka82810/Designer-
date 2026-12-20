@@ -26,6 +26,7 @@ const SHAPE_KINDS = {
 };
 const SW_STEPS = [[3, 'דק'], [6, 'רגיל'], [11, 'עבה'], [18, 'עבה מאוד']];
 const OPACITY_STEPS = [[1, 'מלא'], [0.7, 'חצי שקוף'], [0.4, 'שקוף']];
+const BRI_STEPS = [[-0.4, 'כהה מאוד'], [-0.2, 'כהה'], [0, 'רגיל'], [0.25, 'בהיר'], [0.5, 'בהיר מאוד']];
 
 // ---------- ציור הפריטים ----------
 function itemGeom(W, H, it) {
@@ -122,7 +123,7 @@ function itemSvg(W, H, it, tag) {
   if (!inner && !tag) return '';
   if (tag) { const hh = Math.max(g.h, 30 * k); inner = `<rect x="${n(-g.w / 2)}" y="${n(-hh / 2)}" width="${n(g.w)}" height="${n(hh)}" fill="transparent"/>` + inner; }
   const tr = `translate(${n(g.cx)} ${n(g.cy)})` + (it.rot ? ` rotate(${n(it.rot)})` : '') + (it.fx ? ' scale(-1 1)' : '');
-  return `<g${tag ? ` data-item="${it.id}"` : ''} transform="${tr}"${it.o != null && it.o < 1 ? ` opacity="${it.o}"` : ''}>${inner}</g>`;
+  return `<g${tag ? ` data-item="${it.id}"` : ''} transform="${tr}"${it.o != null && it.o < 1 ? ` opacity="${it.o}"` : ''}>${briWrap(it.bri, inner)}</g>`;
 }
 function itemsSvg(W, H, s, tag) {
   let out = '';
@@ -882,6 +883,7 @@ function renderPanel() {
       if (!sk.solid) html += `<div class="label-line">עובי הקו</div>` + chipRow('data-sw', SW_STEPS.reduce((b, s) => Math.abs(s[0] - (it.sw || 6)) < Math.abs(b - (it.sw || 6)) ? s[0] : b, 6), SW_STEPS);
     }
     html += `<div class="label-line">שקיפות</div>` + chipRow('data-o', it.o ?? 1, OPACITY_STEPS);
+    html += `<div class="label-line">בהירות</div>` + chipRow('data-bri', BRI_STEPS.reduce((b, s) => Math.abs(s[0] - briOf(it.bri)) < Math.abs(b - briOf(it.bri)) ? s[0] : b, 0), BRI_STEPS);
     html += `<div class="label-line">סידור</div><div class="st-actions">
       <button class="btn btn-small btn-light" data-ia="dup">שכפול</button>
       <button class="btn btn-small btn-light" data-ia="up">קדימה</button>
@@ -942,6 +944,7 @@ function wirePanel(panel) {
     on('[data-f]', b => sdChange(() => { it.f = b.dataset.f; if (it.f === 'none') delete it.f; }));
     on('[data-sw]', b => sdChange(() => (it.sw = Number(b.dataset.sw))));
     on('[data-o]', b => sdChange(() => { const o = Number(b.dataset.o); if (o >= 1) delete it.o; else it.o = o; }));
+    on('[data-bri]', b => sdChange(() => { const v = briOf(b.dataset.bri); if (!v) delete it.bri; else it.bri = v; }));
   }
   on('[data-bc]', b => sdChange(() => { const e = d.edits[studio.sel.i] = d.edits[studio.sel.i] || {}; e.c = b.dataset.bc; }));
   on('[data-a=resetShape]', () => sdChange(() => delete d.edits[studio.sel.i]));

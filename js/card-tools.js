@@ -419,18 +419,28 @@ function openEventSet() {
   };
 }
 
-// ---------- הטבעת זהב ----------
+// ---------- הטבעה מתכתית ----------
 function buildFoil() {
   const box = document.getElementById('foilBox');
   if (!box) return;
   const cur = state.foil || null;
   // תפריט נפתח, כמו בחירת הגודל
-  dropdown(box, FOILS.map(([id, l]) => ddOpt(id || '', l, '', '', { attrs: ` data-foil="${id || ''}"` })), cur || '', v => {
+  dropdown(box, FOILS.map(([id, l]) => ddOpt(id || '', id ? l : 'בלי הטבעה', '', '', { attrs: ` data-foil="${id || ''}"` })), cur || '', v => {
     if (v) state.foil = v; else delete state.foil;
     changed();
   });
-  // הסבר על שכבות ההטבעה: כשיש הטבעת זהב, או צבע מתכת (זהב, כסף...) מהצבעים המיוחדים
-  const metals = metalsIn(state), kinds = [...new Set([...(cur ? ['gold'] : []), ...metals])];
+  // באיזו מתכת: רק כשיש הטבעה של טקסט
+  const mbox = document.getElementById('foilMetalBox');
+  if (mbox) {
+    if (!cur) mbox.innerHTML = '';
+    else dropdown(mbox, Object.entries(FOIL_METALS).map(([id, [name, col]]) =>
+      ddOpt(id, name, '', `<i class="foil-dot" style="background:${cssFill('fx:' + id)}"></i>`, { attrs: ` data-metal="${id}"` })), foilMetal(state), v => {
+      if (v === 'gold') delete state.foilMetal; else state.foilMetal = v;
+      changed();
+    });
+  }
+  // הסבר על שכבות ההטבעה: כשיש הטבעה של טקסט, או צבע מתכת (זהב, כסף...) מהצבעים המיוחדים
+  const metals = metalsIn(state), kinds = [...new Set([...(cur ? [foilMetal(state)] : []), ...metals])];
   const hint = document.getElementById('foilHint');
   hint.hidden = !kinds.length;
   if (kinds.length) {

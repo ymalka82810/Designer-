@@ -886,3 +886,69 @@ function setupStackSwipe() {
   document.getElementById('zoomReset').onclick = resetZoom;
   addEventListener('resize', applyZoom);
 }
+
+// ---------- הסברים ----------
+// כל הסבר (p.hint-small.tip עם data-tip) מוצג בתוך הלוח רק בפעם הראשונה שרואים אותו.
+// בפעמים הבאות הוא מוסתר, והכותרת של האזור (ה-label-line שלפניו) פותחת אותו כחלון צף.
+const TIPS_KEY = 'cardStudio.tipsSeen';
+let tipsSeen = {};
+try { tipsSeen = JSON.parse(localStorage.getItem(TIPS_KEY) || '{}') || {}; } catch (e) {}
+let tipPop = null;
+function closeTip() {
+  if (!tipPop) return;
+  tipPop.el.remove();
+  tipPop.head.classList.remove('tip-open');
+  tipPop.head.setAttribute('aria-expanded', 'false');
+  tipPop = null;
+}
+function openTip(head, text) {
+  const same = tipPop && tipPop.head === head;
+  closeTip();
+  if (same) return;
+  const el = document.createElement('div');
+  el.className = 'tip-pop';
+  el.setAttribute('role', 'tooltip');
+  el.textContent = text;
+  document.body.appendChild(el);
+  const r = head.getBoundingClientRect(), w = el.offsetWidth;
+  // ממוקם מתחת לכותרת, מיושר לצד ימין שלה (האתר מימין לשמאל), ולא יוצא מהמסך
+  const left = Math.max(12, Math.min(innerWidth - w - 12, r.right - w));
+  let top = r.bottom + 8;
+  if (top + el.offsetHeight > innerHeight - 12) top = Math.max(12, r.top - el.offsetHeight - 8);
+  el.style.left = left + 'px';
+  el.style.top = top + 'px';
+  el.style.setProperty('--arrow', Math.max(12, Math.min(w - 22, left + w - r.right + 14)) + 'px');
+  head.classList.add('tip-open');
+  head.setAttribute('aria-expanded', 'true');
+  tipPop = { el, head };
+}
+function setupTips() {
+  const seen = id => { if (!tipsSeen[id]) { tipsSeen[id] = 1; try { localStorage.setItem(TIPS_KEY, JSON.stringify(tipsSeen)); } catch (e) {} } };
+  // ההסבר נחשב "נראה" רק אחרי שהיה על המסך. בביקור הזה הוא נשאר במקומו, ובביקור הבא כבר מוסתר
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver(ents => {
+    for (const e of ents) if (e.isIntersecting) { seen(e.target.dataset.tip); io.unobserve(e.target); }
+  }, { threshold: 0.6 }) : null;
+  for (const p of document.querySelectorAll('p.hint-small.tip[data-tip]')) {
+    let head = p.previousElementSibling;
+    while (head && !head.classList.contains('label-line')) head = head.previousElementSibling;
+    if (!head) continue;
+    if (tipsSeen[p.dataset.tip]) p.classList.add('tip-folded');
+    else if (io) io.observe(p);
+    head.classList.add('has-tip');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'tip-i';
+    btn.textContent = 'i';
+    btn.setAttribute('aria-label', 'הסבר');
+    btn.title = 'הסבר';
+    head.appendChild(btn);
+    const show = e => { e.stopPropagation(); openTip(head, p.textContent.trim()); };
+    btn.onclick = show;
+    // כותרת שגם פותחת וסוגרת את האזור (בשלב ההדפסה): שם רק הכפתור הקטן פותח את ההסבר
+    head.addEventListener('click', e => { if (!head.classList.contains('og-head')) show(e); });
+  }
+  document.addEventListener('click', e => { if (tipPop && !tipPop.el.contains(e.target)) closeTip(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeTip(); });
+  addEventListener('resize', closeTip);
+  document.addEventListener('scroll', closeTip, true);
+}

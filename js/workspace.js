@@ -274,6 +274,7 @@ async function render() {
   renderSuggest();
   buildImageRow();
   buildItemTools();
+  buildLayerBri();
   const nameEl = document.getElementById('designName');
   if (document.activeElement !== nameEl) nameEl.value = state.name || '';
   buildKindPicker();
