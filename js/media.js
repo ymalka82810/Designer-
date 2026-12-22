@@ -124,9 +124,8 @@ function buildItemTools() {
       <button class="chip" data-a="bg">הסרת רקע</button>
       <button class="chip" data-a="tpl">הפיכה לתבנית</button>
       <button class="chip chip-danger" data-a="remove">הסרה</button>
-    </div>${briSlider(list[selImg].bri, 'בהירות')}`;
+    </div>`;
   hscroll(box.querySelector('.it-row'));
-  wireBri(box.querySelector('.bri-row input'), v => { const im = sideImages()[selImg]; if (!im) return; if (v) im.bri = v; else delete im.bri; });
   box.querySelectorAll('[data-a]').forEach(b => (b.onclick = () => imageAction(b.dataset.a)));
 }
 
@@ -159,13 +158,13 @@ function imageBox(im) {
   const bw = turned ? h : im.w, bh = turned ? im.w : h;
   return { x: im.x - bw / 2, y: im.y - bh / 2, w: bw, h: bh };
 }
-function imagesSvg(s) {
+function imagesSvg(s, plain = false) {
   let out = '';
   (s.images || []).forEach((im, i) => {
     const src = imageUrl(im.id);
     if (!src) return;
     const h = im.w / im.ar;
-    out += briWrap(im.bri, `<image data-im="${i}" href="${src}" x="${n(im.x - im.w / 2)}" y="${n(im.y - h / 2)}" width="${n(im.w)}" height="${n(h)}" preserveAspectRatio="none"` +
+    out += lookWrap(plain ? 0 : im.bri, plain ? null : im.fade, imageBox(im), `<image data-im="${i}" href="${src}" x="${n(im.x - im.w / 2)}" y="${n(im.y - h / 2)}" width="${n(im.w)}" height="${n(h)}" preserveAspectRatio="none"` +
       (im.rot ? ` transform="rotate(${im.rot} ${n(im.x)} ${n(im.y)})"` : '') + '/>');
   });
   return out;
@@ -349,7 +348,8 @@ function myTplButton(t) {
 function tplSide(t, base = side()) {
   const edits = t.base && t.edits && Object.keys(t.edits).length ? { [t.base]: t.edits } : undefined;
   const items = tplItems(t) ? { [t.id || 'draft']: t.items } : undefined;
-  return { ...base, layers: t.base ? [t.base] : [], rot: t.base ? { [t.base]: t.rot || 0 } : {}, edits, items, images: [], seed: 0, fit: 1 };
+  return { ...base, layers: t.base ? [t.base] : [], rot: t.base ? { [t.base]: t.rot || 0 } : {}, edits, items, images: [], seed: 0, fit: 1,
+    mix: undefined, bri: undefined, fade: undefined }; // התבנית כפי שהיא, בלי מה ששינו בכרטיס
 }
 // תצוגה של תבנית לבד, בגודל ובצבעים של העיצוב הנוכחי
 function tplPreviewSvg(t, d = state) {

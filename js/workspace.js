@@ -275,6 +275,7 @@ async function render() {
   buildImageRow();
   buildItemTools();
   buildLayerBri();
+  buildMix();
   const nameEl = document.getElementById('designName');
   if (document.activeElement !== nameEl) nameEl.value = state.name || '';
   buildKindPicker();
@@ -292,8 +293,7 @@ async function render() {
   buildFoldPicker();
   const twoSides = editSides(state).length >= 2, hasDesign = s.layers.length > 0;
   document.getElementById('swapSides').hidden = !twoSides;
-  // ערבוב והסרה רק כשיש עיצוב בצד הזה. ההסרה היא רק של הצד הזה בכרטיס הזה
-  document.getElementById('shuffle').hidden = !hasDesign;
+  // הסרה רק כשיש עיצוב בצד הזה. ההסרה היא רק של הצד הזה בכרטיס הזה
   document.getElementById('clearSide').hidden = !hasDesign;
   document.querySelector('#clearSide .cs-label').textContent = `הסרת העיצוב מה${sideName(state, sideKey)}`;
   document.getElementById('cardActionsTitle').textContent = state.cards.length > 1 ? `כרטיס ${cardIdx + 1}` : 'הכרטיס הזה';

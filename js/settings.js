@@ -3,7 +3,7 @@
 
 // ---------- הגדרות ----------
 // נשמרות בחשבון של המשתמש המחובר (Firestore, users/{uid}: settings, palettes). לאורח הן נשמרות רק עד שסוגרים את הדף.
-const DEFAULT_SETTINGS = { theme: 'warm', mode: 'day', view: 'stack', cardSize: 'm', shadow: 'soft', peek: true, drag: true, motion: true };
+const DEFAULT_SETTINGS = { theme: 'warm', mode: 'day', view: 'stack', cardSize: 'm', shadow: 'soft', peek: true, drag: true, motion: true, advanced: false };
 // עותק גם בדפדפן: ההגדרות חלות מיד בפתיחת האתר, ולא חוזרות לברירת המחדל עד שהחשבון נטען (או אם שמירה בענן נכשלה)
 const SETTINGS_KEY = 'card-studio-settings';
 let settings = { ...DEFAULT_SETTINGS };
@@ -181,7 +181,9 @@ const SECTION_HTML = {
     return setBlock('החשבון שלי', '', acc) + Plan.settingsHtml() + inst +
       setBlock('יום או לילה', 'לילה הוא רקע כהה שנוח לעיניים בערב.', optRow('mode', [['day', '☀ יום'], ['night', '☾ לילה'], ['auto', 'לפי המכשיר']])) +
       setBlock('הצבעים של האתר', 'הצבעים של הכפתורים והרקע באתר. לא משנה את הכרטיסים.',
-        `<div class="set-row palettes" data-key="theme">${allPalettes().map(p => palButton(p, p.id === settings.theme)).join('')}</div>`);
+        `<div class="set-row palettes" data-key="theme">${allPalettes().map(p => palButton(p, p.id === settings.theme)).join('')}</div>`) +
+      setBlock('יכולות מתקדמות', 'למי שרוצה לשלוט ביותר פרטים. בשלב "עיצוב", באזור הבהירות, נוספים: מעבר בהירות (לבחור מאיזה כיוון, איפה בהיר ואיפה כהה, וכמה מהר זה מתחלף), ובהירות לכל העיצוב יחד.',
+        optRow('advanced', [[false, 'כבוי'], [true, 'פועל']]));
   },
   display() {
     return setBlock('איך רואים את הכרטיסים', 'בערימה רואים כרטיס אחד בכל פעם. בשורה רואים את כל הכרטיסים בסדרה זה לצד זה, וגוללים לצדדים. בהשוואה רואים כמה כרטיסים יחד. אפשר להחליף גם בכפתור "פריסה" שמעל הכרטיס.',

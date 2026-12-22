@@ -101,7 +101,7 @@ function rubberBand(el) {
 }
 function setupScrollRows() {
   // סוג, פינות, יישור וסידור ההדפסה הם תפריטים נפתחים: הם לא בתוך שורת גלילה, אחרת התפריט נחתך ונבלע בתוכה
-  for (const id of ['stepTabs', 'palettes', 'colors', 'layerRow', 'imageRow', 'cardRow'])
+  for (const id of ['stepTabs', 'palettes', 'mixRow', 'colors', 'layerRow', 'imageRow', 'cardRow'])
     hscroll(document.getElementById(id));
   setupRowScroll();
   setupStepPager();

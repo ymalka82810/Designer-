@@ -125,11 +125,7 @@ function itemSvg(W, H, it, tag) {
   const tr = `translate(${n(g.cx)} ${n(g.cy)})` + (it.rot ? ` rotate(${n(it.rot)})` : '') + (it.fx ? ' scale(-1 1)' : '');
   return `<g${tag ? ` data-item="${it.id}"` : ''} transform="${tr}"${it.o != null && it.o < 1 ? ` opacity="${it.o}"` : ''}>${briWrap(it.bri, inner)}</g>`;
 }
-function itemsSvg(W, H, s, tag) {
-  let out = '';
-  for (const list of Object.values(s.items || {})) for (const it of list || []) out += itemSvg(W, H, it, tag);
-  return out;
-}
+const itemsSvg = (W, H, list, tag) => (list || []).map(it => itemSvg(W, H, it, tag)).join('');
 
 // ---------- המרת תמונה לקווים ועיגולים ----------
 const Trace = (() => {

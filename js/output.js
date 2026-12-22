@@ -63,7 +63,7 @@ async function sideCanvas(d, s, scale = 3, bleed = bleedOf(d), round = true, deg
 const FOIL_KINDS = { gold: 'זהב', rosegold: 'זהב ורוד', silver: 'כסף', copper: 'נחושת' };
 const fxKind = c => (isFx(c) && FOIL_KINDS[c.slice(3)] ? c.slice(3) : null);
 function foilMaskSvg(d, s, kind, b) {
-  let svg = cardSvg(d, s, { withText: false, rounded: false, bleed: b });
+  let svg = cardSvg(d, s, { withText: false, rounded: false, bleed: b, plain: true });
   svg = svg.replace(/(fill|stroke|stop-color)="([^"]*)"/g, (m, a, v) => {
     if (v === 'none' || v === 'transparent') return m;
     const k = /url\(#fx\d+-(\w+)\)/.exec(v);

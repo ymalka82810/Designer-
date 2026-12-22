@@ -94,7 +94,6 @@ async function init() {
     title: 'להסיר את הכרטיס מהסדרה?', text: `כרטיס ${cardIdx + 1}, פנים וגב, יוסר מהסדרה. אפשר לחזור אחורה עם ↶.`, ok: 'להסיר את הכרטיס', danger: true,
   }, removeCard);
   document.getElementById('suggestBtn').onclick = () => suggestDesign();
-  document.getElementById('shuffle').onclick = shuffle;
   document.getElementById('clearSide').onclick = clearSide;
   // עיצוב חדש מתחיל במסך הפתיחה (wizard.js): כמה שאלות, והעיצוב נפתח מוכן. "דילוג" משאיר עיצוב רגיל
   const startNew = () => {
