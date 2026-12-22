@@ -42,19 +42,6 @@ test('כל השלבים בעורך נפתחים', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('חלון אישור לפני ערבוב צבעים, וביטול לא משנה כלום', async ({ page }) => {
-  const errors = await open(page);
-  await page.click('#suggest .sg-again');
-  await page.click('.step-tab[data-step=design]');
-  const seed = await page.evaluate(() => side().seed);
-  await page.click('#shuffle');
-  await expect(page.locator('#dialog')).toBeVisible();
-  await page.click('#dialog .dlg-cancel');
-  await expect(page.locator('#dialog')).toBeHidden();
-  expect(await page.evaluate(() => side().seed)).toBe(seed);
-  expect(errors).toEqual([]);
-});
-
 test('דף ההגדרות: כל החלקים נפתחים, ומצב לילה עובד', async ({ page }) => {
   const errors = await open(page);
   await expect(page.locator('#accountBtn .ic-pen')).toBeHidden();

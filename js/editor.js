@@ -388,33 +388,6 @@ function tplButton(layer) {
   b.querySelector('.rot-btn').onclick = e => { e.stopPropagation(); rotateLayer(layer.id); };
   return b;
 }
-// בהירות לכל עיצוב שבצד: מחוון מ"כהה יותר" עד "בהיר יותר". בגרירה רק מציירים מחדש, ובשחרור נשמר שינוי אחד
-function briSlider(v, label) {
-  return `<label class="bri-row"><span class="bri-name">${escapeXml(label)}</span>` +
-    `<input type="range" min="${-BRI_MAX * 100}" max="${BRI_MAX * 100}" step="5" value="${Math.round(briOf(v) * 100)}" aria-label="בהירות: ${escapeXml(label)}">` +
-    `<output>${BRI_LABEL(v)}</output></label>`;
-}
-function wireBri(input, set) {
-  const out = input.parentElement.querySelector('output');
-  const apply = () => { const v = briOf(input.value / 100); set(v); out.textContent = BRI_LABEL(v); };
-  input.oninput = () => { apply(); renderStack(); };
-  input.onchange = () => { apply(); changed(); };
-  input.ondblclick = () => { input.value = 0; apply(); changed(); };
-}
-function buildLayerBri() {
-  const box = document.getElementById('layerBri');
-  if (!box || box.contains(document.activeElement)) return;
-  const s = side(), list = layersOf(s);
-  box.hidden = !list.length;
-  if (!list.length) { box.innerHTML = ''; return; }
-  box.innerHTML = '<div class="bri-title">בהירות</div>' + list.map(l => briSlider(s.bri && s.bri[l.id], l.name)).join('');
-  box.querySelectorAll('input').forEach((inp, i) => wireBri(inp, v => {
-    const id = list[i].id, cur = side();
-    cur.bri = cur.bri || {};
-    if (v) cur.bri[id] = v; else delete cur.bri[id];
-    if (!Object.keys(cur.bri).length) delete cur.bri;
-  }));
-}
 let layerRowKey = '';
 function buildLayers() {
   const row = document.getElementById('layerRow');
@@ -1133,7 +1106,8 @@ const recipesFor = kind => (EVENT_KINDS.includes(kind) ? EVENT_RECIPES : RECIPES
 function applyRecipe(d, s, r) {
   s.layers = r.layers.slice();
   s.rot = {};
-  s.seed = 0; // הצבעים כפי שתוכננו בתבנית
+  s.seed = 0; // הצבעים והבהירות כפי שתוכננו בתבנית
+  delete s.mix; delete s.bri; delete s.fade;
   s.color = null;
   FIELD_KEYS.forEach((key, i) => (s.fields[key].font = r.fonts[i] || null));
   if (r.palette && !d.palColors) d.palette = r.palette;
@@ -1220,19 +1194,6 @@ function renderSuggest() {
   on('.sg-again', suggestDesign);
   on('.sg-ok', () => { suggestion = null; renderSuggest(); });
   on('.sg-no', () => { stopSuggesting(); touch(true); renderSuggest(); showStep('design'); });
-}
-
-// ערבוב צבעים: מחליף בין צבעי הצורות בצד הזה. הצורות, הטקסט וערכת הצבעים נשארים.
-function shuffle() {
-  if (!side().layers.length) return toast('אין עדיין עיצוב בצד הזה לערבב בו צבעים');
-  confirmThen({
-    title: 'לערבב את הצבעים?',
-    text: 'הצבעים של הצורות בצד הזה יתחלפו ביניהם באקראי (למשל מה שהיה כתום יהפוך לחום). הצורות, הטקסט וערכת הצבעים נשארים. אפשר לחזור אחורה עם ↶.',
-    ok: 'לערבב',
-  }, () => {
-    side().seed = 1 + Math.floor(Math.random() * 1e6);
-    changed();
-  });
 }
 
 function clearSide() {

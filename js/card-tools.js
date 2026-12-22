@@ -373,6 +373,7 @@ function matchingDesign(kindId, src, name) {
     s.rot = structuredClone(from.rot || {});
     s.seed = from.seed || 0;
     s.color = from.color || null;
+    for (const k of ['mix', 'bri', 'fade']) if (from[k]) s[k] = structuredClone(from[k]);
     if (from.items) s.items = structuredClone(from.items);
     if (from.edits) s.edits = structuredClone(from.edits);
     FIELD_KEYS.forEach(k => (s.fields[k].font = from.fields[k].font || null));

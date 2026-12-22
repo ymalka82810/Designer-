@@ -441,17 +441,26 @@ function escapeXml(s) {
   return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 }
 
-// כל "seed" מחליף בין צבעי הצורות, בתוך אותה פלטה חום-כתום
-function recolor(svg, seed) {
-  if (!seed) return svg;
-  const from = [P.orange, P.rust, P.peach, P.brown, P.dark];
-  const to = from.slice();
+// ---------- ערבוב צבעים ----------
+// סידור ("perm") הוא מחרוזת של 5 ספרות: הספרה במקום i אומרת לאיזה צבע עובר הצבע ה-i ברשימה הזו. '01234' = הצבעים המקוריים.
+// s.mix['*'] = סידור לכל העיצובים בצד, s.mix[layerId או id של תבנית שלי] = סידור לעיצוב אחד (גובר על הכללי).
+// בעיצובים ישנים בלי mix הסידור נגזר מה-seed, ולכן הם נראים כמו שנשמרו.
+const MIX_ROLES = ['orange', 'rust', 'peach', 'brown', 'dark'];
+const MIX_NONE = '01234';
+function seedPerm(seed) {
+  const to = [0, 1, 2, 3, 4];
+  if (!seed) return MIX_NONE;
   const rnd = seededRandom(seed);
   for (let i = to.length - 1; i > 0; i--) {
     const j = Math.floor(rnd() * (i + 1));
     [to[i], to[j]] = [to[j], to[i]];
   }
-  const map = Object.fromEntries(from.map((c, i) => [c, to[i]]));
+  return to.join('');
+}
+const mixOf = (s, key) => (s.mix && (s.mix[key] || s.mix['*'])) || seedPerm(s.seed);
+function recolor(svg, perm) {
+  if (perm === MIX_NONE) return svg;
+  const map = Object.fromEntries(MIX_ROLES.map((r, i) => [P[r], P[MIX_ROLES[perm[i]]]]));
   return svg.replace(/#[0-9A-F]{6}/g, c => map[c] || c);
 }
 
@@ -470,6 +479,56 @@ function briWrap(v, inner) {
   const fn = `type="linear" slope="${1 - k}" intercept="${p > 0 ? k : 0}"`;
   return `<filter id="${id}" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB"><feComponentTransfer>` +
     `<feFuncR ${fn}/><feFuncG ${fn}/><feFuncB ${fn}/></feComponentTransfer></filter><g filter="url(#${id})">${inner}</g>`;
+}
+// מעבר בהירות (יכולת מתקדמת): הבהירות משתנה לאורך העיצוב. נשמר ב-s.fade[layerId] או im.fade:
+// { d: כיוון, to: הבהירות בסוף (ההתחלה היא bri), sp: מהירות המעבר 0..1, mid: איפה הוא מתחלף 0..1 }
+// [כיוון, שם, חץ, dx, dy, שם ההתחלה, שם הסוף]
+const FADE_DIRS = [
+  ['down', 'מלמעלה למטה', '↓', 0, 1, 'למעלה', 'למטה'],
+  ['up', 'מלמטה למעלה', '↑', 0, -1, 'למטה', 'למעלה'],
+  ['left', 'מימין לשמאל', '←', -1, 0, 'בימין', 'בשמאל'],
+  ['right', 'משמאל לימין', '→', 1, 0, 'בשמאל', 'בימין'],
+  ['dl', 'באלכסון, מהפינה הימנית למעלה', '↙', -1, 1, 'למעלה בימין', 'למטה בשמאל'],
+  ['dr', 'באלכסון, מהפינה השמאלית למעלה', '↘', 1, 1, 'למעלה בשמאל', 'למטה בימין'],
+  ['out', 'מהמרכז אל הצדדים', '◎', 0, 0, 'במרכז', 'בצדדים'],
+];
+const fadeDir = f => (f && FADE_DIRS.find(x => x[0] === f.d)) || null;
+const unit = (v, def) => (v == null || !isFinite(v) ? def : Math.max(0, Math.min(1, Number(v))));
+// הנקודות של המעבר: [מקום לאורך הכיוון, בהירות]. כשעוברים מכהה לבהיר נוספת נקודה באמצע, במקום שבו הבהירות רגילה
+function fadePoints(from, f) {
+  const half = (1 - unit(f.sp, 0) * 0.96) / 2, mid = unit(f.mid, 0.5), to = briOf(f.to);
+  let a = mid - half;
+  const b = mid + half;
+  if (fadeDir(f)[0] === 'out' && a < 0) { from += (to - from) * (-a / (b - a)); a = 0; }
+  const pts = [[a, from], [b, to]];
+  if (from * to < 0) pts.splice(1, 0, [a + (b - a) * (from / (from - to)), 0]);
+  return pts;
+}
+// הבהירות של חלק בעיצוב. box = השטח שלאורכו המעבר נמדד. בלי מעבר: מסנן פשוט.
+// עם מעבר: שכבה של לבן או שחור בשקיפות משתנה, רק איפה שיש ציור. החישוב זהה לזה של המסנן.
+function lookWrap(v, f, box, inner) {
+  const dir = fadeDir(f);
+  if (!dir || !inner) return briWrap(v, inner);
+  const id = 'c' + ++clipCounter, pts = fadePoints(briOf(v), f), a = pts[0][0], b = pts[pts.length - 1][0];
+  const cx = box.x + box.w / 2, cy = box.y + box.h / 2, [, , , dx, dy] = dir;
+  const at = t => [n(cx + dx * box.w * (t - 0.5)), n(cy + dy * box.h * (t - 0.5))];
+  const stop = (t, k, c) => `<stop offset="${t.toFixed(4)}" stop-color="${c}" stop-opacity="${Math.abs(k).toFixed(3)}"/>`;
+  const tone = k => (k < 0 ? '#000000' : '#FFFFFF');
+  const radial = dir[0] === 'out';
+  const off = t => (radial ? t / b : (t - a) / (b - a));
+  const stops = pts.map(([t, k], i) => (k ? stop(off(t), k, tone(k))
+    : i === 0 ? stop(off(t), 0, tone(pts[1][1]))
+    : i === pts.length - 1 ? stop(off(t), 0, tone(pts[i - 1][1]))
+    : stop(off(t), 0, tone(pts[i - 1][1])) + stop(off(t), 0, tone(pts[i + 1][1])))).join('');
+  const [x1, y1] = at(a), [x2, y2] = at(b);
+  const grad = radial
+    ? `<radialGradient id="${id}g" gradientUnits="userSpaceOnUse" cx="${n(cx)}" cy="${n(cy)}" r="${n(Math.max(1, Math.hypot(box.w, box.h) / 2 * b))}">${stops}</radialGradient>`
+    : `<linearGradient id="${id}g" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${stops}</linearGradient>`;
+  const m = Math.max(box.w, box.h) / 2;
+  const area = `x="${n(box.x - m)}" y="${n(box.y - m)}" width="${n(box.w + 2 * m)}" height="${n(box.h + 2 * m)}"`;
+  return `<defs>${grad}<filter id="${id}w" filterUnits="userSpaceOnUse" ${area} color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0"/></filter>` +
+    `<mask id="${id}m" maskUnits="userSpaceOnUse" ${area}><g filter="url(#${id}w)"><use href="#${id}s"/></g></mask></defs>` +
+    `<g id="${id}s">${inner}</g><rect class="fade-veil" ${area} fill="url(#${id}g)" mask="url(#${id}m)" pointer-events="none"/>`;
 }
 const BRI_LABEL = v => { const p = Math.round(briOf(v) * 100); return !p ? 'רגיל' : p > 0 ? `בהיר ב-${p}%` : `כהה ב-${-p}%`; };
 function rotated(layer, W, H, s) {
@@ -536,7 +595,7 @@ const ANCHOR = { center: 'middle', right: 'start', left: 'end' }; // הכיוו�
 function cardSvg(d, s, opts = {}) {
   return s.panels ? panelsSvg(d, s, opts) : sideSvg(d, s, opts);
 }
-function sideSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 0, guide = false, sel = -1, tagShapes = false, selShape = null, foldSide = null, handles = false, mark = true } = {}) {
+function sideSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 0, guide = false, plain = false, sel = -1, tagShapes = false, selShape = null, foldSide = null, handles = false, mark = true } = {}) {
   const { w: W, h: H } = sizeOf(d);
   const b = bleed;
   const r = rounded && !b ? cornerRadius(d) : 0;
@@ -547,15 +606,21 @@ function sideSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 
   // הקטנה יחסית (s.fit): כל העיצוב, התמונות והטקסט קטנים יחד סביב מרכז הכרטיס, והרקע ממשיך למלא עד הקצה
   const ft = fitTransform(d, s);
   if (ft) svg += `<g transform="${ft}">`;
+  // plain = בלי בהירות (שכבות ההטבעה לבית הדפוס, שם צריך שחור או לבן בלבד)
+  const full = { x: 0, y: 0, w: W, h: H };
+  const look = (key, inner) => (plain ? inner : lookWrap(s.bri && s.bri[key], s.fade && s.fade[key], full, inner));
+  let art = '';
   for (const layer of layersOf(s)) {
     // העיצוב מצויר תמיד בגודל הכרטיס, בדיוק כמו במסך. עם שוליים לחיתוך הרקע ממשיך אל השוליים,
     // וצורות שיוצאות מהכרטיס ממשיכות לתוכם מעצמן. (פעם העיצוב צויר מחדש בגודל גדול יותר, וזה הזיז אותו ביחס לטקסט.)
-    svg += briWrap(s.bri && s.bri[layer.id], applyShapeEdits(recolor(rotated(layer, W, H, s), s.seed), layer.id,
+    art += look(layer.id, applyShapeEdits(recolor(rotated(layer, W, H, s), mixOf(s, layer.id)), layer.id,
       s.edits && s.edits[layer.id], tagShapes, selShape && selShape.lid === layer.id ? selShape.i : -1));
   }
   // צורות, קווים מתמונה ואובייקטים גזורים מהתבניות שלי (studio.js). מצוירים מעל התבניות, בצבעי הפלטה.
-  if (s.items && typeof itemsSvg === 'function') svg += recolor(itemsSvg(W, H, s, tagShapes), s.seed);
-  const pics = imagesSvg(s);
+  if (s.items && typeof itemsSvg === 'function') for (const [id, list] of Object.entries(s.items))
+    art += look(id, recolor(itemsSvg(W, H, list, tagShapes), mixOf(s, id)));
+  svg += look('*', art);
+  const pics = look('*', imagesSvg(s, plain));
   if (withText) {
     for (const key of fieldKeys(s)) {
       const st = fieldStyle(d, s, key);
