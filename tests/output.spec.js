@@ -221,7 +221,7 @@ test('בהירות ולוגו: מסנן בהירות לעיצוב, והלוגו 
     const { w: W, h: H } = sizeOf(state);
     const g = safeEdgeOf(state);
     const m = /class="site-mark" transform="translate\(([\d.]+) ([\d.]+)\) scale\(([\d.]+)\)/.exec(svg);
-    return { bri: svg.includes('filter="url(#bri30)"'), inside: !!m && +m[1] + 40 * m[3] <= W - g + 0.5 && +m[2] + 36 * m[3] <= H - g + 0.5 && +m[1] >= g };
+    return { bri: svg.includes('filter="url(#bri30)"'), inside: !!m && +m[1] + MARK_W * m[3] <= W - g + 0.5 && +m[2] + MARK_H * m[3] <= H - g + 0.5 && +m[1] >= g };
   });
   expect(r).toEqual({ bri: true, inside: true });
   expect(errors).toEqual([]);

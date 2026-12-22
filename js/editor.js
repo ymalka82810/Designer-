@@ -764,6 +764,9 @@ function buildAlignPicker() {
 
 // לחיצה על הכרטיס: אם לחצו על טקסט, פותחים אותו לעריכה
 function onCardTap(e) {
+  // לחיצה על סימן האתר: איך מסירים אותו
+  const cur = document.querySelector(settings.view === 'row' ? '.row-card.current' : settings.view === 'grid' ? '.grid-card.current' : '#card');
+  if (cur && hitMark(cur, e)) return Plan.open();
   if (!editMode) {
     if (!onCardTap.hinted) { onCardTap.hinted = true; toast('כדי לשנות או להזיז טקסט, לוחצים על כפתור העט (עריכה) מעל הכרטיס', 4000); }
     return;

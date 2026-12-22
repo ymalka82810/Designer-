@@ -47,7 +47,7 @@ function templateUse(d = state, s = curCard().sides.front) {
   const raw = { ...d, palette: 'warm' };
   delete raw.palColors;
   let svg = '';
-  try { svg = cardSvg(raw, s, { withText: false, rounded: false }).toUpperCase(); } catch { svg = ''; }
+  try { svg = cardSvg(raw, s, { withText: false, rounded: false, mark: false }).toUpperCase(); } catch { svg = ''; }
   const shapes = {};
   for (const [k, hex] of Object.entries(PALETTE)) shapes[k] = svg.split(hex.toUpperCase()).length - 1;
   const bgHex = String(s.panels ? P.cream : bgOf(s)).toUpperCase();

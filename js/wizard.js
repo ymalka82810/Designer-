@@ -68,7 +68,7 @@ function wizThumb(kindId) {
   const s = d.cards[0].sides.front;
   applyRecipe(d, s, recipesFor(kindId)[0]);
   const { w, h } = sizeOf(d);
-  return (wizThumbs[kindId] = `<span class="wiz-thumb" style="aspect-ratio:${w} / ${h}">${cardSvg(d, s)}</span>`);
+  return (wizThumbs[kindId] = `<span class="wiz-thumb" style="aspect-ratio:${w} / ${h}">${cardSvg(d, s, { mark: false })}</span>`);
 }
 
 function wizRender() {

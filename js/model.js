@@ -536,26 +536,6 @@ const ANCHOR = { center: 'middle', right: 'start', left: 'end' }; // הכיוו�
 function cardSvg(d, s, opts = {}) {
   return s.panels ? panelsSvg(d, s, opts) : sideSvg(d, s, opts);
 }
-// ---------- הלוגו של האתר על הכרטיס ----------
-// סמל קטן ועדין בפינה הימנית התחתונה של כל צד, תמיד בתוך הקו המקווקו (האזור הבטוח), כך שלא נחתך בהדפסה.
-// מופיע במסך, בהורדה, בשליחה ובהדפסה. בעתיד יהיה אפשר להסיר אותו בתשלום: מספיק ש-watermarkOn תחזיר false.
-const NO_MARK_EMAILS = ['karnunet@gmail.com', 'yanivmalka@gmail.com'];
-function watermarkOn() {
-  const email = typeof Cloud !== 'undefined' ? String(Cloud.user?.email || '').toLowerCase() : '';
-  return !NO_MARK_EMAILS.includes(email);
-}
-function watermarkSvg(d, W, H) {
-  if (!watermarkOn()) return '';
-  const g = typeof safeEdgeOf === 'function' ? safeEdgeOf(d) : 30;
-  // רוחב הסמל: כ-6% מהצד הקצר, בין 4 ל-8 מ"מ
-  const k = n(Math.max(40, Math.min(80, Math.min(W, H) * 0.06)) / 40), w = 40 * k;
-  const x = W - g - w, y = H - g - 36 * k;
-  return `<g class="site-mark" transform="translate(${n(x)} ${n(y)}) scale(${n(k)})" opacity="0.45">` +
-    `<line x1="1" y1="34" x2="39" y2="34" stroke="#e4caa4" stroke-width="2" stroke-linecap="round"/>` +
-    `<circle cx="18" cy="18" r="13.5" fill="none" stroke="#f2b27a" stroke-width="2.2"/>` +
-    `<circle cx="18" cy="18" r="9" fill="#d9822b"/>` +
-    `<circle cx="34.5" cy="5" r="2.6" fill="none" stroke="#b8592a" stroke-width="2.2"/></g>`;
-}
 function sideSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 0, guide = false, sel = -1, tagShapes = false, selShape = null, foldSide = null, handles = false, mark = true } = {}) {
   const { w: W, h: H } = sizeOf(d);
   const b = bleed;
@@ -597,7 +577,7 @@ function sideSvg(d, s, { withText = true, rounded = true, focus = null, bleed = 
     svg = svg.slice(0, end) + pics + svg.slice(end);
   }
   svg += qrSvg(d, s);
-  if (mark) svg += watermarkSvg(d, W, H);
+  if (mark) svg += watermarkSvg(d, s, W, H); // סימן האתר (plan.js)
   if (sel >= 0 && s.images && s.images[sel]) {
     const bx = imageBox(s.images[sel]), k = scaleOf(W, H);
     svg += `<rect class="sel-box" ${ft ? `transform="${ft}" ` : ''} x="${n(bx.x)}" y="${n(bx.y)}" width="${n(bx.w)}" height="${n(bx.h)}" fill="none" stroke="#E8741C" ` +

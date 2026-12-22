@@ -380,6 +380,7 @@ function matchingDesign(kindId, src, name) {
   copyLook(d.cards[0].sides.front);
   for (const k of ['palette', 'palColors', 'corners', 'foil']) if (src[k] != null) d[k] = structuredClone(src[k]);
   d.name = name;
+  d.setOf = src.setOf || src.id; // הסרת הסימן מההזמנה כוללת את כל הסט (plan.js)
   return { d, copyLook };
 }
 function openEventSet() {

@@ -208,11 +208,10 @@ function panelsSvg(d, s, opts = {}) {
     `<rect x="${-b}" y="${-b}" width="${W + 2 * b}" height="${H + 2 * b}" fill="#FFFFFF"/>`;
   for (const p of s.panels) {
     const { w: pw, h: ph } = sizeOf(p.d);
-    const inner = cardSvg(p.d, p.s, { ...opts, rounded: false, bleed: 0, guide: false, focus: null, sel: -1, mark: false })
+    const inner = cardSvg(p.d, p.s, { ...opts, rounded: false, bleed: 0, guide: false, focus: null, sel: -1 })
       .replace('<svg ', `<svg x="${p.x}" y="${p.y}" `);
     svg += p.rot ? `<g transform="rotate(${p.rot} ${p.x + pw / 2} ${p.y + ph / 2})">${inner}</g>` : inner;
   }
-  if (opts.mark !== false) svg += watermarkSvg(d, W, H);
   return svg + '</svg>';
 }
 
@@ -230,7 +229,7 @@ async function panelsCanvas(d, s, scale, bleed, round, deg) {
   if (r) { ctx.beginPath(); ctx.roundRect(0, 0, W, H, r); ctx.clip(); }
   for (const p of s.panels) {
     const { w: pw, h: ph } = sizeOf(p.d);
-    const pc = await sideCanvas(p.d, p.s, scale, b, false, 0, false);
+    const pc = await sideCanvas(p.d, p.s, scale, b, false, 0);
     ctx.save();
     // כל פאנל נשאר בתחום שלו. רק בקצה החיצוני של הדף הוא ממשיך אל הגלישה
     const x1 = p.x <= 0 ? -b : p.x, y1 = p.y <= 0 ? -b : p.y;
@@ -241,14 +240,6 @@ async function panelsCanvas(d, s, scale, bleed, round, deg) {
     ctx.drawImage(pc, -pw / 2 - b, -ph / 2 - b, pw + 2 * b, ph + 2 * b);
     ctx.restore();
     pc.width = pc.height = 0;
-  }
-  // לוגו האתר: פעם אחת לכל הדף הפתוח, בפינה הימנית התחתונה
-  const mk = watermarkSvg(d, W, H);
-  if (mk) {
-    const img = new Image();
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${mk}</svg>`);
-    await img.decode();
-    ctx.drawImage(img, 0, 0, W, H);
   }
   return deg ? rotateCanvas(canvas, deg) : canvas;
 }

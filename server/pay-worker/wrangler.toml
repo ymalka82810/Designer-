@@ -1,0 +1,12 @@
+name = "card-pay"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+
+[vars]
+SITE_URL = "https://ymalka82810.github.io/Designer-/"
+FIREBASE_PROJECT = "designer-13b43"
+# סביבת הבדיקות של Grow. אחרי האישור שלהם מחליפים ל: https://secure.meshulam.co.il/api/light/server/1.0
+GROW_API = "https://sandbox.meshulam.co.il/api/light/server/1.0"
+
+# סודות (לא כאן ולא ב-GitHub): npx wrangler secret put <שם>
+#   GROW_USER_ID, GROW_PAGE_CODE, HOOK_SECRET, FIREBASE_SERVICE_ACCOUNT

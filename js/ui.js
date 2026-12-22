@@ -168,7 +168,7 @@ function renderRow() {
     it.className = 'row-card';
     row.appendChild(it);
   }
-  const common = JSON.stringify([state.size, state.palette, state.corners, state.bleed, state.fold, sideKey]);
+  const common = JSON.stringify([state.size, state.palette, state.corners, state.bleed, state.fold, sideKey, Plan.clean(state)]);
   [...row.children].forEach((it, i) => {
     const s = state.cards[i].sides[sideKey];
     const cur = i === cardIdx;
@@ -319,7 +319,7 @@ function renderGrid() {
   const before = new Map();
   if (visible) for (const el of grid.children) before.set(el.dataset.k, el.getBoundingClientRect());
   const items = new Map([...grid.children].map(el => [el.dataset.k, el]));
-  const common = JSON.stringify([state.size, state.palette, state.corners, state.bleed, state.fold, sides]);
+  const common = JSON.stringify([state.size, state.palette, state.corners, state.bleed, state.fold, sides, Plan.clean(state)]);
   list.forEach(i => {
     const k = String(i);
     let it = items.get(k);

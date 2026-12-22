@@ -353,7 +353,7 @@ function tplSide(t, base = side()) {
 }
 // תצוגה של תבנית לבד, בגודל ובצבעים של העיצוב הנוכחי
 function tplPreviewSvg(t, d = state) {
-  return cardSvg(d, tplSide(t), { withText: false, rounded: true });
+  return cardSvg(d, tplSide(t), { withText: false, rounded: true, mark: false });
 }
 // תבנית שאין בה מה לצייר (ריקה, או שהתמונה שלה נמחקה): הסבר קצר במקום כרטיס ריק
 const tplMissingImgs = t => (t.items || []).filter(it => it.type === 'cut' && !imageUrl(it.img));
