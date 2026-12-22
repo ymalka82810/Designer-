@@ -178,7 +178,7 @@ const SECTION_HTML = {
     const inst = isStandalone() ? '' : setBlock('אפליקציה בטלפון',
       appInstalled ? 'האפליקציה כבר מותקנת בטלפון הזה. מחפשים את הסמל "כרטיסים" במסך הבית.' : 'מתקינים פעם אחת, ואז האתר נפתח מסמל במסך הבית, במסך מלא.',
       appInstalled ? '' : '<button class="btn btn-main btn-inline" id="setInstall">התקנה כאפליקציה</button>');
-    return setBlock('החשבון שלי', '', acc) + inst +
+    return setBlock('החשבון שלי', '', acc) + Plan.settingsHtml() + inst +
       setBlock('יום או לילה', 'לילה הוא רקע כהה שנוח לעיניים בערב.', optRow('mode', [['day', '☀ יום'], ['night', '☾ לילה'], ['auto', 'לפי המכשיר']])) +
       setBlock('הצבעים של האתר', 'הצבעים של הכפתורים והרקע באתר. לא משנה את הכרטיסים.',
         `<div class="set-row palettes" data-key="theme">${allPalettes().map(p => palButton(p, p.id === settings.theme)).join('')}</div>`);
@@ -194,7 +194,7 @@ const SECTION_HTML = {
   colors() {
     if (palDraft) {
       const colors = derivePalette(palDraft.base);
-      const preview = cardSvg({ ...state, palette: 'draft', palColors: colors }, curCard().sides.front, { rounded: true });
+      const preview = cardSvg({ ...state, palette: 'draft', palColors: colors }, curCard().sides.front, { rounded: true, mark: false });
       const use = templateUse();
       return `<div class="pal-editor">
         <div class="pal-preview">${preview}<div class="pal-strip">${Object.values(colors).map(c => `<i style="background:${cssFill(c)}"></i>`).join('')}</div>
@@ -275,6 +275,8 @@ const SECTION_WIRE = {
   basic(body) {
     const si = body.querySelector('#setSignIn'), so = body.querySelector('#setSignOut');
     if (si) si.onclick = () => showWelcome('choose');
+    const plan = body.querySelector('.plan-open');
+    if (plan) plan.onclick = Plan.open;
     const ins = body.querySelector('#setInstall');
     if (ins) ins.onclick = installApp;
     if (so) so.onclick = e => confirmThen({ title: 'לצאת מהחשבון?', text: 'העיצובים נשארים שמורים בחשבון, ויחכו לכם בכניסה הבאה.', ok: 'יציאה' },

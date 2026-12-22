@@ -280,6 +280,7 @@ async function render() {
   buildKindPicker();
   document.getElementById('eventSetBox').hidden = state.kind !== 'invite' || !!sharedCtx;
   applyFeatures();
+  Plan.buildBox();
   buildFoil();
   buildCornersPicker();
   document.querySelectorAll('.side-btn').forEach(b => b.classList.toggle('active', b.dataset.side === sideKey));
@@ -310,7 +311,7 @@ async function render() {
   for (const t of myTemplates) {
     const btns = document.querySelectorAll(`.tpl[data-my="${t.id}"]`);
     if (!btns.length) continue;
-    const svg = cardSvg(state, tplSide(t, s), { rounded: false });
+    const svg = cardSvg(state, tplSide(t, s), { rounded: false, mark: false });
     const on = myTplActive(s, t);
     for (const btn of btns) {
       setSvg(btn.querySelector('.thumb'), svg);
@@ -322,7 +323,7 @@ async function render() {
     const btns = document.querySelectorAll(`.tpl[data-id="${layer.id}"]`);
     if (!btns.length) continue;
     const preview = { ...s, layers: [layer.id], images: [] };
-    const svg = cardSvg(state, preview, { rounded: false });
+    const svg = cardSvg(state, preview, { rounded: false, mark: false });
     const on = s.layers.includes(layer.id);
     const deg = rotOf(s, layer.id);
     for (const btn of btns) {

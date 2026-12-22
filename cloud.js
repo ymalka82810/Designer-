@@ -10,6 +10,7 @@
 //   users/{uid}/designs/{id}/versions/{at}  { json, at, reason } (גרסאות קודמות, עד 30)
 //   users/{uid}/designs/{id}/comments/{cid}  { uid, name, text, created, card, side } (תגובות על עיצוב)
 //   shares/{owner}__{designId}__{email}       { owner, ownerName, ownerEmail, designId, designName, email, role, status, uid, name, created }
+//   entitlements/{uid}                { pass, designs } (מה שולם. נכתב רק משרת התשלומים, server/pay-worker)
 //     role: 'view' צפייה, 'comment' צפייה ותגובות, 'edit' עריכה. status: 'pending' עד שהמוזמן מאשר, 'accepted', 'declined'
 
 // האם לזכור את הכניסה בין ביקורים. רק הכניסה עצמה נזכרת, לא העיצובים.
@@ -337,6 +338,10 @@ const Cloud = (() => {
     { uid: user.uid, name: user.displayName || user.email || '', text: c.text, card: c.card ?? null, side: c.side || null, created: Date.now() });
   const deleteComment = (owner, designId, id) => fb.deleteDoc(fb.doc(commentsCol(owner, designId), id));
 
+  // מה שולם (plan.js). רק שרת התשלומים כותב לשם
+  const watchPlan = (fn, onErr) => fb.onSnapshot(fb.doc(db, 'entitlements', user.uid), s => fn(s.exists() ? s.data() : {}), onErr);
+  const idToken = () => user.getIdToken();
+
   async function getMeta() {
     const s = await fb.getDoc(userDoc());
     return s.exists() ? s.data() : {};
@@ -352,7 +357,7 @@ const Cloud = (() => {
     pack, unpack, loadTemplates, syncTemplates, configured, hasSavedLogin, start, ready, signIn, signOut, loadDesigns, saveDesign, deleteDesign, listVersions, saveVersion, saveFont, loadFonts, getMeta, setMeta,
     saveImage, loadImages, deleteImage,
     myShares, myInvites, watchMyShares, watchInvites, invite, setShareRole, removeShare, answerInvite, loadShared, saveShared, watchDesign,
-    watchComments, addComment, deleteComment,
+    watchComments, addComment, deleteComment, watchPlan, idToken,
     get user() { return user; },
     get auth() { return auth; },
   };

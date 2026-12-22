@@ -623,7 +623,7 @@ function studioRender(withPanel = true) {
   const el = document.getElementById('studio');
   const d = studio.d, doc = sdDoc();
   const sel = studio.sel;
-  const svg = cardSvg(doc, tplSide(d), { withText: false, rounded: true, tagShapes: true, selShape: sel && sel.type === 'base' ? { lid: d.base, i: sel.i } : null });
+  const svg = cardSvg(doc, tplSide(d), { mark: false, withText: false, rounded: true, tagShapes: true, selShape: sel && sel.type === 'base' ? { lid: d.base, i: sel.i } : null });
   el.querySelector('.sd-svg').innerHTML = svg;
   fitStage();
   drawSelection();

@@ -85,3 +85,22 @@ test('אם כללי האבטחה החדשים עוד לא פורסמו, התבנ
   });
   expect(r).toEqual({ inCloud: false, meta: ['keep1', 'new1'] });
 });
+
+test('מה ששולם: המשתמש קורא את שלו, ואף אחד לא כותב מהדפדפן', async ({ page, isMobile }) => {
+  test.skip(isMobile || !(await up()), 'צריך אמולטור של Firebase');
+  const n = Date.now();
+  await login(page, { uid: 'pay' + n, email: `pay${n}@example.com`, name: 'אמא' });
+  const { uid, token } = await page.evaluate(async () => ({ uid: Cloud.user.uid, token: await Cloud.idToken() }));
+  const db = 'http://127.0.0.1:8080/v1/projects/demo-designer/databases/(default)/documents/';
+  const ask = async (p, method = 'GET') => (await fetch(db + p, { method, headers: { Authorization: 'Bearer ' + token },
+    ...(method === 'PATCH' ? { body: JSON.stringify({ fields: { pass: { integerValue: '9000000000000' } } }) } : {}) })).status;
+  // 404: מותר לקרוא, ופשוט עוד אין שם כלום. 403: אסור
+  expect([await ask('entitlements/' + uid), await ask('entitlements/someone'), await ask('entitlements/' + uid, 'PATCH'), await ask('orders/x', 'PATCH'), await ask('orders/x')])
+    .toEqual([404, 403, 403, 403, 403]);
+  // שרת התשלומים (עוקף את הכללים) כותב, והסימן יורד מהכרטיס הפתוח בלי ריענון
+  await expect(page.locator('#card .site-mark')).toHaveCount(1);
+  const res = await fetch(db + 'entitlements/' + uid, {
+    method: 'PATCH', headers: { Authorization: 'Bearer owner' }, body: JSON.stringify({ fields: { pass: { integerValue: String(Date.now() + 1e9) } } }) });
+  expect(res.ok).toBe(true);
+  await expect(page.locator('#card .site-mark')).toHaveCount(0);
+});

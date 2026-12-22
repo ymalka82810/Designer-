@@ -69,6 +69,13 @@ service cloud.firestore {
       }
     }
 
+    // מה שולם: המשתמש רק קורא. כותב רק שרת התשלומים (server/pay-worker), עם מפתח שעוקף את הכללים האלה.
+    // ההזמנות עצמן (orders) סגורות לגמרי לדפדפן, כי אין להן כלל
+    match /entitlements/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
     // הזמנות לשיתוף
     match /shares/{shareId} {
       // בעל העיצוב רואה את ההזמנות ששלח, והמוזמן רואה את ההזמנות שלו

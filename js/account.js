@@ -610,7 +610,7 @@ function ldMake(kind, layers, fonts, palette, texts, o = {}) {
   if (o.back) fill(d.cards[0].sides.back, o.back, o.backTexts || ['', '', '']);
   return d;
 }
-const ldSvg = (d, key = 'front') => cardSvg(d, d.cards[0].sides[key]);
+const ldSvg = (d, key = 'front') => cardSvg(d, d.cards[0].sides[key], { mark: false });
 const ldR = d => { const { w, h } = sizeOf(d); return +(w / h).toFixed(4); };
 const ldKindName = id => (KINDS.find(k => k.id === id) || {}).name || '';
 
@@ -836,6 +836,7 @@ async function onAuth(user) {
     layerRowKey = '';
     lastBackup = 0;
     stopShareWatch();
+    Plan.reset();
     ownShares = []; invites = []; sharedItems = [];
     startFresh();
     updateInviteDot();
@@ -849,7 +850,7 @@ async function onAuth(user) {
 async function enterUser(user) {
   showWelcome('loading');
   try {
-    const [list, meta] = await Promise.all([Cloud.loadDesigns(), Cloud.getMeta()]);
+    const [list, meta] = await Promise.all([Cloud.loadDesigns(), Cloud.getMeta(), Plan.start()]);
     const fromGuest = account === 'guest' ? designs.filter(d => d.saved) : [];
     const guestFonts = account === 'guest' ? Object.entries(uploadedFontData) : [];
     const guestImages = account === 'guest' ? images.slice() : [];
@@ -912,6 +913,7 @@ async function enterUser(user) {
     showWelcome(null);
     restoreLoc();
     startShareWatch();
+    Plan.afterLogin();
     if (imported) toast(`${imported} עיצובים שהיו שמורים בדפדפן עברו לחשבון ✓`, 4500);
     else if (fromGuest.length) toast('העיצובים שלכם עברו לחשבון ✓');
   } catch (e) {
