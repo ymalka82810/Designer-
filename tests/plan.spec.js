@@ -22,7 +22,7 @@ async function open(page, { live = false, user = false, url = '/index.html' } = 
   return errors;
 }
 
-test('הסימן קריא, בתוך האזור הבטוח ולא על הטקסט, בכל הגדלים', async ({ page }) => {
+test('הסימן בתוך האזור הבטוח ולא על הטקסט, בכל הגדלים', async ({ page }) => {
   const errors = await open(page);
   const bad = await page.evaluate(() => {
     const out = [];
@@ -31,7 +31,7 @@ test('הסימן קריא, בתוך האזור הבטוח ולא על הטקסט
       applyRecipe(d, d.cards[0].sides.front, recipesFor(k.id)[0]);
       const s = d.cards[0].sides.front, { w: W, h: H } = sizeOf(d), m = markPlace(d, s, W, H), g = safeEdgeOf(d);
       const w = MARK_W * m.k, h = MARK_H * m.k;
-      if (w < 219 || m.x < g - 1 || m.y < g - 1 || m.x + w > W - g + 1 || m.y + h > H - g + 1) out.push([k.id, sz.id, 'place']);
+      if (w < 79 || m.x < g - 1 || m.y < g - 1 || m.x + w > W - g + 1 || m.y + h > H - g + 1) out.push([k.id, sz.id, 'place']);
       if (m.hit > w * h * 0.1) out.push([k.id, sz.id, 'text', +(m.hit / w / h).toFixed(2)]);
     }
     return out;
@@ -44,7 +44,7 @@ test('הסימן יוצא בתמונה, ומי ששילם מקבל תמונה נ
   const errors = await open(page, { user: true });
   const r = await page.evaluate(async () => {
     const { w: W, h: H } = sizeOf(state), m = markPlace(state, side(), W, H);
-    const px = async () => (await sideCanvas(state, side(), 1, 0)).getContext('2d').getImageData(m.x + 14 * m.k, m.y + MARK_H / 2 * m.k, 1, 1).data.slice(0, 3).join();
+    const px = async () => (await sideCanvas(state, side(), 1, 0)).getContext('2d').getImageData(m.x + 18 * m.k, m.y + 18 * m.k, 1, 1).data.slice(0, 3).join();
     const marks = d => cardSvg(d, d.cards[0].sides.front).includes('site-mark');
     side().layers = []; state.palette = 'olive';
     const before = await px();
@@ -83,7 +83,7 @@ test('בלי שרת תשלומים: לחיצה על הסימן מסבירה, ב�
   await expect(page.locator('#sheet .site-mark')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await page.click('.step-tab[data-step=out]');
-  await expect(page.locator('#planBox')).toContainText('עוצב בסטודיו לכרטיסים');
+  await expect(page.locator('#planBox')).toContainText('הסמל של האתר');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#shopPdf')]);
   expect(dl.suggestedFilename()).toContain('print-shop');
   expect(errors).toEqual([]);
@@ -140,7 +140,7 @@ test('חזרה מדף התשלום: אם האישור לא הגיע מבקשים
     return r.fulfill({ headers, json: { status: 'paid' } });
   });
   await page.evaluate(() => Plan.afterLogin());
-  await expect(page.locator('#toast')).toHaveText('תודה! הסימן הוסר ✓', { timeout: 12000 });
+  await expect(page.locator('#toast')).toHaveText('תודה! הסמל הוסר ✓', { timeout: 12000 });
   expect(asked).toBe(1);
   expect(new URL(page.url()).search).toBe('');
 });
