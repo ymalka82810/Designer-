@@ -291,6 +291,24 @@ const MIN_BASE_TEXT = 24;
 // או טקסט ארוך שהיה עולה על הכותרת או על השורה התחתונה. לא קטן מתחת ל-55% ולא מתחת לגודל שקריא בהדפסה.
 const FIT_MIN = 0.55;
 const fitCache = new Map();
+// המקום בין הכותרת לשורה התחתונה (או קצה הכרטיס, אם הן ריקות או הוזזו לצד השני)
+function bodyRoom(d, s) {
+  const { h } = sizeOf(d), st = rawFieldStyle(d, s, 'body');
+  let top = h * 0.06, bottom = h * 0.94;
+  if (s.fields.title && s.fields.title.text.trim()) {
+    const t = rawFieldStyle(d, s, 'title');
+    const tl = layoutText(s.fields.title.text, t).filter(l => l.text);
+    const tb = tl.length ? tl[tl.length - 1].y + t.size * 0.3 : t.y;
+    if (tb < st.y) top = Math.max(top, tb);
+  }
+  if (s.fields.sign && s.fields.sign.text.trim()) {
+    const g = rawFieldStyle(d, s, 'sign');
+    const gl = layoutText(s.fields.sign.text, g).filter(l => l.text);
+    const gt = gl.length ? gl[0].y - g.size * 1.05 : g.y;
+    if (gt > st.y) bottom = Math.min(bottom, gt);
+  }
+  return Math.max(h * 0.12, 2 * Math.min(st.y - top, bottom - st.y));
+}
 function fieldStyle(d, s, key) {
   const st = rawFieldStyle(d, s, key);
   const text = (s.fields[key].text || '').trim();
@@ -301,21 +319,8 @@ function fieldStyle(d, s, key) {
   const maxLines = base === 'body' || st.box ? Infinity : 2;
   let maxH = Infinity;
   if (key === 'body' && !st.box) {
-    // המקום בין הכותרת לשורה התחתונה (או קצה הכרטיס, אם הן ריקות או הוזזו לצד השני)
-    let top = h * 0.06, bottom = h * 0.94;
-    if (s.fields.title && s.fields.title.text.trim()) {
-      const t = rawFieldStyle(d, s, 'title');
-      const tl = layoutText(s.fields.title.text, t).filter(l => l.text);
-      const tb = tl.length ? tl[tl.length - 1].y + t.size * 0.3 : t.y;
-      if (tb < st.y) top = Math.max(top, tb);
-    }
-    if (s.fields.sign && s.fields.sign.text.trim()) {
-      const g = rawFieldStyle(d, s, 'sign');
-      const gl = layoutText(s.fields.sign.text, g).filter(l => l.text);
-      const gt = gl.length ? gl[0].y - g.size * 1.05 : g.y;
-      if (gt > st.y) bottom = Math.min(bottom, gt);
-    }
-    maxH = Math.max(h * 0.12, 2 * Math.min(st.y - top, bottom - st.y));
+    // אחרי שהזיזו טקסט ביד, המקום של הטקסט המרכזי נשאר כמו שהיה (pinText), כדי שהוא לא ישנה גודל ושורות
+    maxH = s.fields.body.room ? s.fields.body.room * h : bodyRoom(d, s);
   }
   // טקסט שהמשתמש לא הזיז (לא גרר, לא קבע תיבה ולא הזיז את כל הטקסט) קטן מעצמו כדי להישאר בתוך האזור הבטוח
   // (5 מ"מ מקו החיתוך). רק אם המשתמש גורר טקסט אל השוליים מופיעה אזהרה בבדיקת הדפוס.
@@ -323,10 +328,10 @@ function fieldStyle(d, s, key) {
   const placed = !!(f.dx || f.dy || f.box || s.textDy || f.col === 'corner');
   const { w: W } = sizeOf(d);
   const m = placed || typeof safeEdgeOf !== 'function' ? 0 : safeEdgeOf(d);
-  const ck = [text, st.font, st.size, Math.round(st.w), maxLines, Math.round(maxH), m, Math.round(st.x), Math.round(st.y), W, h, st.align].join('|');
+  const ck = [text, st.font, st.size, Math.round(st.w), maxLines, Math.round(maxH), m, Math.round(st.x), Math.round(st.y), W, h, st.align, f.fit || 1].join('|');
   let size = fitCache.get(ck);
   if (size == null) {
-    size = st.size;
+    size = f.fit ? Math.round(st.size * f.fit * 100) / 100 : st.size;
     const floor = Math.min(st.size, Math.max(MIN_TEXT, st.size * FIT_MIN));
     const words = text.split(/\s+/).filter(Boolean);
     for (;;) {
@@ -341,6 +346,15 @@ function fieldStyle(d, s, key) {
     fitCache.set(ck, size);
   }
   return size === st.size ? st : { ...st, size, fitted: true };
+}
+// לפני שמזיזים או מותחים תיבת טקסט: קובעים את הגודל שבו הטקסטים נראים עכשיו, כדי שההזזה תשנה רק מיקום.
+// room = הגובה הפנוי לטקסט המרכזי (חלק מגובה הכרטיס), fit = כמה התיבה שמזיזים כבר הוקטנה כדי להיכנס.
+function pinText(d, s, key) {
+  const f = s.fields[key], body = s.fields.body;
+  const shown = fieldStyle(d, s, key).size, raw = rawFieldStyle(d, s, key).size;
+  const room = body && !body.room && !body.box && (body.text || '').trim() ? bodyRoom(d, s) : 0;
+  if (shown < raw) f.fit = shown / raw;
+  if (room) body.room = Math.round(room / sizeOf(d).h * 10000) / 10000;
 }
 // האם השורות (האותיות עצמן) בתוך האזור הבטוח. m = 0: אין בדיקה
 function insideSafe(lines, st, m, W, H) {

@@ -2534,3 +2534,14 @@ body.focus-mode .more-item.focus-btn { background: var(--tint); color: var(--dar
 .plan-fields label { font-size: 14px; color: var(--brown); min-width: 0; }
 .plan-fields input { display: block; width: 100%; margin-top: 4px; font: inherit; font-size: 16px; color: var(--dark); background: var(--paper); border: 1.5px solid var(--sand); border-radius: 12px; padding: 10px 12px; }
 .plan-error { margin: 0 0 12px; color: var(--danger); font-size: 15px; }
+
+/* סדר הכרטיסים בסדרה */
+.order-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 8px 10px; border: 2px solid var(--sand); border-radius: 16px; background: var(--paper); cursor: grab; user-select: none; -webkit-user-select: none; }
+.order-tile.held { border-color: var(--orange); background: var(--tint); cursor: grabbing; box-shadow: var(--shadow-lift); }
+.order-grip { align-self: stretch; display: flex; justify-content: center; padding: 6px 0; color: var(--brown); touch-action: none; }
+.order-tile svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.order-grip svg { width: 28px; height: 20px; }
+.order-face { display: flex; align-items: center; justify-content: center; height: 110px; width: 100%; pointer-events: none; }
+.order-tile .order-face svg { fill: revert; stroke: none; max-width: 100%; max-height: 100%; width: auto; height: auto; box-shadow: 0 1px 2px rgba(0,0,0,.1), 0 3px 8px rgba(0,0,0,.1); }
+.order-btns { display: flex; gap: 10px; }
+.order-btns svg { width: 20px; height: 20px; }

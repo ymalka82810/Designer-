@@ -172,8 +172,11 @@ function imagesSvg(s, plain = false) {
 
 // ---------- גרירה על הכרטיס ----------
 // מה נמצא מתחת לאצבע: טקסט (מעל) או תמונה
+// הציור של הכרטיס שעורכים עכשיו, בכל פריסה (ערימה, שורה או השוואה)
+const currentSvg = () => document.querySelector(settings.view === 'row' ? '.row-card.current svg'
+  : settings.view === 'grid' ? '.grid-card.current svg' : '#card svg');
 function cardPoint(e) {
-  const el = document.querySelector('#card svg');
+  const el = currentSvg();
   if (!el) return null;
   const r = el.getBoundingClientRect();
   const { w: W, h: H } = sizeOf(state);
@@ -195,16 +198,26 @@ function setEditMode(on) {
   if (!editMode) { focusField = null; selImg = -1; }
   renderStack();
 }
-function hitItem(e) {
-  if (!editMode || settings.view !== 'stack') return null;
-  const p = cardPoint(e);
-  if (!p) return null;
-  const s = side();
+// איזה טקסט נמצא בנקודה. כשתיבות עולות זו על זו: קודם התיבה שכבר נבחרה, ואחריה זו שהנקודה הכי קרובה לאמצע שלה
+function textAt(s, p) {
+  let best = null, bestD = Infinity;
   for (const key of fieldKeys(s)) {
     if (!s.fields[key].text.trim()) continue;
     const b = fieldBox(state, s, key);
-    if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) return { type: 'text', key, p };
+    if (p.x < b.x || p.x > b.x + b.w || p.y < b.y || p.y > b.y + b.h) continue;
+    if (key === focusField) return key;
+    const d = Math.abs(p.y - b.y - b.h / 2) / b.h;
+    if (d < bestD) { bestD = d; best = key; }
   }
+  return best;
+}
+function hitItem(e) {
+  if (!editMode) return null;
+  const p = cardPoint(e);
+  if (!p) return null;
+  const s = side();
+  const key = textAt(s, p);
+  if (key) return { type: 'text', key, p };
   const list = s.images || [];
   for (let i = list.length - 1; i >= 0; i--) {
     if (!imageUrl(list[i].id)) continue;
@@ -215,7 +228,7 @@ function hitItem(e) {
 }
 // ידיות הרוחב של תיבת הטקסט הנבחרת (במצב עריכה), כמו בפאוורפוינט
 function hitHandle(e) {
-  if (!editMode || !focusField || settings.view !== 'stack') return null;
+  if (!editMode || !focusField) return null;
   const s = side();
   if (!s.fields[focusField]) return null;
   const p = cardPoint(e);
@@ -232,6 +245,8 @@ function resizeMove(item, p) {
   // תיבה חדשה: הטקסט נשאר בגודל שבו הוא נראה עכשיו (גם אם הוא הוקטן אוטומטית כדי להיכנס), ולא קופץ לגודל המלא
   if (!f.box) {
     const shown = fieldStyle(state, s, item.key).size, raw = rawFieldStyle(state, s, item.key).size;
+    pinText(state, s, item.key);
+    delete f.fit; // בתיבה עם רוחב קבוע הגודל נשמר ב-scale
     if (shown < raw) f.scale = Math.round((f.scale || 1) * shown / raw * 100) / 100;
   }
   const { cx, w } = item.frame;
@@ -246,11 +261,17 @@ function resizeMove(item, p) {
   requestAnimationFrame(() => { resizeQueued = false; renderStack(); });
 }
 
+// הציור במסך שונה מהשמור: בציור הבא מציירים מחדש
+function staleDrawing(svg) {
+  document.getElementById('card')._svgKey = null;
+  const it = svg && svg.closest('.row-card, .grid-item');
+  if (it) it.dataset.key = '';
+}
 // בזמן הגרירה מזיזים רק את האלמנט במסך, ובסוף שומרים
 function dragPreview(item, dx, dy) {
-  const svg = document.querySelector('#card svg');
+  const svg = currentSvg();
   if (!svg) return;
-  document.getElementById('card')._svgKey = null; // הציור במסך שונה מהשמור: בציור הבא מציירים מחדש
+  staleDrawing(svg);
   const sel = item.type === 'text' ? `text[data-f="${item.key}"]` : `image[data-im="${item.i}"]`;
   svg.querySelectorAll(sel).forEach(el => {
     if (!el.dataset.t0) el.dataset.t0 = el.getAttribute('transform') || '';
@@ -262,6 +283,7 @@ function dragCommit(item, dx, dy) {
   const s = side();
   if (item.type === 'text') {
     const f = s.fields[item.key];
+    pinText(state, s, item.key);
     f.dx = (f.dx || 0) + dx;
     f.dy = (f.dy || 0) + dy;
     // טקסט שנגרר אל קיפול זז קצת הצידה, כדי שלא יישבר על הקיפול

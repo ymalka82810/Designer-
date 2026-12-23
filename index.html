@@ -11,8 +11,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="כרטיסים">
   <title>סטודיו לכרטיסים</title>
-  <link rel="stylesheet" href="style.css?v=20261222091410">
-  <link rel="stylesheet" href="studio.css?v=20261222091410">
+  <link rel="stylesheet" href="style.css?v=20261223220253">
+  <link rel="stylesheet" href="studio.css?v=20261223220253">
   <!-- ספריית Firebase גדולה: מתחילים להוריד אותה מיד, במקביל לשאר הדף -->
   <style id="pageSize">@page { size: 105mm 148mm; margin: 0; }</style>
 </head>
@@ -113,6 +113,7 @@
           </div>
           <div id="seriesActions" hidden>
             <div class="label-line">כל הסדרה</div>
+            <button id="orderCards2" class="btn btn-light tool-chip" title="שינוי הסדר של הכרטיסים בסדרה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16M8 20l-3.5-3.5M8 20l3.5-3.5M16 20V4M16 4l-3.5 3.5M16 4l3.5 3.5"/></svg>סדר הכרטיסים</button>
             <button id="applySeries" class="btn btn-light tool-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="9" height="12" rx="2"/><path d="M15 8h4a2 2 0 0 1 2 2v6M15 18h1"/><path d="M8.5 3.5h9a2 2 0 0 1 2 2"/></svg><span class="as-label">החלת העיצוב על כל הסדרה</span></button>
           </div>
         </div>
@@ -223,6 +224,7 @@
             <button id="view3dBtn" class="more-item" role="menuitem" title="תצוגה בתלת ממד: פותחים, מקפלים והופכים"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>תלת ממד</button>
             <button id="focusBtn" class="more-item focus-btn" role="menuitem" title="מצב מיקוד: הכרטיס על כל המסך" aria-label="מצב מיקוד: הכרטיס על כל המסך" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fo-in" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="fo-out" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg><span class="focus-label">מיקוד</span></button>
             <button id="dupCard" class="more-item" role="menuitem" title="העתק של הכרטיס הזה, עם אותו עיצוב וטקסט"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>שכפול הכרטיס</button>
+            <button id="orderCards" class="more-item" role="menuitem" title="שינוי הסדר של הכרטיסים בסדרה" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16M8 20l-3.5-3.5M8 20l3.5-3.5M16 20V4M16 4l-3.5 3.5M16 4l3.5 3.5"/></svg>סדר הכרטיסים</button>
             <button id="removeCard" class="more-item danger" role="menuitem" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>הסרת הכרטיס</button>
           </div>
         </div>
@@ -524,29 +526,29 @@
       });
     })();
   </script>
-  <script src="firebase-config.js?v=20261222091410"></script>
-  <script src="cloud.js?v=20261222091410"></script>
-  <script src="fonts.js?v=20261222091410"></script>
-  <script src="templates.js?v=20261222091410"></script>
-  <script src="js/fold.js?v=20261222091410"></script>
-  <script src="js/card-tools.js?v=20261222091410"></script>
-  <script src="js/pay-config.js?v=20261222091410"></script>
-  <script src="js/plan.js?v=20261222091410"></script>
-  <script src="js/model.js?v=20261222091410"></script>
-  <script src="js/workspace.js?v=20261222091410"></script>
-  <script src="js/editor.js?v=20261222091410"></script>
-  <script src="js/look.js?v=20261222091410"></script>
-  <script src="js/output.js?v=20261222091410"></script>
-  <script src="js/settings.js?v=20261222091410"></script>
-  <script src="js/colorpick.js?v=20261222091410"></script>
-  <script src="js/media.js?v=20261222091410"></script>
-  <script src="js/ui.js?v=20261222091410"></script>
-  <script src="js/account.js?v=20261222091410"></script>
-  <script src="js/versions.js?v=20261222091410"></script>
-  <script src="js/preview3d.js?v=20261222091410"></script>
-  <script src="js/wizard.js?v=20261222091410"></script>
-  <script src="js/main.js?v=20261222091410"></script>
-  <script src="js/bgremove.js?v=20261222091410"></script>
-  <script src="studio.js?v=20261222091410"></script>
+  <script src="firebase-config.js?v=20261223220253"></script>
+  <script src="cloud.js?v=20261223220253"></script>
+  <script src="fonts.js?v=20261223220253"></script>
+  <script src="templates.js?v=20261223220253"></script>
+  <script src="js/fold.js?v=20261223220253"></script>
+  <script src="js/card-tools.js?v=20261223220253"></script>
+  <script src="js/pay-config.js?v=20261223220253"></script>
+  <script src="js/plan.js?v=20261223220253"></script>
+  <script src="js/model.js?v=20261223220253"></script>
+  <script src="js/workspace.js?v=20261223220253"></script>
+  <script src="js/editor.js?v=20261223220253"></script>
+  <script src="js/look.js?v=20261223220253"></script>
+  <script src="js/output.js?v=20261223220253"></script>
+  <script src="js/settings.js?v=20261223220253"></script>
+  <script src="js/colorpick.js?v=20261223220253"></script>
+  <script src="js/media.js?v=20261223220253"></script>
+  <script src="js/ui.js?v=20261223220253"></script>
+  <script src="js/account.js?v=20261223220253"></script>
+  <script src="js/versions.js?v=20261223220253"></script>
+  <script src="js/preview3d.js?v=20261223220253"></script>
+  <script src="js/wizard.js?v=20261223220253"></script>
+  <script src="js/main.js?v=20261223220253"></script>
+  <script src="js/bgremove.js?v=20261223220253"></script>
+  <script src="studio.js?v=20261223220253"></script>
 </body>
 </html>
