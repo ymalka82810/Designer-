@@ -753,6 +753,8 @@ function onCardTap(e) {
   const { w: W, h: H } = sizeOf(state);
   const s = side();
   const { x, y } = fromCard(state, s, ((e.clientX - rect.left) / rect.width) * W, ((e.clientY - rect.top) / rect.height) * H);
+  const inside = textAt(s, { x, y });
+  if (inside) return editField(inside);
   let best = null, bestDist = Infinity;
   for (const key of fieldKeys(s)) {
     const b = fieldBox(state, s, key);
@@ -966,6 +968,96 @@ function openSwapSides() {
   sync();
 }
 
+// ---------- סדר הכרטיסים בסדרה ----------
+// גוררים כרטיס למקום חדש, או מזיזים אותו בחצים. הסדר נשמר רק בלחיצה על "שמירת הסדר"
+function openOrderCards() {
+  if (state.cards.length < 2) return;
+  const design = state, cards = state.cards.slice(), current = curCard();
+  const ico = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  const body = openSheet('סדר הכרטיסים', `
+    <p class="hint-small">גוררים כרטיס למקום החדש שלו, או מזיזים אותו בחצים. בטלפון גוררים מהידית שמעל הכרטיס.</p>
+    <div class="swap-grid order-grid">${cards.map((c, i) => `
+      <div class="order-tile" data-i="${i}">
+        <span class="swap-num"></span>
+        <span class="order-grip" title="גרירה למקום אחר">${ico('M8 6h.01M12 6h.01M16 6h.01M8 11h.01M12 11h.01M16 11h.01')}</span>
+        <span class="order-face">${cardSvg(state, c.sides[sideKey] || c.sides.front)}</span>
+        <span class="order-btns">
+          <button class="round-btn" data-move="-1">${ico('M9 5l7 7-7 7')}</button>
+          <button class="round-btn" data-move="1">${ico('M15 5l-7 7 7 7')}</button>
+        </span>
+      </div>`).join('')}</div>
+    <div class="dlg-btns"><button class="btn btn-main order-go">שמירת הסדר</button><button class="btn btn-light btn-big-light order-cancel">ביטול</button></div>`);
+  const grid = body.querySelector('.order-grid');
+  const order = () => [...grid.children].map(t => +t.dataset.i);
+  const sync = () => {
+    [...grid.children].forEach((t, k, all) => {
+      t.querySelector('.swap-num').textContent = k + 1;
+      const [back, fwd] = t.querySelectorAll('[data-move]');
+      back.disabled = k === 0;
+      fwd.disabled = k === all.length - 1;
+      back.title = `להקדים את כרטיס ${k + 1}`;
+      fwd.title = `לאחר את כרטיס ${k + 1}`;
+      back.setAttribute('aria-label', back.title);
+      fwd.setAttribute('aria-label', fwd.title);
+    });
+    body.querySelector('.order-go').disabled = order().every((v, k) => v === k);
+  };
+  // מעביר כרטיס למקום to, והשאר זזים בעדינות
+  const place = (tile, to) => {
+    const from = [...grid.children].indexOf(tile);
+    if (to < 0 || to >= grid.children.length || to === from) return;
+    const before = new Map([...grid.children].map(t => [t, t.getBoundingClientRect()]));
+    grid.insertBefore(tile, to > from ? grid.children[to].nextSibling : grid.children[to]);
+    sync();
+    if (reducedMotion()) return;
+    before.forEach((o, t) => {
+      const r = t.getBoundingClientRect(), dx = o.left - r.left, dy = o.top - r.top;
+      if (dx || dy) t.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 200, easing: 'ease-out' });
+    });
+  };
+  grid.querySelectorAll('[data-move]').forEach(b => (b.onclick = () => {
+    const tile = b.closest('.order-tile');
+    place(tile, [...grid.children].indexOf(tile) + Number(b.dataset.move));
+  }));
+  let held = null, lastSwap = 0;
+  grid.onpointerdown = e => {
+    const tile = e.target.closest('.order-tile');
+    if (!tile || e.button > 0 || e.target.closest('button')) return;
+    // באצבע רק מהידית, כדי שאפשר יהיה לגלול את החלון
+    if (e.pointerType !== 'mouse' && !e.target.closest('.order-grip')) return;
+    e.preventDefault();
+    held = tile;
+    tile.classList.add('held');
+    grid.setPointerCapture(e.pointerId);
+  };
+  grid.onpointermove = e => {
+    if (!held || Date.now() - lastSwap < 220) return; // מחכים שהתזוזה הקודמת תסתיים
+    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.order-tile');
+    if (!over || over === held || !grid.contains(over)) return;
+    lastSwap = Date.now();
+    place(held, [...grid.children].indexOf(over));
+  };
+  grid.onpointerup = grid.onpointercancel = () => { if (held) held.classList.remove('held'); held = null; };
+  body.querySelector('.order-cancel').onclick = closeSheet;
+  body.querySelector('.order-go').onclick = () => {
+    const next = order().map(i => cards[i]);
+    closeSheet();
+    // העיצוב השתנה בינתיים (למשל עריכה משותפת): לא דורסים אותו
+    if (state !== design || state.cards.length !== cards.length || state.cards.some((c, i) => c !== cards[i])) {
+      return toast('הסדרה השתנתה בינתיים. פותחים שוב את סדר הכרטיסים ומסדרים', 4000);
+    }
+    keepVersion('לפני שינוי סדר הכרטיסים');
+    state.cards = next;
+    cardIdx = Math.max(0, next.indexOf(current)); // ממשיכים לערוך את אותו כרטיס, במקומו החדש
+    selImg = -1;
+    buildFields();
+    buildColors();
+    changed();
+    toast('הסדר נשמר. אפשר לחזור אחורה עם ↶');
+  };
+  sync();
+}
+
 function removeCard() {
   if (state.cards.length < 2) return;
   keepVersion('לפני הסרת כרטיס');
@@ -994,6 +1086,7 @@ function renderSeries() {
   document.getElementById('prevCard').disabled = cardIdx === 0;
   document.getElementById('nextCard').disabled = cardIdx >= n - 1;
   document.getElementById('removeCard').hidden = !many;
+  document.getElementById('orderCards').hidden = !many;
   const cnt = document.getElementById('cardCount');
   if (document.activeElement !== cnt) cnt.value = n;
   document.getElementById('fewerCards').disabled = n < 2;

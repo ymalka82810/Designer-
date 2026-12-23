@@ -168,14 +168,14 @@ function renderRow() {
     it.className = 'row-card';
     row.appendChild(it);
   }
-  const common = JSON.stringify([state.size, state.palette, state.corners, state.bleed, state.fold, sideKey, Plan.clean(state)]);
+  const common = JSON.stringify([state.size, state.palette, state.corners, state.bleed, state.fold, sideKey, editMode, Plan.clean(state)]);
   [...row.children].forEach((it, i) => {
     const s = state.cards[i].sides[sideKey];
     const cur = i === cardIdx;
     // מציירים מחדש רק כרטיס שהשתנה
     const key = common + JSON.stringify(s) + (cur ? '|cur|' + focusField : '');
     if (it.dataset.key !== key) {
-      it.innerHTML = cardSvg(state, s, cur ? { focus: focusField, guide: !!state.bleed, foldSide: sideKey } : {}) +
+      it.innerHTML = cardSvg(state, s, cur ? { focus: focusField, handles: editMode, guide: !!state.bleed, foldSide: sideKey } : {}) +
         (state.cards.length > 1 ? `<span class="row-num">${i + 1}</span>` : '');
       it.dataset.key = key;
     }
@@ -319,7 +319,7 @@ function renderGrid() {
   const before = new Map();
   if (visible) for (const el of grid.children) before.set(el.dataset.k, el.getBoundingClientRect());
   const items = new Map([...grid.children].map(el => [el.dataset.k, el]));
-  const common = JSON.stringify([state.size, state.palette, state.corners, state.bleed, state.fold, sides, Plan.clean(state)]);
+  const common = JSON.stringify([state.size, state.palette, state.corners, state.bleed, state.fold, sides, editMode, Plan.clean(state)]);
   list.forEach(i => {
     const k = String(i);
     let it = items.get(k);
@@ -332,7 +332,7 @@ function renderGrid() {
       it.innerHTML = `<div class="grid-pair">${sides.map(s => {
         const on = cur && s === sideKey;
         return `<div class="grid-card${on ? ' current' : ''}" data-i="${i}" data-side="${s}">` +
-          cardSvg(state, card.sides[s], on ? { focus: focusField, guide: !!state.bleed, foldSide: s } : {}) +
+          cardSvg(state, card.sides[s], on ? { focus: focusField, handles: editMode, guide: !!state.bleed, foldSide: s } : {}) +
           (cmp.both ? `<span class="grid-side">${sideName(state, s)}</span>` : '') + '</div>';
       }).join('')}</div><div class="grid-cap"><span class="grid-num">${i + 1}</span><span class="grid-cap-text">${cur ? 'עורכים עכשיו' : 'כרטיס ' + (i + 1)}</span></div>`;
       it.dataset.key = key;
@@ -844,7 +844,7 @@ function setupStackSwipe() {
   const mid = t => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2, d: Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1 });
   stack.addEventListener('touchstart', e => {
     // אצבע אחת על טקסט או תמונה: גוררים אותם ולא גוללים את הדף
-    if (e.touches.length === 1 && hitItem(e.touches[0])) { e.preventDefault(); return; }
+    if (e.touches.length === 1 && (hitHandle(e.touches[0]) || hitItem(e.touches[0]))) { e.preventDefault(); return; }
     if (e.touches.length !== 2) return;
     e.preventDefault();
     cancelSwipe();
@@ -885,6 +885,61 @@ function setupStackSwipe() {
 
   document.getElementById('zoomReset').onclick = resetZoom;
   addEventListener('resize', applyZoom);
+}
+
+// ---------- גרירה בפריסת שורה ובהשוואה ----------
+// גם שם גוררים טקסט ותמונות (ואת ידיות הרוחב) על הכרטיס שעורכים עכשיו, בדיוק כמו בערימה.
+function setupFlatDrag(box, cardSel) {
+  let drag = null, skipClick = false;
+  const hit = e => (e.target.closest(cardSel) ? hitHandle(e) || hitItem(e) : null);
+  const cancel = () => {
+    if (drag && drag.moved) { staleDrawing(currentSvg()); renderStack(); }
+    drag = null;
+  };
+  // אצבע על טקסט או תמונה: גוררים אותם, ולא גוללים ולא מותחים את השורה
+  box.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) { cancel(); return; }
+    if (hitHandle(e.touches[0]) || hitItem(e.touches[0])) {
+      if (!e.target.closest(cardSel)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }, { passive: false, capture: true });
+  box.addEventListener('pointerdown', e => {
+    skipClick = false;
+    if (e.button > 0 || drag) return;
+    const item = hit(e);
+    if (item) drag = { item, id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, moved: false };
+  });
+  box.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.moved) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+      drag.moved = true;
+      box.setPointerCapture(e.pointerId);
+    }
+    const p = cardPoint(e);
+    if (!p) return;
+    if (drag.item.type === 'resize') { resizeMove(drag.item, p); return; }
+    drag.dx = p.x - drag.item.p.x;
+    drag.dy = p.y - drag.item.p.y;
+    dragPreview(drag.item, drag.dx, drag.dy);
+  });
+  box.addEventListener('pointerup', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    if (!d.moved) {
+      // במגע מנענו את הלחיצה הרגילה של הדפדפן, ולכן פותחים את הטקסט מכאן
+      if (e.pointerType === 'touch') onCardTap(e);
+      return;
+    }
+    skipClick = true;
+    if (d.item.type === 'resize') changed(); else dragCommit(d.item, d.dx, d.dy);
+  });
+  box.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) cancel(); });
+  // סוף גרירה הוא לא לחיצה על הכרטיס
+  box.addEventListener('click', e => { if (skipClick) { skipClick = false; e.stopImmediatePropagation(); } }, true);
 }
 
 // ---------- הסברים ----------

@@ -61,6 +61,8 @@ async function init() {
   };
   setupSwipe();
   setupStackSwipe();
+  setupFlatDrag(document.getElementById('cardRow'), '.row-card.current');
+  setupFlatDrag(document.getElementById('cardGrid'), '.grid-card.current');
   document.getElementById('download').onclick = () => runJob('מכין להורדה', downloadAll);
   document.getElementById('print').onclick = () => startPrint();
   document.getElementById('pdfBtn').onclick = () => runJob('מכין קובץ PDF', () => downloadCardsPdf());
@@ -68,6 +70,7 @@ async function init() {
   document.getElementById('designName').oninput = e => { state.name = e.target.value; touch(); };
   document.getElementById('addCard').onclick = addCard;
   document.getElementById('dupCard').onclick = duplicateCard;
+  document.getElementById('orderCards').onclick = document.getElementById('orderCards2').onclick = openOrderCards;
   document.getElementById('fewerCards').onclick = () => setCardCount(state.cards.length - 1);
   const cnt = document.getElementById('cardCount');
   cnt.onchange = () => setCardCount(cnt.value);
