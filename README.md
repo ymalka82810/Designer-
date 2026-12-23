@@ -3,7 +3,8 @@
 אתר פשוט לעיצוב כרטיסים מתבניות מוכנות: בוחרים תבנית, כותבים טקסט, ומדפיסים או מורידים כתמונה.
 
 ## איך פותחים
-- פותחים את `index.html` בדפדפן (Chrome מומלץ), או מפעילים GitHub Pages על המאגר.
+- פותחים את `index.html` בדפדפן (Chrome מומלץ), או נכנסים לאתר: https://malka-designer.web.app
+- כל מיזוג ל-`main` מפרסם את האתר ל-Firebase Hosting (`.github/workflows/firebase-site.yml`), בלי מפתח שמור בגיטהאב. הכתובת הקודמת, ב-GitHub Pages, עדיין פעילה ומתעדכנת.
 
 ## מה יש
 - שלושה אזורים: **עיצוב**, **העיצובים שלי** (כל עיצוב נשמר אוטומטית), ו**פח** (עיצובים שנמחקו נשארים 30 יום ואפשר לשחזר).
@@ -53,7 +54,7 @@
 1. ב-[Firebase Console](https://console.firebase.google.com/) פותחים פרויקט, ומוסיפים לו Web app.
 2. מעתיקים את אובייקט ה-`firebaseConfig` לקובץ `firebase-config.js`.
 3. Authentication > Sign-in method: מפעילים את Google.
-4. Authentication > Settings > Authorized domains: מוסיפים `ymalka82810.github.io`.
+4. Authentication > Settings > Authorized domains: מוסיפים `malka-designer.web.app` (וגם `ymalka82810.github.io`, כל עוד הכתובת הקודמת פעילה).
 5. Firestore Database: יוצרים מסד נתונים, ובלשונית Rules מדביקים את התוכן של `firestore.rules` ולוחצים Publish.
 
 ספריית Firebase (גרסה 13.5.0) ארוזה בקובץ אחד בתיקייה `vendor/`, כך שאין תלות באתר חיצוני.

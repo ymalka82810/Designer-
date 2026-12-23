@@ -10,6 +10,7 @@
   "background_color": "#F6EBDD",
   "theme_color": "#D9822B",
   "related_applications": [
+    { "platform": "webapp", "url": "https://malka-designer.web.app/manifest.webmanifest" },
     { "platform": "webapp", "url": "https://ymalka82810.github.io/Designer-/manifest.webmanifest" }
   ],
   "icons": [

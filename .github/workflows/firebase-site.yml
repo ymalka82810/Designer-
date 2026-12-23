@@ -1,0 +1,53 @@
+# פרסום האתר ל-Firebase Hosting (פרויקט malka-apps, האתר ב-firebase.hosting.json): https://malka-designer.web.app
+# בלי מפתח שמור: גוגל סומכת ישירות על ההרצות של המאגר הזה מ-main (Workload Identity Federation), ונותנת להן לפעול
+# בשם github-hosting@malka-apps, חשבון שיכול רק לפרסם אתרים.
+# הכתובת הישנה (GitHub Pages) ממשיכה להתעדכן לבד מ-main עד שנחליט לסגור אותה.
+name: פרסום האתר ל-Firebase Hosting
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'LICENSE', '.gitignore', 'tests/**', 'tools/**', 'server/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: firebase-site
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    # רק מ-main, גם בהפעלה ידנית
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # האתר הוא התיקייה כולה, בלי קבצי הפיתוח
+      - name: Prepare the site
+        run: |
+          mkdir -p "$RUNNER_TEMP/site"
+          git archive HEAD | tar -xf - -C "$RUNNER_TEMP/site" \
+            --exclude='.g*' --exclude='*.md' --exclude='package*.json' --exclude='playwright.config.js' \
+            --exclude='firebase*.json' --exclude='firestore.rules' --exclude='tests' --exclude='tools' --exclude='server'
+          mv "$RUNNER_TEMP/site" site
+
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/141711225817/locations/global/workloadIdentityPools/github/providers/repos
+          service_account: github-hosting@malka-apps.iam.gserviceaccount.com
+
+      - name: Deploy to Firebase Hosting
+        run: |
+          SITE=$(jq -r .hosting.site firebase.hosting.json)
+          npx --yes firebase-tools@16 hosting:sites:get "$SITE" --project malka-apps --non-interactive >/dev/null 2>&1 \
+            || npx --yes firebase-tools@16 hosting:sites:create "$SITE" --project malka-apps --non-interactive
+          npx --yes firebase-tools@16 deploy --config firebase.hosting.json --only hosting --project malka-apps --non-interactive
+          echo "### https://$SITE.web.app" >> "$GITHUB_STEP_SUMMARY"
